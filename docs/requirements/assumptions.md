@@ -1,0 +1,461 @@
+# Assumptions and interpretations
+
+Every place where the Excel (authoritative), the project PDF or the work plan is ambiguous, incomplete or contradictory is recorded here with a proposed interpretation.
+
+- **Status:** `proposed` means it waits for the Team Leader (and the owning member where named). `confirmed` means agreed; it then becomes binding for the owner. `rejected` means replaced by a newer entry.
+- **Adding entries:** members add new entries at the end with the next number and never renumber existing ones.
+- **Precedence:** the Excel wins over the PDF and the work plan (CLAUDE.md, "Sources of truth").
+
+## Team Leader decisions
+
+| Date | Decision | Entries |
+|---|---|---|
+| 2026-10-30 | Platform currency is **USD**. | A-06 confirmed |
+| 2026-10-30 | The airport and city IANA time zone mapping is confirmed. | A-01, A-02 confirmed |
+| 2026-10-30 | All proposed owners for IDs the work plan doesn't cover are confirmed. | traceability.md owner column and "Owners for IDs the work plan doesn't cover" |
+| 2026-10-30 | Exchange rates follow ITN-18: if FXRatesAPI is down, use the last saved rates; error only when there is no saved rate. | A-28 confirmed |
+| 2026-10-30 | `docs/team-work-plan.pdf` will be regenerated outside the repo workflow from the W-list below. The PDF isn't edited here. | W-01 to W-35 |
+
+Every other entry stays `proposed` until the Team Leader or the owning member confirms it.
+
+## Reference data
+
+### A-01: Airports have no IANA time zone column
+- **Sources:** FLT-02, FLT-03, GEN-06, Mock Data.xlsx `Airports.csv`
+- **Ambiguity:** FLT-02 says each airport has an IANA time zone, but the official dataset only has `iata_code, name, city_id, country_code`.
+- **Interpretation:** the seed adds a `timezone` field to each airport and leaves the original columns and IDs unchanged. The mapping: CAI Africa/Cairo, DXB Asia/Dubai, LHR Europe/London, JFK America/New_York, CDG Europe/Paris, HND Asia/Tokyo, RUH Asia/Riyadh.
+- **Owner:** Member 1 (seed), Member 3 (use)
+- **Status:** confirmed (Team Leader, 2026-10-30)
+
+### A-02: Hotels and itineraries need a local "today"
+- **Sources:** HTL-11, HTL-18, HTL-21, HTL-23, ITN-05
+- **Ambiguity:** "check-in not in the past", "before the check-in date" and "after the check-out date" need a calendar date in some time zone. Hotels have no time zone in the data.
+- **Interpretation:** the seed also gives each city the same IANA `timezone` as its airport (table in reference-data.md). Hotel stay dates are calendar dates (stored as UTC midnight, `YYYY-MM-DD` in the API). "Today" for a hotel is today's date in its city's time zone.
+- **Owner:** Member 1 (seed), Members 5 and 6
+- **Status:** confirmed (Team Leader, 2026-10-30)
+
+### A-07: Meaning of "supported currencies"
+- **Sources:** GEN-12, ACC-09, ITN-14, ITN-16, ITN-18
+- **Ambiguity:** GEN-12 requires seeding "supported currencies", but the reference data has no currency sheet.
+- **Interpretation:** the supported list is the distinct `Countries.currency` values: AED, EGP, EUR, GBP, JPY, SAR, USD. The preferred currency (ACC-09), the budget entry currency (ITN-14, ITN-16) and the display currency (ITN-18) must come from this list; any other code gets a clear 400 "unsupported currency".
+- **Owner:** Member 1 (seed and ExchangeRatesService), Members 2 and 7
+- **Status:** proposed
+
+### A-11: Attractions are seeded but no requirement uses them
+- **Sources:** PDF §5.1, Mock Data.xlsx `Attractions.csv`
+- **Ambiguity:** no Excel row mentions attractions.
+- **Interpretation:** they are seeded with their original IDs (PDF §5.1 requires it). A read-only list (`GET /api/attractions?cityId=`) may be offered so users can pick an attraction as an activity name (ITN-10). Nothing requires linking them.
+- **Owner:** Member 1 (seed), Member 7 (optional use)
+- **Status:** proposed
+
+### A-12: Germany (DE) has no city, airport or attraction
+- **Sources:** Mock Data.xlsx
+- **Ambiguity:** DE is a country with no data under it.
+- **Interpretation:** DE stays as is and can be selected as an itinerary country (ITN-01). Days, hotels and flights can't be in Germany with the official data. No extra German data is invented.
+- **Owner:** Member 1
+- **Status:** proposed
+
+### A-40: The read endpoints for countries, cities and currencies are missing
+- **Sources:** ITN-01 ("countries selected from a predefined list"), ITN-05 ("predefined city list"), ACC-09, ITN-18, HTL-01
+- **Ambiguity:** PDF §8 only lists `GET /api/airports`. Clients (Swagger, then the Milestone 2 frontend) have no way to read the valid countries, cities or currencies.
+- **Interpretation:** Member 1 adds `GET /api/countries`, `GET /api/cities?countryCode=`, `GET /api/currencies` (and `GET /api/attractions?cityId=`, see A-11) as read-only public endpoints in a `reference-data` module.
+- **Owner:** Member 1 (proposed)
+- **Status:** proposed
+
+## Requirement IDs
+
+### A-03: Dependency IDs NEW-01, NEW-02, NEW-04, NEW-05, NEW-07 don't exist
+- **Sources:** the Dependencies column of ACC-06, ACC-12, FLT-02, FLT-05, FLT-06, FLT-22, HTL-01, HTL-18, HTL-23, ITN-01, ITN-05, ITN-18
+- **Ambiguity:** there are no rows with these IDs. They look like leftovers from before the sheet's IDs were renumbered.
+- **Interpretation** (inferred from the rows that reference them):
+
+  | Dangling ID | Referenced by | Most likely meaning |
+  |---|---|---|
+  | NEW-01 | ACC-12, FLT-22, HTL-18, HTL-23 | Booking lifecycle → **GEN-11** |
+  | NEW-02 | FLT-05, FLT-06 | In-app notifications → **GEN-01** |
+  | NEW-04 | ITN-18 ("Booking prices are not converted") | Single platform currency → **PAY-04** |
+  | NEW-05 | FLT-02, HTL-01, ITN-01, ITN-05 | Reference data seeding → **GEN-12** |
+  | NEW-07 | ACC-06 | httpOnly cookie tokens → **ACC-19** |
+
+- **Owner:** Member 1
+- **Status:** proposed
+
+### A-04: IDs used in the PDF or work plan that differ from the Excel
+- **Sources:** PDF §8.1, §8.5, §8.8, §8.9; work plan Members 2, 5, 8
+- **Ambiguity:**
+  - ACC-03 and BLG-11 don't exist in the Excel.
+  - PDF §8.8 and the work plan label `GET /api/itineraries/:id/hotels` as ITN-09, but the Excel's ITN-09 is day/city grouping; the itinerary hotel search is ITN-25.
+  - PDF §8.1 labels `/auth/me` and `/users/me` as ACC-11, which is the ownership rule.
+  - PDF §8.5 labels `PUT /hotels/:id/policies` as HTL-08, which is the room-status view.
+- **Interpretation:** Swagger summaries and commits use the Excel IDs:
+  - register → ACC-01
+  - tag and keyword search → BLG-08 and BLG-09
+  - `/itineraries/:id/hotels` → ITN-25 (Member 5)
+  - grouping → ITN-09 (Member 7)
+  - `/auth/me` → ACC-04 and ACC-19
+  - `/users/me` GET and PATCH → ACC-09
+  - policies → HTL-09 and HTL-10
+
+  The paths in PDF §8 don't change.
+- **Owner:** Members 2, 5, 7, 8
+- **Status:** proposed
+
+## Bookings, payments and inventory
+
+### A-05: Booking states (the work plan contradicts the Excel)
+- **Sources:** GEN-11, FLT-22, HTL-18, HTL-23; work plan Member 4 item 4
+- **Ambiguity:** the work plan lists the states "held, pending payment, confirmed, expired, cancelled". GEN-11 defines Pending Payment → Confirmed → Completed, Pending Payment → Expired, and Confirmed → Cancelled as the only transitions.
+- **Interpretation:** the Excel wins. Both flight bookings and hotel reservations use exactly `PENDING_PAYMENT`, `CONFIRMED`, `COMPLETED`, `EXPIRED`, `CANCELLED`. There is no separate "held" state: a hold *is* a Pending Payment booking with an `expiresAt` 10 minutes ahead (FLT-22, HTL-18). Any other transition is rejected (409).
+- **Owner:** Member 6 (contract), Member 4
+- **Status:** proposed
+
+### A-06: What the single platform currency is
+- **Sources:** PAY-04, ITN-18
+- **Ambiguity:** PAY-04 requires one currency but doesn't name it.
+- **Interpretation:** **USD**, set once in config (`PLATFORM_CURRENCY=USD`). All flight and hotel prices, Stripe PaymentIntents and refunds use it. Booking prices are never converted (ITN-18). Itinerary budgets are converted separately.
+- **Owner:** Member 1 (config), Member 6
+- **Status:** confirmed (Team Leader, 2026-10-30): **USD**
+
+### A-08: When a booking becomes Completed
+- **Sources:** GEN-11, HTL-23
+- **Ambiguity:** HTL-23 says a hotel reservation is Completed once its check-out date has passed. There is no equivalent rule for flights.
+- **Interpretation:**
+  - Hotels: Confirmed → Completed when today (hotel city time) is after the check-out date.
+  - Flights: Confirmed → Completed once the arrival time (UTC) of the last segment has passed.
+  - Both are applied by a scheduled job plus a check whenever the booking is read.
+- **Owner:** Members 4 and 6
+- **Status:** proposed
+
+### A-09: A Pending Payment booking can't be "cancelled"
+- **Sources:** GEN-11, FLT-06, ACC-15
+- **Ambiguity:** GEN-11 allows Cancelled only from Confirmed. FLT-06 says "pending seat holds are released" when a flight is cancelled.
+- **Interpretation:**
+  - Pending Payment bookings only move to Confirmed or Expired.
+  - When a flight is cancelled (FLT-06), its Pending Payment bookings are expired immediately and their seats released (state Expired, reason `FLIGHT_CANCELLED`). Their PaymentIntents are cancelled.
+  - Users can't cancel a Pending Payment booking; it expires after 10 minutes.
+  - When a provider is deactivated (ACC-15), payments for its Pending Payment bookings are refused and those bookings expire normally.
+- **Owner:** Members 3, 4, 6
+- **Status:** proposed
+
+### A-20: How the flight hold relates to booking details
+- **Sources:** FLT-19, FLT-21, FLT-22; PDF §8.4 (`POST /flight-bookings/hold` and `POST /flight-bookings`)
+- **Ambiguity:** FLT-22 creates the Pending Payment booking "when a user proceeds to payment". FLT-19 collects passengers "during booking". The PDF has two endpoints but doesn't give their order.
+- **Interpretation:**
+  1. `POST /api/flight-bookings/hold` takes the flight(s), cabin and passenger counts by type. It atomically reserves the seats and creates the Pending Payment booking with `expiresAt = now + 10 min`.
+  2. `POST /api/flight-bookings` takes the hold ID, passenger details and baggage, and must happen before the hold expires. It prices and stores the booking.
+  3. Then come policies (PAY-02), then payment (PAY-01).
+
+  Member 4 may instead merge the two steps into one if Member 6 agrees; the result must be written down in docs/contracts/.
+- **Owner:** Member 4 (with Member 6)
+- **Status:** proposed
+
+### A-21: The date a passenger's age is measured on
+- **Sources:** FLT-12(b)
+- **Ambiguity:** whether a passenger counts as adult, child or infant depends on the date the age is measured.
+- **Interpretation:** age is measured on the outbound flight's departure date (local date at the departure airport). The same type applies to both legs of a round trip.
+- **Owner:** Member 4
+- **Status:** proposed
+
+### A-22: How "days remaining" is computed for refund tiers
+- **Sources:** FLT-09, HTL-10, FLT-26, HTL-21
+- **Ambiguity:** whole days or partial days, and in which time zone.
+- **Interpretation:**
+  - Flights: `floor((departureUtc − nowUtc) / 24 h)`.
+  - Hotels: check-in date − today's date in the hotel city's time zone, in whole days.
+  - Then pick the tier with the highest threshold ≤ that number. If none applies, the refund is 0%.
+  - The tiers used are the ones copied onto the booking when it was created (CLAUDE.md: "Refunds follow the policy that applied to the booking").
+- **Owner:** Members 3, 4, 5, 6
+- **Status:** proposed
+
+### A-35: What is stored when policies are accepted
+- **Sources:** PAY-02; CLAUDE.md "Payments"
+- **Ambiguity:** PAY-02 only requires a timestamp.
+- **Interpretation:** the booking stores `policyAcceptance = { acceptedAt, policySnapshot }`, where the snapshot is a copy of the cancellation tiers plus the baggage policy (flights) or the check-in/out times (hotels) as shown. Refunds use this snapshot.
+- **Owner:** Member 6
+- **Status:** proposed
+
+### A-36: Grouping into Upcoming, Past and Cancelled
+- **Sources:** FLT-25, HTL-20
+- **Ambiguity:** the requirements don't say where Pending Payment and Expired bookings go.
+- **Interpretation:**
+  - Upcoming = Confirmed with a future departure or check-in, plus unexpired Pending Payment.
+  - Past = Completed (and Confirmed whose date has passed, until the job marks them).
+  - Cancelled = Cancelled.
+  - Expired bookings are excluded by default but can be listed with `status=EXPIRED`.
+- **Owner:** Members 4 and 6
+- **Status:** proposed
+
+### A-37: E-ticket format
+- **Sources:** FLT-23
+- **Ambiguity:** the work plan says only "e-ticket", but FLT-23 says "downloadable e-ticket (PDF)".
+- **Interpretation:** `GET /api/flight-bookings/:id/e-ticket` returns `application/pdf`, for Confirmed (and Completed) bookings only. Any other state gets 409.
+- **Owner:** Member 4
+- **Status:** proposed
+
+## Flights
+
+### A-23: "Same departure date" for duplicate flight numbers
+- **Sources:** FLT-03
+- **Ambiguity:** the date could be the UTC date or the local date.
+- **Interpretation:** the local calendar date at the departure airport, stored as a `departureLocalDate` field with a unique index on (airline, flightNumber, departureLocalDate).
+- **Owner:** Member 3
+- **Status:** proposed
+
+### A-38: How flights become Departed
+- **Sources:** FLT-30
+- **Ambiguity:** the requirement doesn't say how the status changes.
+- **Interpretation:** a scheduled job sets Scheduled → Departed once the departure time passes. Search, edit and booking also check `departureUtc > now`, so a late job never lets a departed flight be booked.
+- **Owner:** Member 3
+- **Status:** proposed
+
+## Hotels
+
+### A-24: Rooms with no availability range
+- **Sources:** HTL-04, HTL-11, HTL-15, HTL-18
+- **Ambiguity:** HTL-04 defines "date ranges when a room is bookable" but doesn't say what happens with no range.
+- **Interpretation:** a room is bookable for a stay only if every night of the stay falls inside one of its availability ranges, is not blocked, and is not taken by a Confirmed or unexpired Pending Payment reservation. A room with no ranges is never bookable. The seed defines ranges for demo rooms.
+- **Owner:** Members 5 and 6
+- **Status:** proposed
+
+### A-25: "Rooms that have never been reserved" (HTL-06)
+- **Sources:** HTL-06
+- **Ambiguity:** it isn't clear whether expired or cancelled reservations count as "reserved".
+- **Interpretation:** a room counts as reserved if any hotel reservation in any state ever referenced it. This keeps booking history intact. Such rooms can only be deactivated.
+- **Owner:** Member 5
+- **Status:** proposed
+
+### A-26: Which rooms count towards guest capacity in search
+- **Sources:** HTL-11
+- **Ambiguity:** "at least that many rooms free … whose combined maximum occupancy covers the guests" doesn't say which N rooms.
+- **Interpretation:** a hotel qualifies if, among its free rooms for the whole stay, the N rooms with the largest maximum occupancy add up to at least the guest count.
+- **Owner:** Member 5
+- **Status:** proposed
+
+### A-27: No date-specific pricing
+- **Sources:** HTL-03, HTL-05, HTL-12; work plan Member 5 item 3 ("price changes")
+- **Ambiguity:** the work plan mentions "price changes" with availability, but the Excel only has one price per night per room, which HTL-05 lets the moderator edit.
+- **Interpretation:** there is no per-date or seasonal pricing. "Price changes" means editing the room's price (HTL-05), which doesn't affect existing reservations.
+- **Owner:** Member 5
+- **Status:** proposed
+
+### A-39: Children's ages and occupancy
+- **Sources:** HTL-16
+- **Ambiguity:** whether children count towards a room's maximum occupancy.
+- **Interpretation:** adults are 18+ and children are 0-17, with ages given per child. Adults and children both count towards a room's maximum occupancy. The price is per room per night, not per guest.
+- **Owner:** Member 6
+- **Status:** proposed
+
+## Accounts
+
+### A-15: Session expiry and refresh tokens
+- **Sources:** ACC-06, ACC-19
+- **Ambiguity:** "no authenticated request for 30 minutes" is an inactivity timeout. ACC-06 and ACC-19 also mention access and refresh tokens and revoking on the server.
+- **Interpretation:**
+  - Short-lived access JWT (≤ 15 min) in an httpOnly cookie.
+  - Refresh token in a second httpOnly cookie, stored hashed in a server-side session record with `lastActivityAt`.
+  - Each authenticated request slides the 30-minute inactivity window. After 30 idle minutes the session is invalid.
+  - Logout revokes the session record and clears both cookies.
+  - Member 2 adds `POST /api/auth/refresh`, which isn't in PDF §8.
+- **Owner:** Member 2
+- **Status:** proposed
+
+### A-16: Failed-login lockout scope
+- **Sources:** ACC-05
+- **Ambiguity:** whether failures are counted per account or per IP address.
+- **Interpretation:** the counter is per account (email), stored on the user. While locked, even a correct password gets the lockout message with the remaining time. For unknown emails, the generic message is returned and nothing is stored.
+- **Owner:** Member 2
+- **Status:** proposed
+
+### A-17: Temporary passwords
+- **Sources:** ACC-07a, ACC-13
+- **Ambiguity:** what an account with a temporary password may do before changing it.
+- **Interpretation:** the account gets `mustChangePassword = true`. Until it changes the password, only `GET /api/auth/me`, `PATCH /api/auth/change-password` and `POST /api/auth/logout` are allowed; everything else returns 403 "password change required".
+- **Owner:** Member 2
+- **Status:** proposed
+
+### A-18: Deactivated and suspended accounts
+- **Sources:** ACC-04, ACC-12, ACC-15, ACC-16
+- **Ambiguity:** both statuses block login, but the requirements don't say how they differ or how a self-deactivated account comes back.
+- **Interpretation:**
+  - Account status is `ACTIVE`, `SUSPENDED` (by an admin) or `DEACTIVATED` (by the user).
+  - Both non-active statuses block login and every authenticated request. Suspended accounts get "account suspended"; deactivated accounts get "account deactivated".
+  - "Upcoming Confirmed bookings" means Confirmed flight bookings with a future departure or Confirmed hotel reservations with a future check-out.
+  - Only an admin can reactivate a deactivated account, using the same reactivate endpoint.
+- **Owner:** Member 2
+- **Status:** proposed
+
+### A-19: Provider (airline or hotel) deactivation endpoints
+- **Sources:** ACC-15
+- **Ambiguity:** ACC-15 requires deactivating and reactivating a hotel or airline, but PDF §8.2 has no endpoint for it.
+- **Interpretation:**
+  - Member 2 adds `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate`, with `type` = `airline` or `hotel`.
+  - These set `isActive` on the Airline or Hotel document (a field owned by Members 3 and 5), audit-log the action and notify the provider's moderator.
+  - Search and booking (Members 3 to 6) exclude inactive providers. A moderator of an inactive provider can still log in.
+- **Owner:** Member 2, with Members 3 and 5
+- **Status:** proposed
+
+### A-41: Profile field formats
+- **Sources:** ACC-01, ACC-09
+- **Ambiguity:** the Excel gives no format for name or phone.
+- **Interpretation:**
+  - Name: trimmed, 1-100 characters.
+  - Phone: optional, E.164-style (`+` and 7-15 digits).
+  - Email: stored lowercase, unique case-insensitively.
+  - Preferred currency: from the supported list (A-07), defaulting to the platform currency.
+- **Owner:** Member 2
+- **Status:** proposed
+
+## Itineraries
+
+### A-28: Exchange-rate behaviour (the Excel differs from the work plan)
+- **Sources:** ITN-18; work plan Member 1 item 8 and Member 7 rules
+- **Ambiguity:** the work plan asks for "clear errors for … the API being down". ITN-18 says to fall back to the last cached rates.
+- **Interpretation:**
+  - FXRatesAPI is called at most once per day per base currency, and the rates are cached in an `exchange_rates` collection with their rate date.
+  - If the API is down, the last cached rates are used and their (older) rate date is shown.
+  - An error is returned only for an invalid or unsupported currency (400), a missing rate for a pair (422), or the API being down with no cache at all (503).
+- **Owner:** Member 1 (service), Member 7
+- **Status:** confirmed (Team Leader, 2026-10-30): follow ITN-18 and fall back to the last saved rates
+
+### A-29: The currency of budget entries
+- **Sources:** ITN-14, ITN-16, ITN-18
+- **Ambiguity:** whether all entries share one currency.
+- **Interpretation:** each budget entry, activity cost and transport cost stores its own amount and currency (from the supported list). The budget summary converts everything to the user's preferred currency, or to a `currency` query parameter if one is given.
+- **Owner:** Member 7
+- **Status:** proposed
+
+### A-30: Day cities versus itinerary countries
+- **Sources:** ITN-01, ITN-05
+- **Ambiguity:** whether a day's city must be in one of the itinerary's countries.
+- **Interpretation:** this is not enforced. The Excel doesn't require it, and inventing the rule could block valid plans. The city must exist in the reference list.
+- **Owner:** Member 7
+- **Status:** proposed
+
+### A-31: What a clone contains
+- **Sources:** ITN-21; work plan Member 7 item 7
+- **Ambiguity:** ITN-21 lists days, activities and budgets; the work plan adds transport costs.
+- **Interpretation:**
+  - The clone copies days, activities (with references to their images), budget entries and transport costs. It keeps the start date and title, and is private.
+  - It stores `clonedFrom: { itineraryId, authorId, authorName }`, so attribution survives even if the original is later deleted (ITN-01).
+  - Images are shared files: deleting an image from the clone removes only the clone's reference.
+- **Owner:** Member 7
+- **Status:** proposed
+
+## Community and moderation
+
+### A-32: Report targets and the admin "hide" action
+- **Sources:** GEN-09, GEN-10; work plan Member 8 item 6 ("possibly reviews and public itineraries")
+- **Ambiguity:** the work plan says reviews and public itineraries are "possibly" reportable, and PDF §8.2 only has a delete endpoint, while GEN-10 also requires hiding.
+- **Interpretation:**
+  - The reportable types are fixed by GEN-09: post, comment, review, itinerary. There is one report per user per item (unique index).
+  - GEN-10 also requires hiding content directly, so Member 8 adds `PATCH /api/admin/content/:type/:id/hide`, which takes `{ hidden: true or false }` so admins can also unhide.
+  - Hidden content has `isHidden = true`. Public lists exclude it; only its author and admins can see it.
+  - Members 5 and 7 add `isHidden` to Review and Itinerary.
+- **Owner:** Member 8, with Members 5 and 7
+- **Status:** proposed
+
+### A-33: Audit log scope
+- **Sources:** GEN-07; work plan Members 2 and 8; CLAUDE.md
+- **Ambiguity:** GEN-07 names only "suspensions, deletions".
+- **Interpretation:** an entry is written for:
+  - moderator creation
+  - account suspend and reactivate
+  - provider deactivate and reactivate
+  - admin password reset
+  - report resolution
+  - hide, unhide and delete of content
+  - flight cancellation by a moderator
+
+  Each entry stores the actor, action, target type and ID, a short details object, and a timestamp.
+- **Owner:** Member 1 (service), Members 2, 3, 8
+- **Status:** proposed
+
+### A-34: Which events send notifications
+- **Sources:** GEN-01, ACC-15, FLT-05, FLT-06, FLT-23, HTL-17, PAY-03; work plan Member 6
+- **Ambiguity:** the triggers are spread across several rows.
+- **Interpretation:** notifications are sent for:
+  - booking or reservation confirmed
+  - booking cancelled (by the user or the provider)
+  - refund created and refund status change
+  - payment failed
+  - flight schedule change
+  - flight cancelled
+  - account suspended or reactivated
+  - provider deactivated or reactivated (sent to its moderator)
+
+  Each notification has a type, title, message, a link (resource type and ID), `readAt` and `createdAt`. `GET /api/notifications` also returns `unreadCount`.
+- **Owner:** Member 1 (service), Members 2 to 6
+- **Status:** proposed
+
+## Cross-cutting
+
+### A-10: Frontend-only requirements in Milestone 1
+- **Sources:** GEN-03, GEN-04, GEN-14, GEN-15, GEN-16, GEN-17, ACC-10, and the UI parts of ACC-04 and GEN-02
+- **Ambiguity:** these describe UI behaviour, but Milestone 1 is backend only and is graded through Swagger.
+- **Interpretation:** they are marked `Milestone 2 (frontend)` in traceability.md. The backend parts are still delivered in Milestone 1: field-level validation errors (GEN-02), empty list envelopes rather than errors (GEN-04), 401 for guests (ACC-10), the role in the login and me responses (ACC-04), and understandable error messages (GEN-16).
+- **Owner:** all
+- **Status:** proposed
+
+### A-13: Where images are stored
+- **Sources:** GEN-08
+- **Ambiguity:** "stored on the server and served by URL".
+- **Interpretation:**
+  - Files are saved on the backend's local disk under `backend/uploads/` (git-ignored) and served statically at `/uploads/<file>`. Only metadata (URL, MIME type, size, original name) goes into MongoDB.
+  - The type is checked against both the MIME type and the file signature (JPG or PNG only). Each file is ≤ 5 MB.
+  - The per-entity limits are 5 per post, activity or hotel and 1 airline logo.
+  - Because the database is shared, an image uploaded on one member's machine isn't served from another's. That's acceptable for development, and the final demo runs from one machine.
+- **Owner:** Member 1 (validation service); Members 3, 5, 7, 8
+- **Status:** proposed
+
+### A-14: Pagination
+- **Sources:** GEN-05
+- **Ambiguity:** "page size 10" could mean exactly 10 or a default of 10.
+- **Interpretation:** every list endpoint accepts `page` (default 1) and `limit` (default **10**, max 50), and returns `{ items, page, limit, total, totalPages }`. Clients that send nothing get 10 rows per page, as the Excel requires.
+- **Owner:** Member 1 (shared DTO), all
+- **Status:** proposed
+
+---
+
+## Updates needed in docs/team-work-plan.pdf
+
+Exact changes for the Team Leader to make to the work plan so it matches the Excel. Each item gives the section, what the PDF says now and what it should say.
+
+**Decision (2026-10-30):** the Team Leader regenerates `docs/team-work-plan.pdf` from this list outside this workflow. Nobody edits the PDF in a PR. Until the new PDF is committed, this list and traceability.md take precedence over the current PDF wherever they differ.
+
+| # | Section | Current text in the PDF | Change to |
+|---|---|---|---|
+| W-01 | Member 1, "Endpoints you own" | Requirement column: "In-app notifications (GEN, see Excel)" (twice) | "GEN-01" for `GET /api/notifications` and `PATCH /api/notifications/:id/read` (the list also returns the unread count). |
+| W-02 | Member 1, "What you build" | No requirement IDs for the foundation items | Add: ACC-18 and GEN-12 (seed admins, reference data, supported currencies); GEN-02, GEN-05 and GEN-13 (global validation, error shape, page size 10); GEN-07 (AuditLogService); GEN-08 (upload validation); ITN-18 (ExchangeRatesService). |
+| W-03 | Member 1, item 6 "Seed script" | "Reference datasets with their original IDs" | Add: "plus an IANA time zone per airport and city (the mock data has none; A-01, A-02) and the supported currency list (A-07)". |
+| W-04 | Member 1, item 8 "Shared services" | "clear errors for an invalid currency, a missing rate, or the API being down" | "rates fetched at most once per day and cached in the DB; if the API is down, use the last cached rates (ITN-18); error only for an invalid currency, a missing rate, or the API down with no cache (A-28)". |
+| W-05 | Member 1 (new item) | (none) | Add read-only `GET /api/countries`, `GET /api/cities`, `GET /api/currencies`, `GET /api/attractions` (A-40, A-11), needed by ITN-01, ITN-05, ACC-09 and HTL-01. |
+| W-06 | Member 1, "Don't build" | "Cloud deployment and email notifications are bonuses" | "Cloud deployment and GEN-01-B (email notifications) are bonuses". |
+| W-07 | Member 2, endpoint table | `POST /api/auth/register`: "ACC-01, ACC-03" | "ACC-01" (ACC-03 isn't in the Excel). |
+| W-08 | Member 2, endpoint table | `GET /api/auth/me` and `GET /api/users/me`: "ACC-04, ACC-11" / "ACC-11" | `/auth/me` → "ACC-04, ACC-19"; `/users/me` → "ACC-09". ACC-11 (the ownership rule) is listed as a rule instead. |
+| W-09 | Member 2, endpoints | 15 endpoints; none for refresh or provider status | Add `POST /api/auth/refresh` (ACC-06, ACC-19; A-15) and `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate` (ACC-15; A-19). The endpoint count becomes 18. |
+| W-10 | Member 2, "Rules you must get right" | "Failed-login lockout and session expiry use the limits in the Excel" | "Lockout: 5 consecutive failures lock the account for 15 min (ACC-05). Session: expires after 30 min without an authenticated request; logout revokes the refresh token (ACC-06)." Also add: "ACC-07a and ACC-13 temporary passwords must be changed at the next login (A-17)". |
+| W-11 | Member 2, scope | ACC-10, ACC-18, ACC-19 not listed | Add ACC-10 (401 for guests on restricted actions), ACC-19 (httpOnly Secure SameSite access and refresh cookies) and ACC-11 (ownership guard helper). ACC-18 goes to Member 1's seed. |
+| W-12 | Member 2, "Don't build" | "ACC-02 email verification and ACC-07 email-based forgot/reset password" | Add "BON-01 admin analytics dashboard". |
+| W-13 | Member 3, scope | FLT-02, FLT-30, GEN-06 not listed | Add FLT-02 (airports list, read-only, IANA time zone), FLT-30 (Scheduled, Cancelled or Departed; only Scheduled is searchable, editable or bookable) and GEN-06 (local times in responses). |
+| W-14 | Member 3, endpoints | No logo upload | Add `POST /api/airlines/:id/logo` (FLT-01, GEN-08: 1 logo per airline). |
+| W-15 | Member 3 / Member 4 | FLT-12 only under Member 3 | FLT-12(a) search and (c) cabin filter → Member 3. FLT-12(a) round-trip booking as one booking and (b) passenger types (adult 12+, child 2-11, infant < 2 at 10% with no seat, ≥ 1 adult, infants ≤ adults) → Member 4. |
+| W-16 | Member 4, item 4 "States" | "held, pending payment, confirmed, expired, cancelled" | "Pending Payment, Confirmed, Completed, Expired, Cancelled (GEN-11). A hold is a Pending Payment booking with a 10-minute expiry; there is no separate 'held' state (A-05). Confirmed → Completed after the last segment arrives (A-08)." |
+| W-17 | Member 4, item 2 "Hold expiry" | "duration from the Excel" | "10 minutes (FLT-22)". |
+| W-18 | Member 4, item 5 | "E-ticket for confirmed bookings only." | "E-ticket as a downloadable PDF (FLT-23) for confirmed bookings only." |
+| W-19 | Member 4, "Don't build" | "FLT-27 change flight and FLT-28 seat selection." | No change. |
+| W-20 | Member 5, endpoint table | `GET /api/itineraries/:id/hotels`: "ITN-09" | "ITN-25". ITN-09 (day/city grouping) moves to Member 7 (A-04). |
+| W-21 | Member 5, endpoint table | `PUT /api/hotels/:id/policies`: "HTL-08, HTL-10" (PDF §8.5) | "HTL-09, HTL-10". HTL-09 (check-in and check-out times) is added to Member 5's scope. |
+| W-22 | Member 5, endpoints | No hotel photo upload | Add `POST /api/hotels/:id/images` and `DELETE /api/hotels/:id/images/:imageId` (HTL-01, GEN-08: ≤ 5 photos per hotel). |
+| W-23 | Member 5, item 3 | "open date ranges, blocked dates and price changes, per the Excel" | "bookable date ranges (HTL-04), blocked ranges (HTL-06) and room price edits (HTL-05); there is no per-date pricing (A-27)". |
+| W-24 | Member 5, rules | "Deleting or blocking a room that has future confirmed bookings must be refused (or handled exactly as the Excel says)" | "Blocking or deactivating is refused if it overlaps any Confirmed or Pending Payment reservation. Deleting is allowed only for rooms that have never been reserved (HTL-06, A-25)." |
+| W-25 | Member 5, rules | "rating within the allowed range" | "rating 1-5, optional review ≤ 1000 characters, one per Completed reservation (HTL-23)". |
+| W-26 | Member 5 (or 7), "Don't build" | "HTL-26 hotel moderator replies to reviews." | Add "BON-02 favourites (hotels and public itineraries)". |
+| W-27 | Member 6, scope | HTL-17, GEN-11, PAY-04 not listed | Add HTL-17 (confirm the reservation and all its rooms after payment, with reference and notification), GEN-11 (the booking lifecycle in the payment contract) and PAY-04 (single platform currency; A-06). |
+| W-28 | Member 6, item 6/7 | (no refund states; nothing on expiry) | Add "refund status Pending, Refunded or Failed (PAY-03); when a hold expires, cancel the PaymentIntent (PAY-01)". |
+| W-29 | Member 7, endpoint table | ITN-09 not listed | Add ITN-09 (every day needs a city; consecutive same-city days are grouped with a day count and budget subtotal) to `GET /api/itineraries/:id` and `budget-summary`. |
+| W-30 | Member 7, rules | "Currency errors are handled clearly: invalid currency code, no rate available, FXRatesAPI failing." | "…FXRatesAPI failing falls back to the last cached rates (ITN-18); error only when there is no cache (A-28)." Add: "max 60 days (ITN-05); title ≤ 100 characters (ITN-01)". |
+| W-31 | Member 8, endpoint table | `GET /api/posts`: "BLG-02, BLG-09, BLG-11"; `GET /api/tags/:tag/posts`: "BLG-08, BLG-11" | `GET /api/posts` → "BLG-02, BLG-09"; `GET /api/tags/:tag/posts` → "BLG-08". BLG-11 isn't in the Excel. `POST /api/reports` ("GEN-09 (path agreed with team)") can now state its path as final. |
+| W-32 | Member 8, item 6 | "posts, comments, and possibly reviews and public itineraries" | "posts, comments, reviews and itineraries (GEN-09)". |
+| W-33 | Member 8, endpoints | Only `DELETE /api/admin/content/:type/:id` | Add `PATCH /api/admin/content/:type/:id/hide` (GEN-10: "hide … any post, comment, review or itinerary directly"; A-32). |
+| W-34 | §3 "Agreements" | "Booking states + payment interface" | Add "booking states as defined by GEN-11 (A-05)". |
+| W-35 | Header note | "Requirement IDs here come from the project PDF" | "Requirement IDs follow the Excel. See docs/requirements/traceability.md for the full mapping and assumptions.md W-01 to W-35." |

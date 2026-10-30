@@ -18,6 +18,8 @@ export interface AppEnv {
   STRIPE_WEBHOOK_SECRET?: string; // Member 6
   FXRATES_API_KEY?: string; // Member 1, Phase 3
   FXRATES_API_BASE_URL: string;
+  /** Where uploaded images are stored (GEN-08, A-13); relative paths are resolved from backend/. */
+  UPLOAD_DIR: string;
 }
 
 const NODE_ENVS: NodeEnv[] = ['development', 'production', 'test'];
@@ -67,5 +69,6 @@ export function validateEnv(raw: Record<string, unknown>): AppEnv {
     STRIPE_WEBHOOK_SECRET: optionalString(raw, 'STRIPE_WEBHOOK_SECRET'),
     FXRATES_API_KEY: optionalString(raw, 'FXRATES_API_KEY'),
     FXRATES_API_BASE_URL: optionalString(raw, 'FXRATES_API_BASE_URL') ?? 'https://api.fxratesapi.com',
+    UPLOAD_DIR: optionalString(raw, 'UPLOAD_DIR') ?? 'uploads',
   };
 }

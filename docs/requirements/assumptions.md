@@ -15,8 +15,11 @@ Every place where the Excel (authoritative), the project PDF or the work plan is
 | 2026-10-30 | All proposed owners for IDs the work plan doesn't cover are confirmed. | traceability.md owner column and "Owners for IDs the work plan doesn't cover" |
 | 2026-10-30 | Exchange rates follow ITN-18: if FXRatesAPI is down, use the last saved rates; error only when there is no saved rate. | A-28 confirmed |
 | 2026-10-30 | `docs/team-work-plan.pdf` will be regenerated outside the repo workflow from the W-list below. The PDF isn't edited here. | W-01 to W-35 |
+| 2026-10-30 | Work plan v2 (commit 9de32e2) is merged into `develop` and applies W-01 to W-35. | W-list applied |
+| 2026-10-30 | Confirmed endpoints: `POST /api/auth/refresh` and `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate` (Member 2); `POST /api/airlines/:id/logo` (Member 3); `POST /api/hotels/:id/images` and `DELETE /api/hotels/:id/images/:imageId` (Member 5); `PATCH /api/admin/content/:type/:id/hide` (Member 8); `GET /api/countries`, `/api/cities`, `/api/currencies`, `/api/attractions` (Member 1). | A-11, A-15, A-19, A-32, A-40 confirmed |
+| 2026-10-30 | Every other `proposed` entry is the working interpretation for the data model and implementation. Owners may challenge one in their first PR; they must not silently do something else. | All remaining `proposed` entries |
 
-Every other entry stays `proposed` until the Team Leader or the owning member confirms it.
+Entries still marked `proposed` are the working interpretation (decision of 2026-10-30) until the Team Leader or the owning member confirms or replaces them.
 
 ## Reference data
 
@@ -46,7 +49,7 @@ Every other entry stays `proposed` until the Team Leader or the owning member co
 - **Ambiguity:** no Excel row mentions attractions.
 - **Interpretation:** they are seeded with their original IDs (PDF §5.1 requires it). A read-only list (`GET /api/attractions?cityId=`) may be offered so users can pick an attraction as an activity name (ITN-10). Nothing requires linking them.
 - **Owner:** Member 1 (seed), Member 7 (optional use)
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30)
 
 ### A-12: Germany (DE) has no city, airport or attraction
 - **Sources:** Mock Data.xlsx
@@ -60,7 +63,7 @@ Every other entry stays `proposed` until the Team Leader or the owning member co
 - **Ambiguity:** PDF §8 only lists `GET /api/airports`. Clients (Swagger, then the Milestone 2 frontend) have no way to read the valid countries, cities or currencies.
 - **Interpretation:** Member 1 adds `GET /api/countries`, `GET /api/cities?countryCode=`, `GET /api/currencies` (and `GET /api/attractions?cityId=`, see A-11) as read-only public endpoints in a `reference-data` module.
 - **Owner:** Member 1 (proposed)
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30)
 
 ## Requirement IDs
 
@@ -257,7 +260,7 @@ Every other entry stays `proposed` until the Team Leader or the owning member co
   - Logout revokes the session record and clears both cookies.
   - Member 2 adds `POST /api/auth/refresh`, which isn't in PDF §8.
 - **Owner:** Member 2
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30)
 
 ### A-16: Failed-login lockout scope
 - **Sources:** ACC-05
@@ -292,7 +295,7 @@ Every other entry stays `proposed` until the Team Leader or the owning member co
   - These set `isActive` on the Airline or Hotel document (a field owned by Members 3 and 5), audit-log the action and notify the provider's moderator.
   - Search and booking (Members 3 to 6) exclude inactive providers. A moderator of an inactive provider can still log in.
 - **Owner:** Member 2, with Members 3 and 5
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30)
 
 ### A-41: Profile field formats
 - **Sources:** ACC-01, ACC-09
@@ -352,7 +355,7 @@ Every other entry stays `proposed` until the Team Leader or the owning member co
   - Hidden content has `isHidden = true`. Public lists exclude it; only its author and admins can see it.
   - Members 5 and 7 add `isHidden` to Review and Itinerary.
 - **Owner:** Member 8, with Members 5 and 7
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30)
 
 ### A-33: Audit log scope
 - **Sources:** GEN-07; work plan Members 2 and 8; CLAUDE.md
@@ -414,13 +417,83 @@ Every other entry stays `proposed` until the Team Leader or the owning member co
 - **Owner:** Member 1 (shared DTO), all
 - **Status:** proposed
 
+## Data model (Phase 1)
+
+These come from designing the schemas in `docs/data-model.md`. Like the other `proposed` entries, they are the working interpretation; owners may challenge them in their first PR.
+
+### A-42: How money is stored
+- **Sources:** PAY-04, FLT-12 (infant 10% fare), FLT-09, HTL-10 (percentage refunds), PAY-01
+- **Ambiguity:** the requirements say USD everywhere but not how fractions of a cent are handled.
+- **Interpretation:** USD amounts are stored as numbers rounded to cents with the shared `roundMoney()` (`backend/src/common/money.ts`), after every multiplication by a percentage. They are converted to integer cents only when calling Stripe (`toMinorUnits()`).
+- **Owner:** Member 1 (helper), Members 4, 6
+- **Status:** proposed
+
+### A-43: Reference data keeps its original IDs as `_id`
+- **Sources:** GEN-12, FLT-02, PDF §5.1
+- **Ambiguity:** whether seeded reference records get new ObjectIds or keep their dataset identifiers.
+- **Interpretation:** each country, city, airport, attraction and currency uses its original identifier as a string `_id` (`EG`, `cairo`, `CAI`, `att-1`, `USD`), and also keeps it in its original column (`code`, `cityId`, `iataCode`, `attractionId`). Other collections store these strings directly. Graders' IDs therefore work in every endpoint without translation.
+- **Owner:** Member 1
+- **Status:** proposed
+
+### A-44: Itinerary day numbers and dates are derived, not stored
+- **Sources:** ITN-05, ITN-07, ITN-08, ITN-09
+- **Ambiguity:** how numbering, dates and city groups stay consistent after adding, deleting or moving days.
+- **Interpretation:** days are an ordered embedded array. Day N is `days[N-1]` and its date is `startDate + (N-1)` days. City groups are runs of consecutive days with the same city. All of these are computed when reading and never stored, so a change to the array can't leave them stale. Each day keeps a stable `_id` for `/days/:dayId`.
+- **Owner:** Member 7
+- **Status:** proposed
+
+### A-45: How hotel overlap is prevented
+- **Sources:** HTL-06, HTL-18, HTL-21
+- **Ambiguity:** the requirements say what to reject but not how to guarantee it under concurrency.
+- **Interpretation:** every occupied room-night is one `room_nights` document (HELD, BOOKED or BLOCKED) with a unique index on (room, date). A reservation inserts all its nights in one transaction; any taken night causes a duplicate-key error and rolls back the whole reservation. See docs/contracts/room-availability.md.
+- **Owner:** Member 5 (model), Member 6 (writes)
+- **Status:** proposed
+
+### A-46: Airline code format
+- **Sources:** FLT-01
+- **Ambiguity:** FLT-01 lists a code but no format.
+- **Interpretation:** 2-3 uppercase letters or digits (IATA style, for example `MS`), unique across airlines. Flight numbers are 2-8 uppercase letters or digits (for example `MS777`).
+- **Owner:** Member 3
+- **Status:** proposed
+
+### A-47: Transport costs belong to a day
+- **Sources:** ITN-07, ITN-16
+- **Ambiguity:** ITN-16 gives each transport cost a day, but ITN-07 doesn't say what happens to it when that day is deleted.
+- **Interpretation:** a transport cost references one day of the same itinerary. Deleting the day deletes its activities, budget entries and transport costs, and budget totals are recalculated.
+- **Owner:** Member 7
+- **Status:** proposed
+
+### A-48: Room status view for holds and closed dates
+- **Sources:** HTL-08
+- **Ambiguity:** HTL-08 has only Available, Booked (with reference) and Blocked, but a night can also be held or outside every availability range.
+- **Interpretation:**
+  - A night held by an unexpired Pending Payment reservation shows as Booked with that reservation's ID and status, because there is no reference before confirmation.
+  - A night outside every availability range shows as Blocked with reason `NOT_OPEN`.
+  - A moderator block shows as Blocked with reason `BLOCKED_RANGE`.
+- **Owner:** Member 5
+- **Status:** proposed
+
+### A-49: Hidden reviews and the average rating
+- **Sources:** HTL-23, HTL-24, GEN-10
+- **Ambiguity:** whether a review hidden by an admin still counts towards the hotel's rating.
+- **Interpretation:** no. Hidden reviews are left out of `ratingAvg` and `ratingCount`, which are recalculated when a review is hidden, unhidden or deleted.
+- **Owner:** Member 5
+- **Status:** proposed
+
+### A-50: Deactivated users' content
+- **Sources:** ACC-12, GEN-10
+- **Ambiguity:** whether hiding a deactivated user's posts and public itineraries reuses the moderation `isHidden` flag.
+- **Interpretation:** no. Public queries exclude posts and itineraries whose author is DEACTIVATED, by checking the author's status. `isHidden` stays reserved for admin moderation, so reactivating an account never un-hides content an admin hid. Comments and reviews stay visible with the author shown as "Deleted user".
+- **Owner:** Members 7, 8 (with Member 2)
+- **Status:** proposed
+
 ---
 
 ## Updates needed in docs/team-work-plan.pdf
 
 Exact changes for the Team Leader to make to the work plan so it matches the Excel. Each item gives the section, what the PDF says now and what it should say.
 
-**Decision (2026-10-30):** the Team Leader regenerates `docs/team-work-plan.pdf` from this list outside this workflow. Nobody edits the PDF in a PR. Until the new PDF is committed, this list and traceability.md take precedence over the current PDF wherever they differ.
+**Status: applied (2026-10-30).** Work plan v2 (`docs/team-work-plan.pdf`, commit 9de32e2) applies every item below. The table is kept as the record of what changed from v1.
 
 | # | Section | Current text in the PDF | Change to |
 |---|---|---|---|

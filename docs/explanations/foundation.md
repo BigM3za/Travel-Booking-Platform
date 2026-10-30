@@ -4,8 +4,8 @@ This document explains the foundation that Member 1 builds for the other seven m
 
 | Phase | Covers | Status |
 |---|---|---|
-| 0 | Requirements analysis | Written (this version) |
-| 1 | Data model | To come |
+| 0 | Requirements analysis | Written |
+| 1 | Data model and contracts | Written |
 | 2 | NestJS skeleton, seed and tests | To come |
 | 3 | Shared services | To come |
 
@@ -44,4 +44,49 @@ When a member starts work, they read their rows in `traceability.md`, the full t
 6. **How are requirements assigned to team members?**
    They follow the work plan. IDs the work plan missed (for example FLT-30, HTL-17, ITN-25) go to the member whose endpoints they affect. The Team Leader confirmed these assignments, and they are marked "(confirmed)".
 7. **Why are there endpoints in traceability.md that aren't in the PDF?**
-   Some Excel rules need them, for example deactivating a hotel or airline (ACC-15), hiding content (GEN-10) and uploading an airline logo (GEN-08). PDF §8 allows extra endpoints "when justified". Each one is marked "(proposed)".
+   Some Excel rules need them, for example deactivating a hotel or airline (ACC-15), hiding content (GEN-10) and uploading an airline logo (GEN-08). PDF §8 allows extra endpoints "when justified". They were proposed in Phase 0, and the Team Leader confirmed them on 2026-10-30.
+
+## Phase 1: Data model
+
+### How it works, in plain English
+- **One design for everyone.** `docs/data-model.md` describes every collection (26 of them), and each one has a Mongoose schema file in the folder of the member who owns it. For example `backend/src/flights/schemas/flight.schema.ts` is Member 3's, and `backend/src/hotels/schemas/room-night.schema.ts` is Member 5's.
+- **Shared code** sits in `backend/src/common/`:
+  - the enums (roles, the GEN-11 booking states with their allowed transitions, cabin classes and so on)
+  - the Excel limits as constants (10-minute hold, page size 10, 5 images of up to 5 MB, 60 days and so on)
+  - a money rounding helper
+  - small embedded subschemas: images, refund tiers, policy acceptance, cancellation
+- **Contracts.** Where two members' code meets, a contract in `docs/contracts/` says exactly who writes what and how:
+  - cabin seats (Members 3 and 4)
+  - room nights (Members 5 and 6)
+  - booking states and the payment interface (Members 6 and 4)
+  - provider deactivation (Members 2, 3 and 5)
+  - hiding and deleting reported content (Members 8, 5 and 7)
+- **A minimal backend project** (NestJS 12, Mongoose 9, TypeScript 6, Jest) already exists, so the schemas can be type-checked and tested now. `npm run test:schemas` starts an in-memory MongoDB replica set, builds every index and proves the key guarantees. Phase 2 adds the app itself on top.
+
+### Key decisions and why
+- **Embed or reference.** Data is embedded when it's bounded, owned by one parent and changed together with it: cabins in a flight, itinerary days, booking snapshots, images. It's referenced when it grows without limit or has its own lifecycle: rooms, comments, likes, reviews, payments, notifications.
+- **Seats are embedded in the flight, so a hold is one atomic update.** `findOneAndUpdate` matches "this cabin has at least n seats available" and decrements in the same operation. The test fires 20 parallel holds at a 5-seat cabin and exactly 5 succeed.
+- **Hotel nights are documents with a unique index.** Each occupied room-night is a `room_nights` document, unique per (room, date). A multi-room reservation inserts all its nights in one transaction, so if any night is taken the whole reservation rolls back. The test runs two parallel two-room reservations and exactly one wins.
+- **Bookings copy what they agreed to.** Fare, room price and the provider's policies are copied at hold time, so later edits by an airline or hotel never change an existing booking, and refunds use the policy that applied (A-35).
+- **One set of booking states** (GEN-11) for flights and hotels, with the legal transitions in code (`canTransition`). Every transition is a conditional update on the current state, so the webhook and the expiry job can't both win.
+- **Itinerary day numbers and dates are computed, not stored** (A-44). Deleting or moving a day can't leave the numbering wrong.
+- **Reference data keeps the official IDs as `_id`** (A-43), so graders' IDs (`CAI`, `cairo`, `EG`, `att-1`) work in every endpoint.
+- **NestJS 12** packages are ES modules. The project follows the official Nest 12 starter (CommonJS app, `module: nodenext`, Jest run with `--experimental-vm-modules`), and every version satisfies `@nestjs/mongoose`'s peer dependencies.
+
+### Questions a TA is likely to ask
+1. **How do you stop two users from booking the last seat?**
+   The seat counters live inside the flight document. A hold is a single `findOneAndUpdate` whose filter requires `seatsAvailable >= n` and whose update does `$inc`. MongoDB applies it atomically per document, so only as many holds as there are seats can match. A round trip holds both legs in one transaction.
+2. **How do you stop overlapping hotel bookings, including multi-room ones?**
+   Every occupied room-night is a document with a unique (roomId, date) index. A reservation inserts all its nights inside a transaction, and one duplicate makes the entire reservation roll back. Blocks use the same documents, so a block can't land on a booked night either.
+3. **What happens when a hold expires?**
+   A scheduled job, plus a check on every request that uses the hold, changes the booking from PENDING_PAYMENT to EXPIRED with a conditional update and then releases the seats or nights. We don't rely on a TTL index, because deleting a document wouldn't give the seats back.
+4. **Why are cabins embedded but rooms referenced?**
+   Cabins are at most four per flight and must change atomically with the flight's seat counters. Rooms are individually bookable units that are edited, deactivated and reserved on their own, and their occupancy is tracked per night in a separate collection.
+5. **If an airline changes its price or refund policy, what happens to existing bookings?**
+   Nothing. The booking stores the fare and a copy of the policies from when it was made, and refunds are computed from that copy.
+6. **How do you reorder itinerary days without breaking dates?**
+   Days are an ordered array, and a day's number and date are computed from its position. Moving a day is one array change in one atomic document update, and the numbers and dates follow automatically.
+7. **Why one collection for all users?**
+   Login, status checks (suspended or deactivated on every request) and the admin account list work the same for every role. A moderator's single airline or hotel is a small embedded assignment, validated against the role.
+8. **How do you know the schemas and indexes really work?**
+   `npm run test:schemas` builds every index on an in-memory replica set and checks each unique index, the schema rules, and both concurrency guarantees.

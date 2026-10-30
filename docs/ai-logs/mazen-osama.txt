@@ -56,3 +56,43 @@ Claude Code recorded the student's decisions:
 The decisions are the student's own. Claude Code only applied them to the
 documents. The work plan PDF was not edited.
 ================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-11, GEN-12, FLT-04, FLT-22, HTL-18, PAY-01, ACC-13, ACC-15, GEN-09, GEN-10, ITN-05 (data model for all modules)
+Prompt:
+continue. Before Phase 1: develop now contains the merged Phase 0 work
+and work plan v2; re-read it. Confirmed endpoints: POST /api/auth/refresh
+and provider deactivate/reactivate (Member 2), POST /api/airlines/:id/logo
+(Member 3), hotel image endpoints (Member 5), PATCH
+/api/admin/content/:type/:id/hide (Member 8), and the
+countries/cities/currencies/attractions read endpoints (Member 1). Mark
+A-11, A-15, A-19, A-32 and A-40 and those traceability rows as confirmed,
+and mark the W-list as applied. Use every other "proposed" assumption as
+the working interpretation for the data model. Start Phase 1 on a new
+branch from the latest develop.
+Phase 1 (from the original brief): docs/data-model.md with every entity,
+fields, relationships, embed vs reference with the reason, and indexes;
+Mongoose schema files for every entity in the owning module folder; draft
+the agreements from the work plan in docs/contracts/.
+Plan review answers: add a minimal backend now so the schemas are
+type-checked and tested; draft all 5 agreements. Use 2026-10-30 for the
+confirmations; package versions must satisfy @nestjs/mongoose's peer
+dependencies.
+How the output was used:
+Claude Code recorded the confirmations in assumptions.md and
+traceability.md. It created a minimal backend (NestJS 12.3,
+@nestjs/mongoose 12, Mongoose 9.11, TypeScript 6.0, Jest 30; no
+peer-dependency warnings). NestJS 12 ships ES modules, so the config
+follows the official Nest 12 starter. It wrote:
+- shared enums, constants and subschemas in backend/src/common/
+- schemas for all 26 collections in their owners' folders
+- docs/data-model.md and five contract drafts in docs/contracts/
+- assumptions A-42..A-50
+- a Phase 1 section in docs/explanations/foundation.md
+19 schema tests pass on an in-memory replica set, including 20 parallel
+holds on 5 seats giving exactly 5 successes and two parallel multi-room
+transactions giving exactly one. The student reviews the data model and
+the contracts at the Phase 1 checkpoint; the owners confirm the contracts.
+================================================

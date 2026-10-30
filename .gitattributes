@@ -1,0 +1,10 @@
+# Same line endings for all 8 members (Windows, macOS, Linux): LF in the repo and the working tree.
+* text=auto eol=lf
+
+# Binary files: never touch their bytes.
+*.pdf binary
+*.xlsx binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary

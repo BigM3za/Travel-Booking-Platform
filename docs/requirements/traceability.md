@@ -7,6 +7,7 @@ This is the live checklist of every requirement ID in the official Excel (`Final
 - Owners come from `docs/team-work-plan.pdf`. Owners marked **(confirmed)** are for IDs the work plan doesn't cover; the Team Leader confirmed them on 2026-10-30.
 - Endpoints come from PDF §8 and the work plan. Endpoints marked **(confirmed)** are needed by the Excel but weren't in PDF §8; the Team Leader confirmed them on 2026-10-30.
 - Work plan v2 (`docs/team-work-plan.pdf`, 2026-10-30) matches this file: it uses the Excel IDs, the owners and the endpoints listed here.
+- Phase 1 (2026-10-30): the schemas for every entity exist (`docs/data-model.md`, `backend/src/*/schemas/`). Statuses stay `Not started` until each owner builds and tests the endpoints.
 
 **Status values:**
 - `Not started`, `In progress`, `Done`: backend work for Milestone 1.

@@ -6,6 +6,18 @@ Every place where the Excel (authoritative), the project PDF or the work plan is
 - **Adding entries:** members add new entries at the end with the next number and never renumber existing ones.
 - **Precedence:** the Excel wins over the PDF and the work plan (CLAUDE.md, "Sources of truth").
 
+## Team Leader decisions
+
+| Date | Decision | Entries |
+|---|---|---|
+| 2026-10-30 | Platform currency is **USD**. | A-06 confirmed |
+| 2026-10-30 | The airport and city IANA time zone mapping is confirmed. | A-01, A-02 confirmed |
+| 2026-10-30 | All proposed owners for IDs the work plan doesn't cover are confirmed. | traceability.md owner column and "Owners for IDs the work plan doesn't cover" |
+| 2026-10-30 | Exchange rates follow ITN-18: if FXRatesAPI is down, use the last saved rates; error only when there is no saved rate. | A-28 confirmed |
+| 2026-10-30 | `docs/team-work-plan.pdf` will be regenerated outside the repo workflow from the W-list below. The PDF isn't edited here. | W-01 to W-35 |
+
+Every other entry stays `proposed` until the Team Leader or the owning member confirms it.
+
 ## Reference data
 
 ### A-01: Airports have no IANA time zone column
@@ -13,14 +25,14 @@ Every place where the Excel (authoritative), the project PDF or the work plan is
 - **Ambiguity:** FLT-02 says each airport has an IANA time zone, but the official dataset only has `iata_code, name, city_id, country_code`.
 - **Interpretation:** the seed adds a `timezone` field to each airport and leaves the original columns and IDs unchanged. The mapping: CAI Africa/Cairo, DXB Asia/Dubai, LHR Europe/London, JFK America/New_York, CDG Europe/Paris, HND Asia/Tokyo, RUH Asia/Riyadh.
 - **Owner:** Member 1 (seed), Member 3 (use)
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30)
 
 ### A-02: Hotels and itineraries need a local "today"
 - **Sources:** HTL-11, HTL-18, HTL-21, HTL-23, ITN-05
 - **Ambiguity:** "check-in not in the past", "before the check-in date" and "after the check-out date" need a calendar date in some time zone. Hotels have no time zone in the data.
 - **Interpretation:** the seed also gives each city the same IANA `timezone` as its airport (table in reference-data.md). Hotel stay dates are calendar dates (stored as UTC midnight, `YYYY-MM-DD` in the API). "Today" for a hotel is today's date in its city's time zone.
 - **Owner:** Member 1 (seed), Members 5 and 6
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30)
 
 ### A-07: Meaning of "supported currencies"
 - **Sources:** GEN-12, ACC-09, ITN-14, ITN-16, ITN-18
@@ -102,7 +114,7 @@ Every place where the Excel (authoritative), the project PDF or the work plan is
 - **Ambiguity:** PAY-04 requires one currency but doesn't name it.
 - **Interpretation:** **USD**, set once in config (`PLATFORM_CURRENCY=USD`). All flight and hotel prices, Stripe PaymentIntents and refunds use it. Booking prices are never converted (ITN-18). Itinerary budgets are converted separately.
 - **Owner:** Member 1 (config), Member 6
-- **Status:** proposed. **The Team Leader must choose the currency.**
+- **Status:** confirmed (Team Leader, 2026-10-30): **USD**
 
 ### A-08: When a booking becomes Completed
 - **Sources:** GEN-11, HTL-23
@@ -303,7 +315,7 @@ Every place where the Excel (authoritative), the project PDF or the work plan is
   - If the API is down, the last cached rates are used and their (older) rate date is shown.
   - An error is returned only for an invalid or unsupported currency (400), a missing rate for a pair (422), or the API being down with no cache at all (503).
 - **Owner:** Member 1 (service), Member 7
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30): follow ITN-18 and fall back to the last saved rates
 
 ### A-29: The currency of budget entries
 - **Sources:** ITN-14, ITN-16, ITN-18
@@ -407,6 +419,8 @@ Every place where the Excel (authoritative), the project PDF or the work plan is
 ## Updates needed in docs/team-work-plan.pdf
 
 Exact changes for the Team Leader to make to the work plan so it matches the Excel. Each item gives the section, what the PDF says now and what it should say.
+
+**Decision (2026-10-30):** the Team Leader regenerates `docs/team-work-plan.pdf` from this list outside this workflow. Nobody edits the PDF in a PR. Until the new PDF is committed, this list and traceability.md take precedence over the current PDF wherever they differ.
 
 | # | Section | Current text in the PDF | Change to |
 |---|---|---|---|

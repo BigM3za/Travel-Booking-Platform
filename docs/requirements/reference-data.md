@@ -84,9 +84,9 @@ These notes are kept when the parser is rerun.
 - The sheet names end in `.csv` (`Airports.csv` and so on). The `.csv` is part of the sheet name, not a file format.
 
 ### Missing: airport IANA time zones (see assumptions.md A-01)
-FLT-02 requires each airport to have an IANA time zone, and GEN-06 and FLT-03 depend on it, but `Airports.csv` has no such column. Proposal: the seed adds a `timezone` field from this mapping. The original columns and IDs stay unchanged.
+FLT-02 requires each airport to have an IANA time zone, and GEN-06 and FLT-03 depend on it, but `Airports.csv` has no such column. Confirmed by the Team Leader (2026-10-30): the seed adds a `timezone` field from this mapping. The original columns and IDs stay unchanged.
 
-| iata_code | city_id | Proposed IANA time zone |
+| iata_code | city_id | IANA time zone (confirmed) |
 |---|---|---|
 | CAI | cairo | Africa/Cairo |
 | DXB | dubai | Asia/Dubai |
@@ -96,7 +96,7 @@ FLT-02 requires each airport to have an IANA time zone, and GEN-06 and FLT-03 de
 | HND | tokyo | Asia/Tokyo |
 | RUH | riyadh | Asia/Riyadh |
 
-The same zone is proposed for each city (`Cities.timezone`). Hotels and itineraries have no airport, but still need a local "today" for rules such as "check-in cannot be in the past" (HTL-11, HTL-18) and "before the check-in date" (HTL-21). See assumptions.md A-02.
+Each city gets the same zone (`Cities.timezone`, confirmed). Hotels and itineraries have no airport, but still need a local "today" for rules such as "check-in cannot be in the past" (HTL-11, HTL-18) and "before the check-in date" (HTL-21). See assumptions.md A-02.
 
 ### Supported currencies (GEN-12, ITN-18, ACC-09)
 GEN-12 requires seeding "supported currencies", but there is no currency sheet. Proposal: the supported list is the distinct `Countries.currency` values: **AED, EGP, EUR, GBP, JPY, SAR, USD** (7 codes; FR and DE share EUR). See assumptions.md A-07.

@@ -4,7 +4,7 @@ This is the live checklist of every requirement ID in the official Excel (`Final
 
 - The full verbatim text of each requirement is in [requirements.md](requirements.md).
 - Interpretations are in [assumptions.md](assumptions.md).
-- Owners come from `docs/team-work-plan.pdf`. Owners marked **(proposed)** are IDs the work plan doesn't cover; they need the Team Leader's confirmation.
+- Owners come from `docs/team-work-plan.pdf`. Owners marked **(confirmed)** are for IDs the work plan doesn't cover; the Team Leader confirmed them on 2026-10-30.
 - Endpoints come from PDF §8 and the work plan. Endpoints marked **(proposed)** are needed by the Excel but are missing from both.
 
 **Status values:**
@@ -25,7 +25,7 @@ Every owner updates their own rows when they open a PR.
 | ACC-07a | Mandatory | POST /api/admin/users/:id/reset-password | Member 2 | Admin sets a temporary password for a user or moderator. The account must set a new valid password at its next login. Audit-logged. | Not started |
 | ACC-08 | Mandatory | PATCH /api/auth/change-password | Member 2 | Requires the correct current password. The new password follows the ACC-01 rules. | Not started |
 | ACC-09 | Mandatory | GET /api/users/me, PATCH /api/users/me | Member 2 | Edit name, phone and preferred currency (from the supported list). Nothing is saved unless every field is valid. | Not started |
-| ACC-10 | Mandatory | All protected endpoints (401 for guests) | Member 2 (proposed) | Backend: guests calling a restricted action (book, review, post) get 401. The redirect to login and back is Milestone 2 (frontend). | Not started |
+| ACC-10 | Mandatory | All protected endpoints (401 for guests) | Member 2 (confirmed) | Backend: guests calling a restricted action (book, review, post) get 401. The redirect to login and back is Milestone 2 (frontend). | Not started |
 | ACC-11 | Mandatory | All booking and private itinerary endpoints | Member 2 (guards, ownership helper); Members 4, 6, 7 apply them | Bookings and private itineraries are owner-only. Admins can view all bookings. Moderators see bookings of their own airline or hotel only. Others get 403/404. | Not started |
 | ACC-12 | Mandatory | DELETE /api/users/me | Member 2 | Self-deactivation after confirmation. Blocked while the user has upcoming Confirmed bookings. A deactivated user can't log in. Their posts and public itineraries are hidden; their comments and reviews show "Deleted user". | Not started |
 | ACC-13 | Mandatory | POST /api/admin/moderators | Member 2 | Admin creates a hotel or airline moderator (name, email, role) linked to exactly one hotel or airline, with a temporary password. The password must be changed at first login. Audit-logged. | Not started |
@@ -33,14 +33,14 @@ Every owner updates their own rows when they open a PR.
 | ACC-15 | Mandatory | PATCH /api/admin/accounts/:id/suspend, PATCH /api/admin/accounts/:id/reactivate; PATCH /api/admin/providers/:type/:id/deactivate and /reactivate (proposed) | Member 2 | Suspend or reactivate a moderator (a suspended moderator can't log in). Separately, deactivate or reactivate a hotel or airline: its listings are hidden from search and can't be booked, and Confirmed bookings stay valid. Affected parties are notified in-app. Audit-logged. | Not started |
 | ACC-16 | Mandatory | PATCH /api/admin/accounts/:id/suspend, PATCH /api/admin/accounts/:id/reactivate | Member 2 | Suspend or reactivate registered users. A suspended user can't log in (checked on every request). Bookings stay valid; content stays visible unless hidden via GEN-10. Audit-logged. | Not started |
 | ACC-17 | Mandatory | GET /api/admin/bookings | Member 2 | Read-only list of all flight and hotel bookings (reference, user, provider, dates, amount, status). Filter by type, status and date range. Paginated. | Not started |
-| ACC-18 | Mandatory | None (seed script) | Member 1 (proposed) | Admin accounts exist only through seeding. There is no admin self-registration path. | Not started |
+| ACC-18 | Mandatory | None (seed script) | Member 1 (confirmed) | Admin accounts exist only through seeding. There is no admin self-registration path. | Not started |
 
 ## Flights
 
 | ID | Mandatory/optional | Endpoint(s) | Owner | Acceptance criteria summary | Status |
 |---|---|---|---|---|---|
 | FLT-01 | Mandatory | POST /api/airlines, GET /api/airlines/:id, PATCH /api/airlines/:id; POST /api/airlines/:id/logo (proposed) | Member 3 | Admin creates an airline. Its assigned airline moderator edits name, code and logo (1 logo, GEN-08). | Not started |
-| FLT-02 | Mandatory | GET /api/airports | Member 3 (endpoint, proposed) + Member 1 (seed, proposed) | Read-only airport list (IATA code, name, city, country, IANA time zone) loaded at setup. Flight creation and search accept only these airports. | Not started |
+| FLT-02 | Mandatory | GET /api/airports | Member 3 (endpoint, confirmed) + Member 1 (seed, confirmed) | Read-only airport list (IATA code, name, city, country, IANA time zone) loaded at setup. Flight creation and search accept only these airports. | Not started |
 | FLT-03 | Mandatory | POST /api/flights | Member 3 | Flight number, airports, departure and arrival in each airport's local time, stored in UTC. Reject identical airports, arrival not after departure (UTC), departure in the past, and a duplicate flight number for the same airline on the same departure date. | Not started |
 | FLT-04 | Mandatory | POST /api/flights/:id/cabins, PATCH /api/flights/:id/cabins/:cabinId | Member 3 | Cabins from {Economy, Premium Economy, Business, First}, each at most once per flight. Each has a seat count (integer > 0), price (> 0), free bag count and max kg per bag. | Not started |
 | FLT-05 | Mandatory | PATCH /api/flights/:id, PATCH /api/flights/:id/cabins/:cabinId | Member 3 | Edit times, cabin prices and seat counts of own Scheduled flights. Airports are locked once the flight has any booking. Seats can't go below booked + held. Price changes don't touch existing bookings. A time change notifies passengers with Confirmed bookings. | Not started |
@@ -48,7 +48,7 @@ Every owner updates their own rows when they open a PR.
 | FLT-08 | Mandatory | PUT /api/airlines/:id/baggage-policy | Member 3 | Price per extra bag (> 0) and max extra bags per passenger (≥ 0). An extra bag's max weight equals the cabin's free-bag max weight. | Not started |
 | FLT-09 | Mandatory | PUT /api/airlines/:id/cancellation-policy | Member 3 | Tiers with a unique days-before-departure threshold (integer ≥ 0) and a refund % (0-100). Use the tier with the highest threshold ≤ days remaining; if none applies, the refund is 0%. | Not started |
 | FLT-11 | Mandatory | GET /api/flights/search, GET /api/airports | Member 3 | Search by from/to airport, departure date (local date at the departure airport) and passengers. Returns Scheduled flights of active airlines with enough seats (total − booked − held), or "no flights found". | Not started |
-| FLT-12 | Mandatory | GET /api/flights/search; POST /api/flight-bookings/hold, POST /api/flight-bookings | Member 3 (search); Member 4 (booking rules, proposed split) | (a) Round trip: outbound and return options, one booking with 2 segments, one payment and one reference; cancelled as a whole with the outbound tier. (b) Adult 12+, child 2-11 (each pays the fare and takes a seat), infant < 2 (10% of the fare, no seat). At least 1 adult, infants ≤ adults, type checked against the date of birth. (c) Optional cabin filter. | Not started |
+| FLT-12 | Mandatory | GET /api/flights/search; POST /api/flight-bookings/hold, POST /api/flight-bookings | Member 3 (search); Member 4 (booking rules, confirmed split) | (a) Round trip: outbound and return options, one booking with 2 segments, one payment and one reference; cancelled as a whole with the outbound tier. (b) Adult 12+, child 2-11 (each pays the fare and takes a seat), infant < 2 (10% of the fare, no seat). At least 1 adult, infants ≤ adults, type checked against the date of birth. (c) Optional cabin filter. | Not started |
 | FLT-15 | Mandatory | GET /api/flights/search | Member 3 | Inclusive min/max price filter that keeps the other criteria. Error if min > max. Sort by price, duration or departure time. | Not started |
 | FLT-17 | Mandatory | GET /api/flights/:id | Member 3 | Airline, flight number, airports, local departure and arrival times, duration, and each cabin with price, seats remaining and baggage allowance, plus the airline's cancellation policy. | Not started |
 | FLT-19 | Mandatory | POST /api/flight-bookings | Member 4 | Per passenger: full name, date of birth, passport/ID. Optional extra bags (count and weight) up to the airline's maximum. Baggage fees are added to the total. | Not started |
@@ -58,7 +58,7 @@ Every owner updates their own rows when they open a PR.
 | FLT-25 | Mandatory | GET /api/flight-bookings, GET /api/flight-bookings/:id | Member 4 | Own bookings grouped Upcoming / Past / Cancelled, with reference, flight, date, passengers, cabin and status. Full details available. | Not started |
 | FLT-26 | Mandatory | POST /api/flight-bookings/:id/cancel | Member 4 | Cancel own Confirmed booking before departure after seeing the refund from the FLT-09 tiers. Cancelled, seats return to inventory, a refund is created (PAY-03). Blocked after departure. | Not started |
 | FLT-29 | Mandatory | GET /api/flights/:id/bookings, GET /api/flights/:id/passengers/export | Member 4 | Moderator of the flight's airline only. Per-flight bookings (reference, passenger names, cabin, seats, status Confirmed or Cancelled), seats remaining per cabin, and a CSV passenger export. | Not started |
-| FLT-30 | Mandatory | GET /api/flights/:id, GET /api/flights/search, PATCH /api/flights/:id (status rules) | Member 3 (proposed) | Status is Scheduled, Cancelled or Departed. A flight becomes Departed once its departure time passes. Only Scheduled flights are searchable, editable or bookable. | Not started |
+| FLT-30 | Mandatory | GET /api/flights/:id, GET /api/flights/search, PATCH /api/flights/:id (status rules) | Member 3 (confirmed) | Status is Scheduled, Cancelled or Departed. A flight becomes Departed once its departure time passes. Only Scheduled flights are searchable, editable or bookable. | Not started |
 
 ## Hotels
 
@@ -71,13 +71,13 @@ Every owner updates their own rows when they open a PR.
 | HTL-05 | Mandatory | PATCH /api/hotels/:id/rooms/:roomId, PATCH /api/hotels/:id/rooms/:roomId/availability | Member 5 | Edit beds, occupancy, price and availability. Price changes don't touch existing reservations. Availability can't be removed for dates with confirmed reservations. | Not started |
 | HTL-06 | Mandatory | PATCH /api/hotels/:id/rooms/:roomId/availability, PATCH /api/hotels/:id/rooms/:roomId, DELETE /api/hotels/:id/rooms/:roomId | Member 5 | Block date ranges and deactivate or delete rooms. Rejected if this overlaps a Confirmed or Pending Payment reservation. Deactivated rooms are excluded from search. Delete only rooms that were never reserved. | Not started |
 | HTL-08 | Mandatory | GET /api/hotels/:id/availability | Member 5 | Per room, for a date range: Available, Booked (with reservation reference) or Blocked. | Not started |
-| HTL-09 | Mandatory | PUT /api/hotels/:id/policies | Member 5 (proposed) | Standard check-in and check-out times, shown on the hotel page and the booking summary. | Not started |
+| HTL-09 | Mandatory | PUT /api/hotels/:id/policies | Member 5 (confirmed) | Standard check-in and check-out times, shown on the hotel page and the booking summary. | Not started |
 | HTL-10 | Mandatory | PUT /api/hotels/:id/policies | Member 5 | Tiers with a unique days-before-check-in threshold (integer ≥ 0) and a refund % (0-100), using the FLT-09 selection rule. | Not started |
 | HTL-11 | Mandatory | GET /api/hotels/search | Member 5 | Search by city or country, check-in, check-out, guests and rooms (default 1). Active hotels with ≥ N rooms free for the whole stay whose combined max occupancy covers the guests. Check-out after check-in; check-in not in the past. | Not started |
 | HTL-12 | Mandatory | GET /api/hotels/search | Member 5 | Inclusive min/max price per night (cheapest qualifying room). Min average rating 1-5 (unrated hotels are excluded when this is set). Sort by that price or by rating. | Not started |
 | HTL-15 | Mandatory | GET /api/hotels/:id/rooms/available | Member 5 | All rooms free for the dates, with type, beds, max occupancy, price per night and total stay price, selectable for booking. | Not started |
 | HTL-16 | Mandatory | POST /api/hotel-bookings | Member 6 | One or more rooms in the same hotel and dates in one reservation. Adults and children (0-17) per room, ≥ 1 adult per reservation, occupancy never exceeded. Total = Σ nights × the room's price at booking time. | Not started |
-| HTL-17 | Mandatory | POST /api/payments/webhook, GET /api/hotel-bookings/:id | Member 6 (proposed) | After verified payment, all rooms become Confirmed, a unique reference is generated and an in-app notification with the details is sent. | Not started |
+| HTL-17 | Mandatory | POST /api/payments/webhook, GET /api/hotel-bookings/:id | Member 6 (confirmed) | After verified payment, all rooms become Confirmed, a unique reference is generated and an in-app notification with the details is sent. | Not started |
 | HTL-18 | Mandatory | POST /api/hotel-bookings | Member 6 | All rooms are held together for 10 min as one Pending Payment reservation (transaction). Any overlap with Confirmed, an unexpired hold or a blocked range rejects everything. When the hold expires, the reservation becomes Expired and the rooms are released. Valid dates are required. | Not started |
 | HTL-20 | Mandatory | GET /api/hotel-bookings, GET /api/hotel-bookings/:id | Member 6 | Own reservations grouped Upcoming / Past / Cancelled, with reference, hotel, rooms, dates, guests, total and status. | Not started |
 | HTL-21 | Mandatory | POST /api/hotel-bookings/:id/cancel | Member 6 | Cancel own Confirmed reservation as a whole before the check-in date, after seeing the HTL-10 refund on the full total. Cancelled, rooms released, refund created (PAY-03). No partial cancellation. | Not started |
@@ -92,7 +92,7 @@ Every owner updates their own rows when they open a PR.
 | PAY-01 | Mandatory | POST /api/payments, POST /api/payments/:id/retry, GET /api/payments/:id, POST /api/payments/webhook | Member 6 | Pay a Pending Payment booking within its hold, using Stripe test PaymentIntents (no card data on the backend). Confirmed only after the webhook verifies success. Retry is allowed until the hold expires; on expiry the PaymentIntent is cancelled. Only the Stripe ID, amount, currency and status are stored. | Not started |
 | PAY-02 | Mandatory | GET /api/bookings/:type/:id/policies, POST /api/bookings/:type/:id/accept-policies | Member 6 | Show the policies (airline: cancellation and baggage; hotel: cancellation and check-in/out times). Payment is blocked until they are accepted. Acceptance is stored with a timestamp (plus a copy or version of the policy). | Not started |
 | PAY-03 | Mandatory | GET /api/refunds/:id (+ refund created by the cancel endpoints) | Member 6 | Every cancellation with a positive refund goes through the Stripe Refunds API, is recorded with status Pending, Refunded or Failed, appears on the booking details, and notifies the user. | Not started |
-| PAY-04 | Mandatory | All price, payment and refund fields | Member 6 (proposed), with Member 1 (config) | Single platform currency for all flight and hotel prices, payments and refunds. | Not started |
+| PAY-04 | Mandatory | All price, payment and refund fields | Member 6 (confirmed), with Member 1 (config) | Single platform currency for all flight and hotel prices, payments and refunds: **USD** (confirmed, A-06). | Not started |
 
 ## Itineraries
 
@@ -103,7 +103,7 @@ Every owner updates their own rows when they open a PR.
 | ITN-05 | Mandatory | POST /api/itineraries/:id/days, PATCH /api/itineraries/:id/days/:dayId | Member 7 | Add days and edit each day's city (reference list) and notes. Sequential numbering; date = start date + position. At most 60 days. | Not started |
 | ITN-07 | Mandatory | DELETE /api/itineraries/:id/days/:dayId | Member 7 | Delete a day after confirmation. The remaining days are renumbered, and dates and budget totals are recalculated. | Not started |
 | ITN-08 | Mandatory | PATCH /api/itineraries/:id/days/reorder | Member 7 | Move a day. Numbering, dates and city groupings are recalculated. | Not started |
-| ITN-09 | Mandatory | POST /api/itineraries/:id/days, GET /api/itineraries/:id, GET /api/itineraries/:id/budget-summary | Member 7 (proposed; see note below) | Every day requires a city. Consecutive days in the same city are shown as a group with its day count and budget subtotal. | Not started |
+| ITN-09 | Mandatory | POST /api/itineraries/:id/days, GET /api/itineraries/:id, GET /api/itineraries/:id/budget-summary | Member 7 (confirmed; see note below) | Every day requires a city. Consecutive days in the same city are shown as a group with its day count and budget subtotal. | Not started |
 | ITN-10 | Mandatory | POST /api/itineraries/:id/days/:dayId/activities, PATCH /api/activities/:id, DELETE /api/activities/:id | Member 7 | Activities with name, description, optional time and optional cost. | Not started |
 | ITN-12 | Mandatory | POST /api/activities/:id/images, DELETE /api/activities/:id/images/:imageId | Member 7 (+ Member 1 upload validation) | Attach and remove activity images under GEN-08 (JPG/PNG, ≤ 5 MB, ≤ 5 per activity). | Not started |
 | ITN-14 | Mandatory | POST /api/itineraries/:id/days/:dayId/budgets, PATCH /api/budgets/:id, DELETE /api/budgets/:id, GET /api/itineraries/:id/budget-summary | Member 7 | Non-negative entries per day in food, accommodation, in-city transport and activities, each in a selected currency. Totals by category and by day include activity costs (under Activities) and intercity transport (ITN-16). | Not started |
@@ -111,7 +111,7 @@ Every owner updates their own rows when they open a PR.
 | ITN-18 | Mandatory | GET /api/itineraries/:id/budget-summary | Member 7 (+ Member 1 ExchangeRatesService) | All budget amounts are converted to the user's preferred currency (supported list). Rates are fetched once per day, cached in the DB, and the rate date is shown. If the API is down, the last cached rates are used. Booking prices aren't converted. | Not started |
 | ITN-20 | Mandatory | PATCH /api/itineraries/:id | Member 7 | Visibility Public or Private. Public itineraries appear in shared search and are read-only to others. Setting Private removes it immediately. | Not started |
 | ITN-21 | Mandatory | GET /api/itineraries/public/search, GET /api/itineraries/public/:id, POST /api/itineraries/:id/clone | Member 7 | Keyword search on title, country or city; filters by duration (min/max days) and country/city; read-only view with author, days, activities and budget. Clone: all days, activities and budgets, private, credits the author, independent of the original. | Not started |
-| ITN-25 | Mandatory | GET /api/itineraries/:id/hotels | Member 5 (proposed) | For a chosen city group: hotels available from the group's first day to the day after its last, for the guest and room counts entered, reusing HTL-11. Owner-only. | Not started |
+| ITN-25 | Mandatory | GET /api/itineraries/:id/hotels | Member 5 (confirmed) | For a chosen city group: hotels available from the group's first day to the day after its last, for the guest and room counts entered, reusing HTL-11. Owner-only. | Not started |
 | ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Member 3 | One-way or round-trip search from a chosen origin to any airport in the first day's city. Outbound defaults to the start date and return to the last day's date. Reuses FLT-11/12. Owner-only. | Not started |
 
 ## Blog
@@ -134,20 +134,20 @@ Every owner updates their own rows when they open a PR.
 
 | ID | Mandatory/optional | Endpoint(s) | Owner | Acceptance criteria summary | Status |
 |---|---|---|---|---|---|
-| GEN-01 | Mandatory | GET /api/notifications, PATCH /api/notifications/:id/read (unread count included) | Member 1 (proposed; the work plan says "GEN, see Excel") | In-app notifications with an unread count, a list and mark-as-read. Sent for booking confirmation, cancellation and refund, flight schedule change, and account or provider suspension. Every module calls NotificationsService. | Not started |
-| GEN-02 | Mandatory | All endpoints (global ValidationPipe and error shape) | Member 1 (proposed), every member's DTOs | Backend: every validation error names the field and the message so forms can show it. Showing it on the forms is Milestone 2 (frontend). | Not started |
+| GEN-01 | Mandatory | GET /api/notifications, PATCH /api/notifications/:id/read (unread count included) | Member 1 (confirmed; the work plan says "GEN, see Excel") | In-app notifications with an unread count, a list and mark-as-read. Sent for booking confirmation, cancellation and refund, flight schedule change, and account or provider suspension. Every module calls NotificationsService. | Not started |
+| GEN-02 | Mandatory | All endpoints (global ValidationPipe and error shape) | Member 1 (confirmed), every member's DTOs | Backend: every validation error names the field and the message so forms can show it. Showing it on the forms is Milestone 2 (frontend). | Not started |
 | GEN-03 | Mandatory | None | Milestone 2 (frontend), all members | Confirmation before delete and cancel happens in the UI. The backend endpoints simply perform the action. | Milestone 2 (frontend) |
 | GEN-04 | Mandatory | None (lists return an empty envelope) | Milestone 2 (frontend), all members | Friendly empty states are UI. The backend returns an empty `items` array with a total of 0, not an error. | Milestone 2 (frontend) |
-| GEN-05 | Mandatory | Every list endpoint (shared pagination DTO) | Member 1 (proposed), every member's lists | Every list is paginated with page size 10. | Not started |
-| GEN-06 | Mandatory | GET /api/flights/:id, GET /api/flights/search, booking responses | Member 3 (proposed); Member 4 for booking and e-ticket views | Flight times are returned in each airport's local time zone (alongside UTC). | Not started |
+| GEN-05 | Mandatory | Every list endpoint (shared pagination DTO) | Member 1 (confirmed), every member's lists | Every list is paginated with page size 10. | Not started |
+| GEN-06 | Mandatory | GET /api/flights/:id, GET /api/flights/search, booking responses | Member 3 (confirmed); Member 4 for booking and e-ticket views | Flight times are returned in each airport's local time zone (alongside UTC). | Not started |
 | GEN-07 | Mandatory | GET /api/admin/audit-logs | Member 1 (AuditLogService); Member 2 (endpoint); Members 2 and 8 write entries | Audit log of admin actions (suspensions, deletions, and moderator creation, reactivation and password reset per the work plan). | Not started |
 | GEN-08 | Mandatory | POST /api/activities/:id/images, POST /api/posts/:id/images, POST /api/hotels/:id/images (proposed), POST /api/airlines/:id/logo (proposed) | Member 1 (upload validation service); Members 3, 5, 7, 8 (their endpoints) | JPG or PNG only, ≤ 5 MB each, ≤ 5 images per post, activity or hotel, 1 logo per airline. Stored on the server and served by URL. Anything else is rejected with an error. | Not started |
 | GEN-09 | Mandatory | POST /api/reports, GET /api/admin/reports | Member 8 | A registered user reports a post, comment, review or itinerary with a reason, at most once per item (unique index). | Not started |
 | GEN-10 | Mandatory | GET /api/admin/reports, PATCH /api/admin/reports/:id, DELETE /api/admin/content/:type/:id; PATCH /api/admin/content/:type/:id/hide (proposed) | Member 8 (with Members 5 and 7 for reviews and itineraries) | Admin lists open reports and dismisses, hides or deletes. Admin can also hide or delete any post, comment, review or itinerary directly. Hidden content is visible only to its author and admins. Audit-logged. | Not started |
-| GEN-11 | Mandatory | Flight and hotel booking endpoints, payment webhook | Member 6 (proposed; payment contract), with Member 4 | Lifecycle: Pending Payment → Confirmed → Completed, plus Pending Payment → Expired (hold timeout) and Confirmed → Cancelled. No other transitions. | Not started |
-| GEN-12 | Mandatory | None (seed script) | Member 1 (proposed) | Seed airports, cities, countries and supported currencies at setup, with the original IDs. | Not started |
-| GEN-13 | Mandatory | All endpoints | Member 1 (proposed; global pipe and filter) + every member; Member 2 for password hashing | All validation, business rules and authorisation are enforced on the backend. Passwords are stored only as salted hashes. | Not started |
-| ACC-19 | Mandatory | All authenticated endpoints, GET /api/auth/me | Member 2 (proposed) | Access and refresh tokens only in httpOnly, Secure (in production), SameSite cookies. Never in a response body. The current user comes from /auth/me. | Not started |
+| GEN-11 | Mandatory | Flight and hotel booking endpoints, payment webhook | Member 6 (confirmed; payment contract), with Member 4 | Lifecycle: Pending Payment → Confirmed → Completed, plus Pending Payment → Expired (hold timeout) and Confirmed → Cancelled. No other transitions. | Not started |
+| GEN-12 | Mandatory | None (seed script) | Member 1 (confirmed) | Seed airports, cities, countries and supported currencies at setup, with the original IDs. | Not started |
+| GEN-13 | Mandatory | All endpoints | Member 1 (confirmed; global pipe and filter) + every member; Member 2 for password hashing | All validation, business rules and authorisation are enforced on the backend. Passwords are stored only as salted hashes. | Not started |
+| ACC-19 | Mandatory | All authenticated endpoints, GET /api/auth/me | Member 2 (confirmed) | Access and refresh tokens only in httpOnly, Secure (in production), SameSite cookies. Never in a response body. The current user comes from /auth/me. | Not started |
 | GEN-14 | Mandatory | None | Milestone 2 (frontend), all members | Information architecture and navigation. | Milestone 2 (frontend) |
 | GEN-15 | Mandatory | None | Milestone 2 (frontend), all members | An intuitive, efficient interface. | Milestone 2 (frontend) |
 | GEN-16 | Mandatory | None (backend provides clear error messages) | Milestone 2 (frontend), all members | Loading, success and error feedback; responsive layout. Backend part: understandable error messages (covered by GEN-02 and GEN-13). | Milestone 2 (frontend) |
@@ -159,21 +159,21 @@ Every owner updates their own rows when they open a PR.
 |---|---|---|---|---|---|
 | ACC-02 | Optional (bonus) | GET /api/auth/verify-email | Member 2 | Email verification link after registration. Booking is blocked until verified. | Deferred (bonus) |
 | ACC-07 | Optional (bonus) | POST /api/auth/forgot-password, POST /api/auth/reset-password | Member 2 | Email reset link: expires in 30 min, single-use, invalidated by a newer request. The response never reveals whether the email exists. | Deferred (bonus) |
-| GEN-01-B | Optional (bonus) | None (email side of NotificationsService) | Member 1 (proposed) | GEN-01 notifications and moderator invitations are also sent by SMTP email, using a test inbox in development. | Deferred (bonus) |
+| GEN-01-B | Optional (bonus) | None (email side of NotificationsService) | Member 1 (confirmed) | GEN-01 notifications and moderator invitations are also sent by SMTP email, using a test inbox in development. | Deferred (bonus) |
 | FLT-27 | Optional (bonus) | PATCH /api/flight-bookings/:id/change-flight | Member 4 | Change date or flight (same route and cabin), paying the fare difference or getting the lower fare refunded, subject to seats. | Deferred (bonus) |
 | FLT-28 | Optional (bonus) | PATCH /api/flight-bookings/:id/seat | Member 4 | Seat selection. | Deferred (bonus) |
 | HTL-26 | Optional (bonus) | POST /api/reviews/:id/reply | Member 5 | The hotel moderator replies to a review. | Deferred (bonus) |
 | ITN-27 | Optional (bonus) | POST /api/itineraries/:id/bookings | Member 7 | Link booked flights and hotels to itinerary days, feeding the budget. | Deferred (bonus) |
 | ITN-28 | Optional (bonus) | GET /api/itineraries/:id/pdf | Member 7 | Export or print the itinerary as PDF. | Deferred (bonus) |
 | BLG-13 | Optional (bonus) | PATCH /api/posts/:id/itinerary | Member 8 | Attach an itinerary to a post. | Deferred (bonus) |
-| BON-01 | Optional (bonus) | Not defined (for example GET /api/admin/analytics) | Member 2 (proposed) | Admin analytics: bookings and revenue per provider over a selected period. | Deferred (bonus) |
-| BON-02 | Optional (bonus) | Not defined (for example /api/favourites) | Members 5 and 7 (proposed) | Save hotels and public itineraries to a favourites list and view it. | Deferred (bonus) |
+| BON-01 | Optional (bonus) | Not defined (for example GET /api/admin/analytics) | Member 2 (confirmed) | Admin analytics: bookings and revenue per provider over a selected period. | Deferred (bonus) |
+| BON-02 | Optional (bonus) | Not defined (for example /api/favourites) | Members 5 and 7 (confirmed) | Save hotels and public itineraries to a favourites list and view it. | Deferred (bonus) |
 
-## Proposed owners (to confirm)
+## Owners for IDs the work plan doesn't cover (confirmed)
 
-These Excel IDs aren't assigned in `docs/team-work-plan.pdf`. Each is given to the closest owner.
+These Excel IDs aren't assigned in `docs/team-work-plan.pdf`. Each was given to the closest owner, and the Team Leader confirmed every assignment on 2026-10-30. The regenerated work plan will include them (assumptions.md, W-list).
 
-| IDs | Proposed owner | Reason |
+| IDs | Owner | Reason |
 |---|---|---|
 | ACC-10, ACC-19 | Member 2 | Auth guards and cookie handling. The backend part is 401 responses and cookie-only tokens. |
 | ACC-18, GEN-12 | Member 1 | The seed script (Phase 2). |

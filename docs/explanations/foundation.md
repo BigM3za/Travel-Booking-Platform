@@ -6,7 +6,7 @@ This document explains the foundation that Member 1 builds for the other seven m
 |---|---|---|
 | 0 | Requirements analysis | Written |
 | 1 | Data model and contracts | Written |
-| 2 | NestJS skeleton, seed and tests | To come |
+| 2 | NestJS skeleton, seed and tests | Written |
 | 3 | Shared services | To come |
 
 ## Phase 0: Requirements analysis
@@ -90,3 +90,55 @@ When a member starts work, they read their rows in `traceability.md`, the full t
    Login, status checks (suspended or deactivated on every request) and the admin account list work the same for every role. A moderator's single airline or hotel is a small embedded assignment, validated against the role.
 8. **How do you know the schemas and indexes really work?**
    `npm run test:schemas` builds every index on an in-memory replica set and checks each unique index, the schema rules, and both concurrency guarantees.
+
+## Phase 2: Skeleton, seed and tests
+
+### How it works, in plain English
+- **Start-up.** `main.ts` creates the Nest app. `configureApp()` (in `app.setup.ts`) then adds everything that makes it ours:
+  - the `/api` prefix
+  - security headers (helmet), the cookie parser, and CORS that lets the frontend send cookies
+  - input validation on every request
+  - one error format for every failure
+  - Swagger at `/api/docs`
+
+  The tests call the same `configureApp()`, so they check exactly what runs in production.
+- **Configuration.** `config/env.validation.ts` checks `backend/.env` at start-up and stops with a clear message if something is missing. It names the variable, never its value. Tests don't read `.env` at all, so they can never reach the shared Atlas database.
+- **Modules.** There's one module per work-plan area, and each folder has a README naming its owner. Each module already registers its own schemas, so owners only add controllers and services.
+- **Shared conventions** (`common/`, explained in `docs/contracts/api-conventions.md`):
+  - the error shape
+  - `ListQueryDto` and `paginate()` for every list (page size 10)
+  - Swagger decorators
+  - `@Public()`
+  - time-zone, money and password helpers
+- **Reference-data endpoints** (`GET /api/countries`, `/cities`, `/currencies`, `/attractions`) show the official data and serve as the example module.
+- **The seed** loads the official datasets with their original IDs, plus demo accounts, airlines, hotels, rooms and 60 days of flights. It refuses to run without `--confirm=<database name>`, and it never deletes anything.
+- **Tests.** `createTestApp()` starts the real app on an in-memory MongoDB replica set. The example e2e test shows every member how to test their endpoints.
+
+### Key decisions and why
+- **One error shape** `{ statusCode, error, code, message, details, path, timestamp }`, produced by a single global filter. Every module and every failure looks the same in Swagger and in the frontend, and `details` gives field-level messages (GEN-02).
+- **`forbidNonWhitelisted`:** unknown fields are rejected, not silently dropped. This blocks tricks like sending `role: ADMIN` at registration (ACC-18).
+- **`rawBody: true`:** Stripe signs the exact bytes it sends, so Member 6's webhook needs the raw body next to the parsed JSON.
+- **The seed is safe on a shared database:**
+  - it never deletes
+  - it only inserts what is missing (`$setOnInsert` on each natural key), so seat counters, bookings and passwords are never reset
+  - it must be told the exact database name
+  - reruns just extend the flight and room windows
+- **Indexes are created with `createIndexes()`, never `syncIndexes()`:** the latter can drop indexes on the shared database.
+- **The official data is exported once from the Excel to JSON** by the same parser as Phase 0, so the seed has no spreadsheet dependency and the IDs are copied exactly.
+- **NestJS 12 setup follows the official starter:** ES-module packages, and Jest run with `--experimental-vm-modules`.
+
+### Questions a TA is likely to ask
+1. **What happens if I send an invalid or extra field?**
+   You get a 400 in the standard error shape with `code: VALIDATION_FAILED` and a `details` entry per field. Unknown fields are rejected (`forbidNonWhitelisted`).
+2. **Where are JWTs stored? Why can't the frontend read them?**
+   In httpOnly, SameSite cookies (Secure in production) named `access_token` and `refresh_token`. JavaScript can't read httpOnly cookies, and tokens are never put in a response body (ACC-19). Swagger sends the cookie automatically after login.
+3. **How do you stop the seed from wiping the shared database?**
+   It only runs with `--confirm=<the target database name>` and a valid `SEED_PASSWORD`. It never deletes, and it only inserts documents that don't exist yet. Only the Team Leader runs it.
+4. **Are the official datasets changed?**
+   No. Every country, city, airport and attraction keeps its original ID as its `_id`. The only additions are IANA time zones (which FLT-02 requires but the dataset lacks) and the currency list.
+5. **How do your tests avoid the shared Atlas database?**
+   They start an in-memory MongoDB replica set per test file and ignore `backend/.env`. Transactions work there too, which the booking tests need.
+6. **How is pagination done?**
+   Every list takes `page`, `limit` (default 10, max 50) and `sort`, and returns `{ items, page, limit, total, totalPages }`. Sorting is limited to fields each endpoint allows.
+7. **Why is the Stripe raw body needed?**
+   The webhook signature is computed over the exact bytes Stripe sent. If you parse and re-serialize the JSON, the signature check fails, so the raw bytes are kept in `req.rawBody`.

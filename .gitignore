@@ -147,3 +147,8 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Travel Booking Platform
+# Uploaded images are stored on the server's disk, never in Git (GEN-08, A-13).
+backend/uploads/
+backend/coverage/

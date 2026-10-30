@@ -81,7 +81,8 @@ Every error, from any module, is returned as:
 | Reference IDs | `ReferenceDataService.cityExists()` and `countryExists()`, or the exported models |
 | Stripe webhook body | `req.rawBody` (Buffer); `main.ts` creates the app with `rawBody: true` |
 | Scheduled jobs | `@Cron(...)` from `@nestjs/schedule`; `ScheduleModule` is already registered |
-| Audit, notifications, uploads, exchange rates | The shared services, from Phase 3 (see `docs/contracts/shared-services.md`) |
+| Audit, notifications, uploads, exchange rates | `AuditLogService`, `NotificationsService`, `UploadsService` and `ImageUploadInterceptor`, `ExchangeRatesService`: see [shared-services.md](shared-services.md) |
+| The logged-in user | `request.user` as `AuthUser` (`common/auth/auth-user.ts`), filled by Member 2's guard (A-53) |
 
 ## 8. Tests
 - Copy `test/e2e/reference-data.e2e-spec.ts`. `createTestApp()` (in `test/utils/test-app.ts`) boots the real app on an in-memory replica set, so transactions work and Atlas is never touched.

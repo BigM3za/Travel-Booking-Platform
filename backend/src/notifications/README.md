@@ -21,7 +21,7 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Schema registered. Service and endpoints come in Phase 3 (shared services).
+Done in Phase 3: `NotificationsService` (`notify`, `notifyMany`) and both endpoints, e2e tested. The endpoints answer 401 until Member 2's auth guard puts the user on `request.user` (A-53). Usage: [shared-services.md](../../../docs/contracts/shared-services.md).
 
 ## Notes
 

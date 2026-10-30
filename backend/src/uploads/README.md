@@ -20,7 +20,7 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Empty module. Upload validation (JPG/PNG, file signature, 5 MB, per-entity limits) comes in Phase 3.
+Done in Phase 3: `UploadsService` (`saveImage`, `deleteImageFile`, `assertImageCapacity`), `ImageUploadInterceptor`, `ApiImageUpload()`, and serving at `/uploads`, e2e tested. Usage: [shared-services.md](../../../docs/contracts/shared-services.md).
 
 ## Notes
 

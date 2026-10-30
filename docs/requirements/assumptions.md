@@ -508,6 +508,40 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 - **Owner:** Member 1
 - **Status:** proposed
 
+## Shared services (Phase 3)
+
+### A-53: How shared code reads the logged-in user
+- **Sources:** GEN-01, ACC-04, ACC-11, ACC-19
+- **Ambiguity:** the notification endpoints need the logged-in user, but login and guards are Member 2's work (due Tue 3 Nov). Shared code needs to know where the user will be.
+- **Interpretation:**
+  - Member 2's JwtAuthGuard puts an `AuthUser { id, email, role, moderatorAssignment? }` (`backend/src/common/auth/auth-user.ts`) on `request.user`. Every module reads the user only through it.
+  - Until the guard is merged, endpoints that need a user answer 401 `UNAUTHORIZED`. Member 1 doesn't build any auth.
+  - Tests may set `request.user` through the test-only `fakeAuth` option of `createTestApp`.
+- **Owner:** Member 1 (contract), Member 2 (to confirm the field names)
+- **Status:** proposed
+
+### A-54: Exchange-rate details
+- **Sources:** ITN-18, A-07, A-28
+- **Ambiguity:** "fetched once per day" doesn't say which day, base or currencies, and the key handling isn't specified.
+- **Interpretation:**
+  - One call per UTC day fetches USD-based rates for the other 6 supported currencies. Every other pair is a cross rate through USD, rounded to cents (A-42).
+  - The cache is keyed by the provider's rate date.
+  - The API key is sent in the `Authorization: Bearer` header, never in the URL, and requests time out after 5 seconds.
+  - Converting amounts that are already in the target currency needs no rates.
+- **Owner:** Member 1, Member 7
+- **Status:** proposed
+
+### A-55: Stored image files
+- **Sources:** GEN-08, A-13
+- **Ambiguity:** file naming, the URL form and deletion aren't specified.
+- **Interpretation:**
+  - Each image is saved as `<random UUID>.jpg|png`, so the user's file name never becomes a path.
+  - Files live in `UPLOAD_DIR` (default `backend/uploads/`) and are served at `/uploads/<file>`, outside `/api`, readable cross-origin for the frontend.
+  - The stored `url` is that relative path.
+  - Removing an image from its document also deletes the file. The type check uses both the declared MIME type and the file's first bytes.
+- **Owner:** Member 1, Members 3, 5, 7, 8
+- **Status:** proposed
+
 ---
 
 ## Updates needed in docs/team-work-plan.pdf

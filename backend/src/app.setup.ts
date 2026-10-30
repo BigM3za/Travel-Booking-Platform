@@ -5,11 +5,13 @@ import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import { mkdirSync } from 'node:fs';
 import helmet from 'helmet';
 import { ACCESS_TOKEN_COOKIE } from './common/constants';
 import { validationExceptionFactory } from './common/errors';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { AppEnv } from './config/env.validation';
+import { resolveUploadDir, UPLOADS_URL_PREFIX } from './uploads/uploads.service';
 
 export const API_PREFIX = 'api';
 export const SWAGGER_PATH = 'api/docs';
@@ -37,6 +39,16 @@ export function configureApp(app: NestExpressApplication): void {
   );
   app.use(cookieParser());
   app.enableCors({ origin: config.get('CORS_ORIGINS', { infer: true }), credentials: true });
+
+  // GEN-08, A-13: uploaded images are served by URL at /uploads/<file> (outside /api). The frontend runs
+  // on another origin, so these files (and only these) may be embedded cross-origin.
+  const uploadDir = resolveUploadDir(config.get('UPLOAD_DIR', { infer: true }));
+  mkdirSync(uploadDir, { recursive: true });
+  app.useStaticAssets(uploadDir, {
+    prefix: `${UPLOADS_URL_PREFIX}/`,
+    index: false,
+    setHeaders: (res) => res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'),
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({

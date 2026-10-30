@@ -30,3 +30,29 @@ Excel ID appears exactly once in traceability.md. The student reviews the
 proposed owners, the assumptions and the work plan corrections at the
 Phase 0 checkpoint before the PR is merged.
 ================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: PAY-04, FLT-02, GEN-06, ITN-18, plus the confirmed owners for ACC-10, ACC-18, ACC-19, FLT-02, FLT-30, GEN-06, HTL-09, HTL-17, ITN-09, ITN-25, PAY-04, GEN-01, GEN-02, GEN-05, GEN-11, GEN-12, GEN-13, GEN-01-B, BON-01, BON-02
+Prompt:
+My decisions on Phase 0: 1. Platform currency: USD (A-06 confirmed).
+2. Time zones: the A-01/A-02 mapping is confirmed. 3. Owners: all proposed
+owners are confirmed. 4. Exchange rates: follow ITN-18 and fall back to the
+last saved rates. 5. Work plan: docs/team-work-plan.pdf will be regenerated
+outside this session from the W-list, so don't edit the PDF. Mark these as
+confirmed in assumptions.md and traceability.md, add an AI log entry,
+commit, and push to the same branch so PR #1 updates. Don't merge and don't
+start Phase 1 yet.
+How the output was used:
+Claude Code recorded the student's decisions:
+- assumptions.md: a "Team Leader decisions" table; A-01, A-02, A-06 (USD)
+  and A-28 marked confirmed; a note on the W-list that the PDF is
+  regenerated outside the repo.
+- traceability.md: the 21 owner cells for IDs the work plan doesn't cover
+  changed from proposed to confirmed, and USD added to PAY-04. Proposed
+  extra endpoints stay proposed, because they weren't part of the decision.
+- reference-data.md and foundation.md: reworded to match.
+The decisions are the student's own. Claude Code only applied them to the
+documents. The work plan PDF was not edited.
+================================================

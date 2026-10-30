@@ -1,0 +1,32 @@
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: All Excel IDs (requirements analysis): ACC-01..ACC-19, FLT-01..FLT-30, HTL-01..HTL-24, PAY-01..PAY-04, ITN-01..ITN-26, BLG-01..BLG-12, GEN-01..GEN-17, bonus ACC-02, ACC-07, GEN-01-B, FLT-27, FLT-28, HTL-26, ITN-27, ITN-28, BLG-13, BON-01, BON-02
+Prompt:
+Phase 0: Requirements (no app code). Parse every sheet and row of the
+requirements Excel with a script and save the result as
+docs/requirements/requirements.md. Create docs/requirements/traceability.md
+with columns: requirement ID | mandatory/optional | endpoint(s) | owner
+(Member 1-8, from the work plan) | acceptance criteria summary | status. For
+any ID the work plan doesn't cover, propose an owner and list it for me.
+Create docs/requirements/assumptions.md with every ambiguity and your
+proposed interpretation. Summarize the structure of Mock Data.xlsx (sheets,
+columns, ID fields, row counts) in docs/requirements/reference-data.md. Tell
+me anything in the Excel that the work plan misses or contradicts, including
+any bonus items.
+Plan review feedback: never write "M1"/"M2"; write "Member N" and
+"Milestone N". In the final report, also list exactly what in
+docs/team-work-plan.pdf needs updating.
+How the output was used:
+Claude Code wrote a standard-library Python parser
+(docs/requirements/scripts/parse_excel.py) that generates requirements.md
+(104 mandatory + 11 bonus rows) and the generated part of reference-data.md.
+It then wrote traceability.md (115 rows, owners from the work plan, proposed
+owners for the uncovered IDs), assumptions.md (interpretations A-01..A-41
+and work plan corrections W-01..W-35) and docs/explanations/foundation.md.
+Claude Code verified that the parser output is deterministic and that every
+Excel ID appears exactly once in traceability.md. The student reviews the
+proposed owners, the assumptions and the work plan corrections at the
+Phase 0 checkpoint before the PR is merged.
+================================================

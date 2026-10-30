@@ -1,0 +1,73 @@
+// Owner: Member 1. Everything that turns a Nest app into OUR app. Used by main.ts and by the e2e tests
+// (test/utils/test-app.ts), so tests exercise exactly what runs in production.
+import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import { ACCESS_TOKEN_COOKIE } from './common/constants';
+import { validationExceptionFactory } from './common/errors';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { AppEnv } from './config/env.validation';
+
+export const API_PREFIX = 'api';
+export const SWAGGER_PATH = 'api/docs';
+/** Name of the Swagger security scheme; use @ApiCookieAuth(COOKIE_AUTH) on protected controllers. */
+export const COOKIE_AUTH = 'cookie';
+
+export function configureApp(app: NestExpressApplication): void {
+  const config = app.get<ConfigService<AppEnv, true>>(ConfigService);
+
+  app.setGlobalPrefix(API_PREFIX);
+
+  // Security headers. Swagger UI needs inline scripts and styles; everything else is same-origin.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:', 'https:'],
+          upgradeInsecureRequests: null, // local development runs on plain http
+        },
+      },
+    }),
+  );
+  app.use(cookieParser());
+  app.enableCors({ origin: config.get('CORS_ORIGINS', { infer: true }), credentials: true });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      exceptionFactory: validationExceptionFactory,
+    }),
+  );
+  app.useGlobalFilters(new AllExceptionsFilter());
+
+  setupSwagger(app);
+}
+
+function setupSwagger(app: NestExpressApplication): void {
+  const document = SwaggerModule.createDocument(
+    app,
+    new DocumentBuilder()
+      .setTitle('Travel Planning & Booking Platform API')
+      .setDescription(
+        'GIU Software Project I, Milestone 1. Every operation summary starts with its Excel requirement ID. ' +
+          'Log in with POST /api/auth/login: the browser then sends the httpOnly session cookie automatically. ' +
+          'Errors always use the ApiErrorDto shape; lists use the page/limit/sort envelope.',
+      )
+      .setVersion('milestone-1')
+      .addCookieAuth(ACCESS_TOKEN_COOKIE, { type: 'apiKey', in: 'cookie', name: ACCESS_TOKEN_COOKIE }, COOKIE_AUTH)
+      .build(),
+  );
+  SwaggerModule.setup(SWAGGER_PATH, app, document, {
+    jsonDocumentUrl: `${SWAGGER_PATH}-json`,
+    customSiteTitle: 'Travel Booking API',
+    swaggerOptions: { persistAuthorization: true, withCredentials: true, docExpansion: 'none', filter: true },
+  });
+}

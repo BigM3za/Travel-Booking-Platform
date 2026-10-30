@@ -4,7 +4,7 @@ import { Model, Types } from 'mongoose';
 import { canTransition, BookingStatus, CabinClass, ContentType, PostStatus, ProviderType, Role, RoomNightKind, TripType } from '../../src/common/enums';
 import { roundMoney, toMinorUnits } from '../../src/common/money';
 import { InMemoryMongo, startInMemoryMongo } from '../utils/in-memory-mongo';
-import { ALL_SCHEMAS } from './all-schemas';
+import { ALL_SCHEMAS } from '../../src/database/schema-registry';
 
 const DUPLICATE_KEY = 11000;
 

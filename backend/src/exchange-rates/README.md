@@ -20,7 +20,7 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Schema registered. `ExchangeRatesService` (FXRatesAPI, daily cache, fallback) comes in Phase 3.
+Done in Phase 3: `ExchangeRatesService` (`convert`, `convertMany`, `getRates`) with a daily cache and stale fallback, and `FxRatesClient`. Tests use a fake client; `npm run fx:check` is the one manual call. Usage: [shared-services.md](../../../docs/contracts/shared-services.md).
 
 ## Notes
 

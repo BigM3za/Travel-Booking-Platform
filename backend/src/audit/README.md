@@ -20,7 +20,7 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Schema registered. `AuditLogService.log()` comes in Phase 3.
+Done in Phase 3: `AuditLogService.log()` and `list()` (with `AuditLogQueryDto`/`AuditLogDto` for Member 2's endpoint), tested. Usage: [shared-services.md](../../../docs/contracts/shared-services.md).
 
 ## Notes
 

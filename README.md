@@ -38,7 +38,8 @@ npm install
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | once auth lands (Member 2) | Team Leader, privately; the same values for everyone |
 | `STRIPE_SECRET_KEY` | for payments (Member 6) | Member 6's Stripe **test** account (`sk_test_...`), privately |
 | `STRIPE_WEBHOOK_SECRET` | for payments (Members 4, 6) | printed by **your own** `stripe listen` (`whsec_...`) |
-| `FXRATES_API_KEY`, `FXRATES_API_BASE_URL` | for exchange rates (Phase 3, Member 7 uses them) | Team Leader, privately |
+| `FXRATES_API_KEY`, `FXRATES_API_BASE_URL` | for exchange rates (Member 7's budget summary) | Team Leader, privately |
+| `UPLOAD_DIR` | no (default `uploads`, i.e. `backend/uploads/`, git-ignored) | where uploaded images are stored; served at `/uploads/<file>` |
 | `SEED_PASSWORD` | only for `npm run seed` | Team Leader only |
 
 The app checks these variables at startup and stops with a clear message naming any that are missing (it never prints their values).
@@ -62,7 +63,8 @@ npm run typecheck
 ```
 - Tests run on an **in-memory MongoDB replica set** (transactions work) and ignore `backend/.env`.
 - The first run downloads a MongoDB binary.
-- Copy `backend/test/e2e/reference-data.e2e-spec.ts` for your module's tests.
+- Copy `backend/test/e2e/reference-data.e2e-spec.ts` for your module's tests. `createTestApp({ fakeAuth: true })` lets a test act as a user before Member 2's login exists (`backend/test/e2e/notifications.e2e-spec.ts`).
+- Tests never call FXRatesAPI. The Team Leader can check the real API once with `npm run fx:check` (it prints rates, never the key, and writes nothing).
 
 ## 6. Seeding: Team Leader only
 The Atlas database is shared by all 8 members. **Only the Team Leader runs the seed.** Nobody drops or deletes collections or writes test data to Atlas.
@@ -109,7 +111,7 @@ Each folder has a README naming its owner, requirement IDs and endpoints.
 | [docs/requirements/requirements.md](docs/requirements/requirements.md) | The full Excel text (generated) |
 | [docs/requirements/assumptions.md](docs/requirements/assumptions.md) | Every interpretation (A-01…) |
 | [docs/data-model.md](docs/data-model.md) | All entities, embed vs reference, indexes |
-| [docs/contracts/](docs/contracts/) | Agreements between modules, plus [api-conventions.md](docs/contracts/api-conventions.md) |
+| [docs/contracts/](docs/contracts/) | Agreements between modules, plus [api-conventions.md](docs/contracts/api-conventions.md) and [shared-services.md](docs/contracts/shared-services.md) (audit, notifications, uploads, exchange rates) |
 | `docs/explanations/` | How each module works and what a TA may ask |
 | `docs/ai-logs/` | Each member's AI prompt log (combined into `AI_PROMPTS.txt` before submission) |
 

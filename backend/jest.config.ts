@@ -1,12 +1,14 @@
 import type { Config } from 'jest';
 
+// Same setup as the official NestJS 12 starter: ts-jest, run through
+// `node --experimental-vm-modules` (see package.json) so Jest can load NestJS 12's ES-module packages.
 const config: Config = {
   rootDir: '.',
   testEnvironment: 'node',
-  moduleFileExtensions: ['ts', 'js', 'json'],
-  testRegex: '.*\.spec\.ts$',
-  transform: { '^.+\.ts$': ['ts-jest', { tsconfig: 'tsconfig.json' }] },
-  // mongodb-memory-server downloads a MongoDB binary on first run.
+  moduleFileExtensions: ['js', 'json', 'ts'],
+  testRegex: '.*\\.spec\\.ts$',
+  transform: { '^.+\\.(t|j)s$': 'ts-jest' },
+  // mongodb-memory-server downloads a MongoDB binary on its first run.
   testTimeout: 120000,
 };
 

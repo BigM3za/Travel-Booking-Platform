@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test:schemas": "jest --config jest.config.ts test/schemas"
+    "test:schemas": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.config.ts test/schemas"
   },
   "dependencies": {
     "@nestjs/common": "^12.3.2",

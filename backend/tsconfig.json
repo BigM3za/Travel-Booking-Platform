@@ -2,6 +2,8 @@
   "compilerOptions": {
     "module": "nodenext",
     "moduleResolution": "nodenext",
+    "resolvePackageJsonExports": true,
+    "isolatedModules": true,
     "target": "ES2023",
     "lib": ["ES2023"],
     "types": ["node", "jest"],

@@ -7,6 +7,10 @@ export const PLATFORM_CURRENCY = 'USD';
 export const SUPPORTED_CURRENCIES = ['AED', 'EGP', 'EUR', 'GBP', 'JPY', 'SAR', 'USD'] as const;
 export type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
 
+/** ACC-19: httpOnly cookie names (Member 2 sets them; Swagger's cookie auth uses the access one). */
+export const ACCESS_TOKEN_COOKIE = 'access_token';
+export const REFRESH_TOKEN_COOKIE = 'refresh_token';
+
 /** FLT-22, HTL-18: how long a PENDING_PAYMENT booking holds its inventory. */
 export const HOLD_MINUTES = 10;
 

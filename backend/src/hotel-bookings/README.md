@@ -1,0 +1,36 @@
+# `hotel-bookings/`: Hotel booking
+
+**Owner: Member 6.** Only the owner changes this folder; anyone else asks the owner or the Team Leader (CLAUDE.md).
+
+**Requirements:** HTL-16, HTL-17, HTL-18, HTL-20, HTL-21, HTL-22, GEN-11, A-08, A-35, A-36, A-39 (full rows in [traceability.md](../../../docs/requirements/traceability.md)).
+
+## Endpoints
+
+- `POST /api/hotel-bookings`
+- `GET /api/hotel-bookings`
+- `GET /api/hotel-bookings/:id`
+- `POST /api/hotel-bookings/:id/cancel`
+- `GET /api/hotels/:id/reservations`
+
+## Schemas
+
+- HotelBooking
+
+Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model.md).
+
+## Contracts
+
+- `docs/contracts/room-availability.md`
+- `docs/contracts/booking-states.md`
+
+## Status
+
+Schema registered. Multi-room booking with the transaction and overlap tests (due Tue 10 Nov).
+
+## Notes
+
+- Hold all rooms in one transaction by inserting RoomNight documents (the unique index is the guard).
+
+## Conventions
+
+Follow [docs/contracts/api-conventions.md](../../../docs/contracts/api-conventions.md): `@ApiTags`, `@ApiOperation({ summary: 'REQ-ID: ...' })`, DTO validation, `ListQueryDto` + `paginate()` for lists, the shared error shape, and an e2e test copied from `test/e2e/reference-data.e2e-spec.ts`.

@@ -6,7 +6,8 @@ const config: Config = {
   rootDir: '.',
   testEnvironment: 'node',
   moduleFileExtensions: ['js', 'json', 'ts'],
-  testRegex: '.*\\.spec\\.ts$',
+  // Unit and schema tests: *.spec.ts. End-to-end API tests: test/e2e/*.e2e-spec.ts.
+  testRegex: '.*\\.(spec|e2e-spec)\\.ts$',
   transform: { '^.+\\.(t|j)s$': 'ts-jest' },
   // mongodb-memory-server downloads a MongoDB binary on its first run.
   testTimeout: 120000,

@@ -487,6 +487,27 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 - **Owner:** Members 7, 8 (with Member 2)
 - **Status:** proposed
 
+## Skeleton and seed (Phase 2)
+
+### A-51: How passwords are hashed
+- **Sources:** ACC-01, GEN-13, ACC-18
+- **Ambiguity:** GEN-13 requires salted hashes but no algorithm. The seed has to create accounts before Member 2's auth exists, and both must agree or seeded accounts can't log in.
+- **Interpretation:** bcrypt (the pure-JS `bcryptjs` package, so there's no native build on Windows) with cost 12, through the shared `hashPassword()` and `verifyPassword()` in `backend/src/common/security/password.ts`. The ACC-01 rule (8+ characters, a letter and a digit) is exported from the same file. Member 2's auth uses these helpers.
+- **Owner:** Member 1 (helper), Member 2
+- **Status:** proposed
+
+### A-52: Demo data created by the seed
+- **Sources:** ACC-18, GEN-12, PDF §5.1
+- **Ambiguity:** the work plan asks for seeded admins, demo moderators, users, flights, hotels and rooms, without saying what they contain or how a shared database is re-seeded safely.
+- **Interpretation:**
+  - The demo providers, addresses and people are **fictional**, so no real brand is used.
+  - Demo emails use the reserved `.test` domain, and all demo accounts share the password from `SEED_PASSWORD`, which is never committed.
+  - There are flights every day for the next 60 days, and rooms are bookable for the next 180 days.
+  - The seed is upsert-only and never deletes. A rerun only adds what's missing (new flight days, extended availability) and never resets existing documents, seat counters or passwords.
+  - No bookings are seeded: they must go through the real hold and payment flow.
+- **Owner:** Member 1
+- **Status:** proposed
+
 ---
 
 ## Updates needed in docs/team-work-plan.pdf

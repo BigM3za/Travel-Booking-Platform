@@ -96,3 +96,43 @@ holds on 5 seats giving exactly 5 successes and two parallel multi-room
 transactions giving exactly one. The student reviews the data model and
 the contracts at the Phase 1 checkpoint; the owners confirm the contracts.
 ================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-02, GEN-05, GEN-12, GEN-13, ACC-18, ACC-19, FLT-02 (seed), A-40, A-11, A-51, A-52
+Prompt:
+continue. Before Phase 2: PR #2 is merged into develop. backend/.env now
+exists with MONGODB_URI (database name: travel_booking). Don't read it.
+Tell me exactly which other variables to add and where to get each one.
+Yes, add .gitattributes (* text=auto eol=lf) in this phase. When the seed
+is ready, stop and tell me the exact command to run it myself. Don't run
+it on Atlas yourself. Start Phase 2 on a new branch from the latest
+develop.
+Phase 2 (from the original brief): NestJS app with one module folder per
+work-plan area, each with a README naming its owner; config and Mongo
+connection, global ValidationPipe, global exception filter, shared
+pagination/filter/sort DTO and list envelope; Swagger with cookie auth,
+cookie-parser, helmet, CORS with credentials, raw body for the Stripe
+webhook; a seed script that refuses to run without an explicit
+confirmation flag; Jest + supertest + mongodb-memory-server replica set
+with one example e2e test; README, .gitignore and .env.example files.
+Plan review: seed scheduled flights for the next 60 days (not 14), and
+reruns must extend the window without duplicates.
+How the output was used:
+Claude Code built:
+- the NestJS 12 skeleton (all versions within the peer ranges)
+- env validation, the global error filter and ValidationPipe
+- ListQueryDto/paginate and Swagger with cookie auth
+- helmet, cookie-parser, CORS and rawBody
+- 14 feature modules with READMEs
+- the 4 reference-data endpoints
+- the guarded upsert-only seed (60 days of flights, extended on rerun)
+- the test-app helper and the example e2e test
+- docs/contracts/api-conventions.md, the README, .gitattributes and the
+  .env.example files
+41 tests pass (schemas, seed, e2e). The built app and the seed CLI were
+also run against an in-memory MongoDB (never Atlas): the refusals,
+seeding, reruns, Swagger and error shape were all checked. The seed has
+NOT been run on Atlas; the student runs it.
+================================================

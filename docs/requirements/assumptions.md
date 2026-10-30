@@ -15,8 +15,11 @@ Every place where the Excel (authoritative), the project PDF or the work plan is
 | 2026-10-30 | All proposed owners for IDs the work plan doesn't cover are confirmed. | traceability.md owner column and "Owners for IDs the work plan doesn't cover" |
 | 2026-10-30 | Exchange rates follow ITN-18: if FXRatesAPI is down, use the last saved rates; error only when there is no saved rate. | A-28 confirmed |
 | 2026-10-30 | `docs/team-work-plan.pdf` will be regenerated outside the repo workflow from the W-list below. The PDF isn't edited here. | W-01 to W-35 |
+| 2026-10-30 | Work plan v2 (commit 9de32e2) is merged into `develop` and applies W-01 to W-35. | W-list applied |
+| 2026-10-30 | Confirmed endpoints: `POST /api/auth/refresh` and `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate` (Member 2); `POST /api/airlines/:id/logo` (Member 3); `POST /api/hotels/:id/images` and `DELETE /api/hotels/:id/images/:imageId` (Member 5); `PATCH /api/admin/content/:type/:id/hide` (Member 8); `GET /api/countries`, `/api/cities`, `/api/currencies`, `/api/attractions` (Member 1). | A-11, A-15, A-19, A-32, A-40 confirmed |
+| 2026-10-30 | Every other `proposed` entry is the working interpretation for the data model and implementation. Owners may challenge one in their first PR; they must not silently do something else. | All remaining `proposed` entries |
 
-Every other entry stays `proposed` until the Team Leader or the owning member confirms it.
+Entries still marked `proposed` are the working interpretation (decision of 2026-10-30) until the Team Leader or the owning member confirms or replaces them.
 
 ## Reference data
 
@@ -46,7 +49,7 @@ Every other entry stays `proposed` until the Team Leader or the owning member co
 - **Ambiguity:** no Excel row mentions attractions.
 - **Interpretation:** they are seeded with their original IDs (PDF §5.1 requires it). A read-only list (`GET /api/attractions?cityId=`) may be offered so users can pick an attraction as an activity name (ITN-10). Nothing requires linking them.
 - **Owner:** Member 1 (seed), Member 7 (optional use)
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30)
 
 ### A-12: Germany (DE) has no city, airport or attraction
 - **Sources:** Mock Data.xlsx
@@ -60,7 +63,7 @@ Every other entry stays `proposed` until the Team Leader or the owning member co
 - **Ambiguity:** PDF §8 only lists `GET /api/airports`. Clients (Swagger, then the Milestone 2 frontend) have no way to read the valid countries, cities or currencies.
 - **Interpretation:** Member 1 adds `GET /api/countries`, `GET /api/cities?countryCode=`, `GET /api/currencies` (and `GET /api/attractions?cityId=`, see A-11) as read-only public endpoints in a `reference-data` module.
 - **Owner:** Member 1 (proposed)
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30)
 
 ## Requirement IDs
 
@@ -257,7 +260,7 @@ Every other entry stays `proposed` until the Team Leader or the owning member co
   - Logout revokes the session record and clears both cookies.
   - Member 2 adds `POST /api/auth/refresh`, which isn't in PDF §8.
 - **Owner:** Member 2
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30)
 
 ### A-16: Failed-login lockout scope
 - **Sources:** ACC-05
@@ -292,7 +295,7 @@ Every other entry stays `proposed` until the Team Leader or the owning member co
   - These set `isActive` on the Airline or Hotel document (a field owned by Members 3 and 5), audit-log the action and notify the provider's moderator.
   - Search and booking (Members 3 to 6) exclude inactive providers. A moderator of an inactive provider can still log in.
 - **Owner:** Member 2, with Members 3 and 5
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30)
 
 ### A-41: Profile field formats
 - **Sources:** ACC-01, ACC-09
@@ -352,7 +355,7 @@ Every other entry stays `proposed` until the Team Leader or the owning member co
   - Hidden content has `isHidden = true`. Public lists exclude it; only its author and admins can see it.
   - Members 5 and 7 add `isHidden` to Review and Itinerary.
 - **Owner:** Member 8, with Members 5 and 7
-- **Status:** proposed
+- **Status:** confirmed (Team Leader, 2026-10-30)
 
 ### A-33: Audit log scope
 - **Sources:** GEN-07; work plan Members 2 and 8; CLAUDE.md
@@ -420,7 +423,7 @@ Every other entry stays `proposed` until the Team Leader or the owning member co
 
 Exact changes for the Team Leader to make to the work plan so it matches the Excel. Each item gives the section, what the PDF says now and what it should say.
 
-**Decision (2026-10-30):** the Team Leader regenerates `docs/team-work-plan.pdf` from this list outside this workflow. Nobody edits the PDF in a PR. Until the new PDF is committed, this list and traceability.md take precedence over the current PDF wherever they differ.
+**Status: applied (2026-10-30).** Work plan v2 (`docs/team-work-plan.pdf`, commit 9de32e2) applies every item below. The table is kept as the record of what changed from v1.
 
 | # | Section | Current text in the PDF | Change to |
 |---|---|---|---|

@@ -7,7 +7,7 @@ This document explains the foundation that Member 1 builds for the other seven m
 | 0 | Requirements analysis | Written |
 | 1 | Data model and contracts | Written |
 | 2 | NestJS skeleton, seed and tests | Written |
-| 3 | Shared services | To come |
+| 3 | Shared services | Written |
 
 ## Phase 0: Requirements analysis
 
@@ -142,3 +142,40 @@ When a member starts work, they read their rows in `traceability.md`, the full t
    Every list takes `page`, `limit` (default 10, max 50) and `sort`, and returns `{ items, page, limit, total, totalPages }`. Sorting is limited to fields each endpoint allows.
 7. **Why is the Stripe raw body needed?**
    The webhook signature is computed over the exact bytes Stripe sent. If you parse and re-serialize the JSON, the signature check fails, so the raw bytes are kept in `req.rawBody`.
+
+## Phase 3: Shared services
+
+### How it works, in plain English
+- **Audit log (GEN-07).** Admin and moderator actions call `AuditLogService.log()`, which appends who did what to which target, with a small `details` object. Keys that look like passwords or tokens are removed. `list()` gives Member 2's admin endpoint a filtered, paginated, newest-first view. Nothing ever edits or deletes an entry.
+- **Notifications (GEN-01).** Modules call `NotificationsService.notify()` (or `notifyMany()` for many users, such as all passengers of a cancelled flight). Users read theirs at `GET /api/notifications`, newest first with an unread count, and mark them read at `PATCH /api/notifications/:id/read`. Only the recipient can mark a notification; anyone else gets a 404, as if it didn't exist.
+- **Image uploads (GEN-08).** A module's image endpoint uses `ImageUploadInterceptor`, which takes one file of at most 5 MB. `UploadsService.saveImage()` then checks it really is a JPG or PNG by looking at its first bytes as well as its declared type, saves it under a random name, and returns the URL to store. Images are served at `/uploads/<file>`.
+- **Exchange rates (ITN-18).** `ExchangeRatesService.convertMany()` converts budget amounts into the user's currency.
+  - Rates come from FXRatesAPI at most once a day and are saved in the database.
+  - If the API is down, the last saved rates are used and marked stale, with their date.
+  - The service answers with an error only for an unsupported currency (400), a missing rate (422), or no rates at all (503).
+- **The logged-in user.** Login is Member 2's job. Shared code reads the user from `request.user` in an agreed shape (`AuthUser`). Until Member 2's guard exists, the notification endpoints honestly return 401. Tests can stand in for a logged-in user with a test-only header.
+
+### Key decisions and why
+- **No auth built here.** The work plan gives guards to Member 2, so Phase 3 only fixes the contract (`AuthUser` on `request.user`). That keeps the Git history honest about who built what, and the endpoints work unchanged once login lands.
+- **The API client is a separate injectable class** (`FxRatesClient`). Tests swap in a fake, so they're fast, repeatable and never spend the real API quota. The single real call is a command the Team Leader runs (`npm run fx:check`).
+- **Fetch once a day and keep the history.** That respects the API limits and ITN-18 ("once per day … cached in the database"). Each day's rates are a separate record, so a fallback can always show the date of the rates it used.
+- **Concurrent requests share one API call**, so ten users opening a budget at once cause a single fetch.
+- **The file signature is checked, not just the extension or MIME type.** A renamed PDF or script can't be stored as an "image". Random file names mean a user's file name never becomes a path on the server.
+- **Services accept an optional transaction session.** An audit entry or notification then commits or rolls back together with the booking or admin change that caused it.
+
+### Questions a TA is likely to ask
+1. **What happens if FXRatesAPI is down?**
+   The service uses the most recent rates saved in MongoDB and marks the result `stale: true`, with the date of those rates. Only if nothing has ever been saved does it answer 503 `EXCHANGE_RATES_UNAVAILABLE`.
+2. **What about an invalid currency, or a missing rate?**
+   An unsupported or invalid code gives 400 `UNSUPPORTED_CURRENCY`. A pair the provider didn't return gives 422 `EXCHANGE_RATE_MISSING`. Both use the shared error shape.
+3. **How often do you call the exchange-rate API?**
+   At most once per UTC day. Every other conversion that day reads the cached rates from the database, and simultaneous requests share one call.
+4. **How do you stop someone uploading a non-image or a huge file?**
+   Multer stops anything over 5 MB with a 413. The service then checks both the declared type and the first bytes of the file (JPEG `FF D8 FF`, PNG `89 50 4E 47…`), so a renamed file is rejected with 400. A 6th image on a post gives 409.
+5. **Can a user read or mark someone else's notifications?**
+   No. Both the list and mark-as-read are filtered by the logged-in user's ID, and another user's notification answers 404, exactly like a missing one.
+6. **How does the notifications endpoint know who is logged in?**
+   Member 2's guard verifies the httpOnly cookie and puts the user on `request.user`. The notifications code only reads that. Until the guard is merged, the endpoint returns 401.
+7. **Can an admin change the audit log?**
+   No. There's no update or delete anywhere. Entries are only appended, and sensitive values are stripped before saving.
+

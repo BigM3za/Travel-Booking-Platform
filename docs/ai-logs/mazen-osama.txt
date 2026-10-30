@@ -136,3 +136,37 @@ also run against an in-memory MongoDB (never Atlas): the refusals,
 seeding, reruns, Swagger and error shape were all checked. The seed has
 NOT been run on Atlas; the student runs it.
 ================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-01, GEN-07, GEN-08, ITN-18, A-53, A-54, A-55
+Prompt:
+continue. Before Phase 3: PR #3 is merged into develop. I ran the seed
+on Atlas (8 countries, 7 cities, 7 airports, 7 attractions, 7 currencies,
+12 users, 3 airlines, 4 hotels, 15 rooms, 1140 flights; a second run
+created nothing; GET /api/countries returns Atlas data). FXRATES_API_KEY
+is now in backend/.env; don't read the file. Tests must mock FXRatesAPI,
+never call the real one; if you want one manual check, give me the exact
+command and I'll run it. Login and auth guards belong to Member 2; if any
+part of Phase 3 needs the logged-in user, propose how to handle that in
+the plan instead of building auth yourself. Start Phase 3 on a new
+branch from the latest develop.
+Phase 3 (from the original brief): AuditLogService plus the data
+GET /api/admin/audit-logs needs; NotificationsService plus
+GET /api/notifications and PATCH /api/notifications/:id/read; image
+upload validation; ExchangeRatesService for FXRatesAPI (convert, cache,
+clear errors); docs/contracts/shared-services.md.
+How the output was used:
+The student approved the plan's proposal: an AuthUser contract on
+request.user for Member 2 to fill, 401 until then, and a test-only fake
+login. Claude Code then wrote:
+- AuditLogService and NotificationsService with both endpoints
+- UploadsService with ImageUploadInterceptor and static /uploads serving
+- ExchangeRatesService with an injectable FxRatesClient, a daily cache,
+  the stale fallback and the 400/422/503 errors
+- the npm run fx:check script for the student's one manual call
+- shared-services.md, assumptions A-53..A-55 and the doc updates
+73 tests pass (FXRatesAPI always faked; no test touches Atlas). The
+student runs fx:check against the real API and reviews the PR.
+================================================

@@ -449,6 +449,13 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 - **Owner:** Member 6 with Member 4
 - **Status:** proposed; confirm before implementation
 
+### A-56: Extra-bag fees are charged once per booking
+- **Sources:** FLT-19, FLT-12, `backend/src/flight-bookings/rules.ts`
+- **Ambiguity:** FLT-19 requires baggage fees but does not explicitly say whether an extra bag on a round trip is charged once or once for each segment.
+- **Working interpretation:** an extra bag is charged once per booking. `calculateFlightPricing` computes fare per segment but calculates `baggageTotal` outside that segment loop, so the return segment does not duplicate the baggage charge. This interpretation needs confirmation for round trips.
+- **Owner:** Member 4 with Member 6
+- **Status:** proposed; confirm before implementation
+
 ### A-44: Itinerary day numbers and dates are derived, not stored
 - **Sources:** ITN-05, ITN-07, ITN-08, ITN-09
 - **Ambiguity:** how numbering, dates and city groups stay consistent after adding, deleting or moving days.

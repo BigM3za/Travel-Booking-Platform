@@ -6,6 +6,7 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  IsIn,
   IsMongoId,
   IsOptional,
   IsString,
@@ -114,7 +115,7 @@ export class CompleteFlightBookingDto {
 export class FlightBookingListQueryDto extends ListQueryDto {
   @ApiPropertyOptional({ enum: ['UPCOMING', 'PAST', 'CANCELLED', 'EXPIRED'] })
   @IsOptional()
-  @IsString()
+  @IsIn(['UPCOMING', 'PAST', 'CANCELLED', 'EXPIRED'])
   group?: 'UPCOMING' | 'PAST' | 'CANCELLED' | 'EXPIRED';
 }
 

@@ -1,0 +1,23 @@
+================================================
+Date: 2026-10-31
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (plan mode)
+Related Requirement: FLT-12, FLT-19, FLT-22
+
+Prompt:
+Read CLAUDE.md, docs/team-work-plan.pdf, docs/requirements/traceability.md, docs/requirements/assumptions.md, docs/data-model.md and docs/contracts/cabin-inventory.md. I am Mohamed Nasr, Member 4 (Flight booking). My scope is exactly the Member 4 section of the work plan and my rows in traceability.md. Work only inside my module folder. List my mandatory requirements with acceptance criteria, ask me about anything unclear, show 2 seat-hold approaches with trade-offs, and wait for my OK before coding.
+
+How the output was used:
+I used this to get a plan before any code. I checked the plan against my own list: atomic hold, round trip in one transaction, infants take no seat, 10 minute pending payment, expiry job, only scheduled flights of active airlines, stay inside my module, and the 20 parallel / 5 seat test. For its questions I picked the separate hold + details flow (matches A-20 and booking-states.md), member4_only so I don't touch other people's files, and using the draft contracts for now. I picked the transaction approach because then a round trip either works fully or not at all. [CONFIRM: I also asked it to add the airline-active check, small PRs, no new packages and only staging my own files.] I did not pick autopilot because I wanted to read every change.
+================================================
+Date: 2026-10-31
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI
+Related Requirement: FLT-12, FLT-19, FLT-26, GEN-11
+
+Prompt:
+Create branch feature/FLT-12-passenger-rules-pricing from develop. Work only on the parts that don't depend on Member 3 or Member 6: DTOs and validation, passenger-type and age rules (A-21), fare and baggage totals (A-42), booking list grouping (A-36), refund calculation from policy tiers, and state-transition helpers using canTransition, with unit tests. Do not write seat counters or fake payments. Commit each step separately.
+
+How the output was used:
+I used this because Member 3 and 6 haven't merged their parts yet, so I couldn't build the hold. I kept the DTOs, the rules, the tests and the contract names file. I did NOT accept the first pricing test because it said 990, but by FLT-12 it should be 945 (450 adult + 450 child + 45 infant) and 975 with the bag, so I made it fix that. I also didn't accept the DOB test because it was failing for the wrong reason (there was no adult in it), so I made it add one. I asked for the DTO tests to check the exact fields and use fake names. It didn't write any seat counters or payment stuff.
+===============================================

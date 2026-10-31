@@ -435,6 +435,20 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 - **Owner:** Member 1
 - **Status:** proposed
 
+### A-54: Member 3 cabin inventory adapter is not yet implemented
+- **Sources:** `docs/contracts/cabin-inventory.md`, Member 4 implementation plan
+- **Gap:** the draft contract requires Member 4 to call an exported `CabinInventoryService` for `hold`, `confirm`, `release` and `cancelBooked`, but no such service or agreed code-level export currently exists in `backend/src/flights/`.
+- **Working interpretation:** Member 4 will not update `Flight.cabins` directly and will not create a duplicate inventory implementation. The flight-bookings implementation is blocked until Member 3 exports the agreed adapter with the contract's method names and optional `ClientSession`.
+- **Owner:** Member 3 with Member 4
+- **Status:** proposed; confirm before implementation
+
+### A-55: Member 6 payment adapter is not yet implemented
+- **Sources:** `docs/contracts/booking-states.md`, Member 4 implementation plan
+- **Gap:** the draft payment contract defines `BookingPaymentAdapter`, but no code-level interface or payment adapter registration currently exists in `backend/src/payments/`.
+- **Working interpretation:** Member 4 will keep the payment integration behind a module-local adapter port and will not confirm bookings, create refunds, or fake payment callbacks. The integration step is blocked until Member 6 provides the agreed adapter contract and registration mechanism.
+- **Owner:** Member 6 with Member 4
+- **Status:** proposed; confirm before implementation
+
 ### A-44: Itinerary day numbers and dates are derived, not stored
 - **Sources:** ITN-05, ITN-07, ITN-08, ITN-09
 - **Ambiguity:** how numbering, dates and city groups stay consistent after adding, deleting or moving days.

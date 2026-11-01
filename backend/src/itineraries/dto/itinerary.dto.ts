@@ -17,7 +17,8 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { LIMITS } from '../../common/constants';
+import { LIMITS, SUPPORTED_CURRENCIES } from '../../common/constants';
+import { ListQueryDto } from '../../common/dto/list-query.dto';
 import { Visibility } from '../../common/enums';
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -115,3 +116,51 @@ export class ReorderDayDto {
   @Max(LIMITS.itineraryMaxDays)
   position: number;
 }
+
+// ---------- Budget Summary (ITN-18) ----------
+
+export class BudgetSummaryQueryDto {
+  @ApiPropertyOptional({
+    example: 'EUR',
+    enum: SUPPORTED_CURRENCIES,
+    description: 'Target currency for the budget summary (defaults to user preferredCurrency or USD)',
+  })
+  @IsOptional()
+  @IsString()
+  currency?: string;
+}
+
+// ---------- Public Search (ITN-21) ----------
+
+export class PublicItinerarySearchQueryDto extends ListQueryDto {
+  @ApiPropertyOptional({ example: 'Egypt', description: 'Keyword search matching title, country or city' })
+  @IsOptional()
+  @IsString()
+  q?: string;
+
+  @ApiPropertyOptional({ example: 'EG', description: 'Country code from GET /api/countries' })
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @ApiPropertyOptional({ example: 'cairo', description: 'City ID from GET /api/cities' })
+  @IsOptional()
+  @IsString()
+  city?: string;
+
+  @ApiPropertyOptional({ example: 3, minimum: 1, description: 'Minimum number of days' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  minDays?: number;
+
+  @ApiPropertyOptional({ example: 14, maximum: LIMITS.itineraryMaxDays, description: 'Maximum number of days' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(LIMITS.itineraryMaxDays)
+  maxDays?: number;
+}
+

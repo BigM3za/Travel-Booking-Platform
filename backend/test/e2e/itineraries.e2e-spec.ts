@@ -561,6 +561,244 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
     });
   });
 
+  describe('ITN-18: Budget Summary and Currency Conversion', () => {
+    let itineraryId: string;
+    let day1Id: string;
+    let day2Id: string;
+
+    beforeAll(async () => {
+      // Seed exchange rates cache for today so convertMany does not call the real API
+      await t.connection.collection('exchange_rates').insertOne({
+        base: 'USD',
+        rateDate: '2026-11-01',
+        rates: { AED: 3.6725, EGP: 50.0, EUR: 0.9, GBP: 0.8, JPY: 150.0, SAR: 3.75 },
+        fetchedAt: new Date(),
+        source: 'FXRatesAPI',
+      });
+
+      const itRes = await t.http
+        .post('/api/itineraries')
+        .set(...asUser(alice))
+        .send({ title: 'Budget Summary Test', countries: ['EG', 'FR'], startDate: '2026-12-01' })
+        .expect(201);
+      itineraryId = itRes.body._id;
+
+      // Day 1: Cairo
+      const d1 = await t.http
+        .post(`/api/itineraries/${itineraryId}/days`)
+        .set(...asUser(alice))
+        .send({ cityId: 'cairo' })
+        .expect(201);
+      day1Id = d1.body.days[0]._id;
+
+      // Day 2: Paris
+      const d2 = await t.http
+        .post(`/api/itineraries/${itineraryId}/days`)
+        .set(...asUser(alice))
+        .send({ cityId: 'paris' })
+        .expect(201);
+      day2Id = d2.body.days[1]._id;
+
+      // Add Food budget on Day 1 (100 USD)
+      await t.http
+        .post(`/api/itineraries/${itineraryId}/days/${day1Id}/budgets`)
+        .set(...asUser(alice))
+        .send({ category: 'FOOD', amount: 100, currency: 'USD' })
+        .expect(201);
+
+      // Add Activity with cost on Day 1 (50 USD)
+      await t.http
+        .post(`/api/itineraries/${itineraryId}/days/${day1Id}/activities`)
+        .set(...asUser(alice))
+        .send({ name: 'Pyramids', cost: { amount: 50, currency: 'USD' } })
+        .expect(201);
+
+      // Add Transport cost on Day 1 (200 USD)
+      await t.http
+        .post(`/api/itineraries/${itineraryId}/transport-costs`)
+        .set(...asUser(alice))
+        .send({ mode: 'Flight', fromCityId: 'cairo', toCityId: 'paris', amount: 200, currency: 'USD', dayId: day1Id })
+        .expect(201);
+
+      // Add Accommodation on Day 2 (150 USD)
+      await t.http
+        .post(`/api/itineraries/${itineraryId}/days/${day2Id}/budgets`)
+        .set(...asUser(alice))
+        .send({ category: 'ACCOMMODATION', amount: 150, currency: 'USD' })
+        .expect(201);
+    });
+
+    it('ITN-18: calculates budget summary in USD (no conversion needed)', async () => {
+      const res = await t.http
+        .get(`/api/itineraries/${itineraryId}/budget-summary?currency=USD`)
+        .set(...asUser(alice))
+        .expect(200);
+
+      expect(res.body).toMatchObject({
+        itineraryId,
+        currency: 'USD',
+        total: 500, // 100 + 50 + 200 + 150 = 500
+        categories: {
+          FOOD: 100,
+          ACTIVITIES: 50,
+          INTERCITY_TRANSPORT: 200,
+          ACCOMMODATION: 150,
+          IN_CITY_TRANSPORT: 0,
+        },
+      });
+      expect(res.body.days).toHaveLength(2);
+      expect(res.body.days[0]).toMatchObject({
+        dayNumber: 1,
+        total: 350, // 100 + 50 + 200 = 350
+      });
+      expect(res.body.days[1]).toMatchObject({
+        dayNumber: 2,
+        total: 150,
+      });
+      expect(res.body.cityGroups).toHaveLength(2);
+      expect(res.body.cityGroups[0]).toMatchObject({ cityId: 'cairo', subtotal: 350 });
+      expect(res.body.cityGroups[1]).toMatchObject({ cityId: 'paris', subtotal: 150 });
+    });
+
+    it('ITN-18: converts budget summary into EUR with exchange rate', async () => {
+      // Rate is USD -> EUR: 0.92
+      // 500 USD * 0.9 = 450 EUR
+      const res = await t.http
+        .get(`/api/itineraries/${itineraryId}/budget-summary?currency=EUR`)
+        .set(...asUser(alice))
+        .expect(200);
+
+      expect(res.body.currency).toBe('EUR');
+      expect(res.body.total).toBe(450);
+      expect(res.body.rateDate).toBe('2026-11-01');
+      expect(res.body.categories.FOOD).toBe(90); // 100 * 0.9 = 90
+    });
+
+    it('rejects unsupported currency code (400)', async () => {
+      const res = await t.http
+        .get(`/api/itineraries/${itineraryId}/budget-summary?currency=XYZ`)
+        .set(...asUser(alice))
+        .expect(400);
+      expect(res.body.code).toBe('UNSUPPORTED_CURRENCY');
+    });
+  });
+
+  describe('ITN-20 & ITN-21: Public Search, Detail & Cloning', () => {
+    let publicTripId: string;
+    let originalDayId: string;
+    let authorId: string;
+
+    beforeAll(async () => {
+      authorId = alice.id;
+      // Seed Alice's user profile in users collection so author.name resolves
+      await t.connection.collection('users').updateOne(
+        { _id: new Types.ObjectId(alice.id) },
+        {
+          $set: {
+            name: 'Alice Traveler',
+            email: 'alice@travel.test',
+            role: 'USER',
+            status: 'ACTIVE',
+            preferredCurrency: 'USD',
+          },
+        },
+        { upsert: true },
+      );
+
+      const itRes = await t.http
+        .post('/api/itineraries')
+        .set(...asUser(alice))
+        .send({
+          title: 'Discover Egypt Ancient Wonders',
+          countries: ['EG'],
+          startDate: '2026-12-10',
+          visibility: Visibility.PUBLIC,
+        })
+        .expect(201);
+      publicTripId = itRes.body._id;
+
+      const d1 = await t.http
+        .post(`/api/itineraries/${publicTripId}/days`)
+        .set(...asUser(alice))
+        .send({ cityId: 'cairo', notes: 'Giza' })
+        .expect(201);
+      originalDayId = d1.body.days[0]._id;
+
+      await t.http
+        .post(`/api/itineraries/${publicTripId}/days/${d1.body.days[0]._id}/activities`)
+        .set(...asUser(alice))
+        .send({ name: 'Great Pyramid Tour' })
+        .expect(201);
+    });
+
+    it('ITN-21: guests can search public itineraries by keyword, country, city, duration', async () => {
+      const res = await t.http
+        .get('/api/itineraries/public/search?q=Egypt&country=EG&minDays=1&maxDays=10')
+        .expect(200);
+
+      expect(res.body.items.length).toBeGreaterThanOrEqual(1);
+      const item = res.body.items.find((i: { _id: string }) => i._id === publicTripId);
+      expect(item).toBeDefined();
+      expect(item.author.name).toBe('Alice Traveler');
+    });
+
+    it('ITN-21: guests can view a public itinerary in read-only mode', async () => {
+      const res = await t.http
+        .get(`/api/itineraries/public/${publicTripId}`)
+        .expect(200);
+
+      expect(res.body).toMatchObject({
+        _id: publicTripId,
+        title: 'Discover Egypt Ancient Wonders',
+        visibility: Visibility.PUBLIC,
+        author: { id: authorId, name: 'Alice Traveler' },
+      });
+      expect(res.body.days).toHaveLength(1);
+      expect(res.body.days[0].activities[0].name).toBe('Great Pyramid Tour');
+    });
+
+    it('ITN-21 & A-31: Bob clones Alice’s public itinerary into an independent private copy', async () => {
+      const res = await t.http
+        .post(`/api/itineraries/${publicTripId}/clone`)
+        .set(...asUser(bob))
+        .expect(201);
+
+      const clone = res.body;
+      expect(clone._id).not.toBe(publicTripId);
+      expect(clone.ownerId).toBe(bob.id);
+      expect(clone.visibility).toBe(Visibility.PRIVATE);
+      expect(clone.clonedFrom).toEqual({
+        itineraryId: publicTripId,
+        authorId: alice.id,
+        authorName: 'Alice Traveler',
+        title: 'Discover Egypt Ancient Wonders',
+      });
+      expect(clone.days).toHaveLength(1);
+      expect(clone.days[0]._id).not.toBe(originalDayId); // fresh ID
+      expect(clone.days[0].activities[0].name).toBe('Great Pyramid Tour');
+
+      // A-31 independence: delete Alice's original itinerary, Bob's clone remains untouched!
+      await t.http
+        .delete(`/api/itineraries/${publicTripId}`)
+        .set(...asUser(alice))
+        .expect(204);
+
+      // Alice's original is gone:
+      await t.http
+        .get(`/api/itineraries/public/${publicTripId}`)
+        .expect(404);
+
+      // Bob's clone is still intact with its attribution:
+      const bobTrip = await t.http
+        .get(`/api/itineraries/${clone._id}`)
+        .set(...asUser(bob))
+        .expect(200);
+
+      expect(bobTrip.body._id).toBe(clone._id);
+      expect(bobTrip.body.clonedFrom.authorName).toBe('Alice Traveler');
+    });
+  });
+
   describe('Swagger documentation', () => {
     it('documents all itinerary endpoints with requirement IDs in summaries', async () => {
       const res = await t.http.get('/api/docs-json').expect(200);
@@ -584,6 +822,10 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
       expect(res.body.paths['/api/itineraries/{id}/transport-costs'].post.summary).toContain('ITN-16');
       expect(res.body.paths['/api/transport-costs/{id}'].patch.summary).toContain('ITN-16');
       expect(res.body.paths['/api/transport-costs/{id}'].delete.summary).toContain('ITN-16');
+      expect(res.body.paths['/api/itineraries/{id}/budget-summary'].get.summary).toContain('ITN-18');
+      expect(res.body.paths['/api/itineraries/public/search'].get.summary).toContain('ITN-21');
+      expect(res.body.paths['/api/itineraries/public/{id}'].get.summary).toContain('ITN-21');
+      expect(res.body.paths['/api/itineraries/{id}/clone'].post.summary).toContain('ITN-21');
     });
   });
 });

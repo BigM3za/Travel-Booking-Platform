@@ -8,16 +8,21 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AuthUser } from '../common/auth/auth-user';
-import { LIMITS, MAX_IMAGES_PER_ENTITY } from '../common/constants';
+import { LIMITS, MAX_IMAGES_PER_ENTITY, PLATFORM_CURRENCY } from '../common/constants';
 import { Paginated } from '../common/dto/paginated.dto';
 import { ListQueryDto } from '../common/dto/list-query.dto';
+import { AccountStatus, BudgetCategory, Role, Visibility } from '../common/enums';
+import { roundMoney } from '../common/money';
 import { paginate } from '../common/pagination';
-import { dateOnlyToUtc } from '../common/time';
+import { addDays, dateOnlyToUtc } from '../common/time';
+import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
 import { ReferenceDataService } from '../reference-data/reference-data.service';
 import { UploadsService } from '../uploads/uploads.service';
+import { User } from '../accounts/schemas/user.schema';
 import {
   AddDayDto,
   CreateItineraryDto,
+  PublicItinerarySearchQueryDto,
   ReorderDayDto,
   UpdateDayDto,
   UpdateItineraryDto,
@@ -25,16 +30,26 @@ import {
 import { CreateActivityDto, UpdateActivityDto } from './dto/activity.dto';
 import { CreateBudgetEntryDto, UpdateBudgetEntryDto } from './dto/budget.dto';
 import { CreateTransportCostDto, UpdateTransportCostDto } from './dto/transport-cost.dto';
+import {
+  BudgetSummaryDto,
+  CityGroupBudgetSummaryDto,
+  DayBudgetSummaryDto,
+  DayCategoryTotalDto,
+  PublicItineraryDetailDto,
+  PublicItineraryListItemDto,
+} from './dto/itinerary-response.dto';
 import { itineraryNotFound } from './itinerary-access';
-import { ItineraryView, toItineraryView } from './itinerary-view';
+import { buildCityGroups, ItineraryView, toDateOnly, toItineraryView } from './itinerary-view';
 import { Activity, BudgetEntry, Itinerary, ItineraryDocument, TransportCost } from './schemas/itinerary.schema';
 
 @Injectable()
 export class ItinerariesService {
   constructor(
     @InjectModel(Itinerary.name) private readonly itineraryModel: Model<Itinerary>,
+    @InjectModel(User.name) private readonly userModel: Model<User>,
     private readonly referenceData: ReferenceDataService,
     private readonly uploads: UploadsService,
+    private readonly exchangeRates: ExchangeRatesService,
   ) {}
 
   // ---------- Loading with the ownership check ----------
@@ -402,6 +417,368 @@ export class ItinerariesService {
     );
     await itinerary.save();
     return toItineraryView(itinerary);
+  }
+
+  // ---------- Budget Summary (ITN-18, ITN-14, ITN-09, A-28, A-29) ----------
+
+  async getBudgetSummary(user: AuthUser, itineraryId: string, requestedCurrency?: string): Promise<BudgetSummaryDto> {
+    const itinerary = await this.findOwned(itineraryId, user);
+
+    let targetCurrency: string;
+    if (requestedCurrency) {
+      this.exchangeRates.assertSupportedCurrency(requestedCurrency, 'currency');
+      targetCurrency = requestedCurrency;
+    } else {
+      const dbUser = await this.userModel.findById(user.id).lean();
+      targetCurrency = dbUser?.preferredCurrency ?? PLATFORM_CURRENCY;
+    }
+
+    interface UnconvertedItem {
+      amount: number;
+      currency: string;
+      category: string;
+      dayIndex: number;
+    }
+
+    const items: UnconvertedItem[] = [];
+
+    // 1. Budget entries and activity costs per day
+    itinerary.days.forEach((day, dIdx) => {
+      day.budgets.forEach((b) => {
+        items.push({ amount: b.amount, currency: b.currency, category: b.category, dayIndex: dIdx });
+      });
+      day.activities.forEach((a) => {
+        if (a.cost && a.cost.amount > 0) {
+          items.push({
+            amount: a.cost.amount,
+            currency: a.cost.currency,
+            category: BudgetCategory.ACTIVITIES,
+            dayIndex: dIdx,
+          });
+        }
+      });
+    });
+
+    // 2. Transport costs mapped to their day
+    const dayIndexById = new Map(itinerary.days.map((d, idx) => [String(d._id), idx]));
+    itinerary.transportCosts.forEach((tc) => {
+      const dIdx = dayIndexById.get(String(tc.dayId));
+      if (dIdx !== undefined) {
+        items.push({
+          amount: tc.amount,
+          currency: tc.currency,
+          category: 'INTERCITY_TRANSPORT',
+          dayIndex: dIdx,
+        });
+      }
+    });
+
+    let convertedTotal = 0;
+    let rateDate: string | null = null;
+    let stale = false;
+    const convertedAmounts: number[] = [];
+
+    if (items.length > 0) {
+      const conversion = await this.exchangeRates.convertMany(
+        items.map((i) => ({ amount: i.amount, currency: i.currency })),
+        targetCurrency,
+      );
+      convertedTotal = conversion.total;
+      rateDate = conversion.rateDate;
+      stale = conversion.stale;
+      conversion.items.forEach((c) => convertedAmounts.push(c.amount));
+    }
+
+    // Category totals
+    const categories: Record<string, number> = {
+      [BudgetCategory.FOOD]: 0,
+      [BudgetCategory.ACCOMMODATION]: 0,
+      [BudgetCategory.IN_CITY_TRANSPORT]: 0,
+      [BudgetCategory.ACTIVITIES]: 0,
+      INTERCITY_TRANSPORT: 0,
+    };
+
+    items.forEach((item, idx) => {
+      const amt = convertedAmounts[idx] ?? 0;
+      categories[item.category] = roundMoney((categories[item.category] ?? 0) + amt);
+    });
+
+    // Days breakdown
+    const startDate = toDateOnly(itinerary.startDate);
+    const daySummaries: DayBudgetSummaryDto[] = itinerary.days.map((day, dIdx) => {
+      const dayCategories: Record<string, number> = {};
+      let dayTotal = 0;
+
+      items.forEach((item, idx) => {
+        if (item.dayIndex === dIdx) {
+          const amt = convertedAmounts[idx] ?? 0;
+          dayTotal = roundMoney(dayTotal + amt);
+          dayCategories[item.category] = roundMoney((dayCategories[item.category] ?? 0) + amt);
+        }
+      });
+
+      const catList: DayCategoryTotalDto[] = Object.entries(dayCategories).map(([category, amount]) => ({
+        category,
+        amount,
+      }));
+
+      return {
+        dayNumber: dIdx + 1,
+        date: addDays(startDate, dIdx),
+        cityId: day.cityId,
+        total: dayTotal,
+        categories: catList,
+      };
+    });
+
+    // City groups subtotals (ITN-09)
+    const cityGroups = buildCityGroups(
+      itinerary.days.map((d) => d.cityId),
+      startDate,
+    );
+
+    const cityGroupSummaries: CityGroupBudgetSummaryDto[] = cityGroups.map((cg) => {
+      let subtotal = 0;
+      for (let d = cg.firstDay; d <= cg.lastDay; d++) {
+        subtotal = roundMoney(subtotal + (daySummaries[d - 1]?.total ?? 0));
+      }
+      return {
+        cityId: cg.cityId,
+        firstDay: cg.firstDay,
+        lastDay: cg.lastDay,
+        dayCount: cg.dayCount,
+        subtotal,
+      };
+    });
+
+    return {
+      itineraryId: String(itinerary._id),
+      currency: targetCurrency,
+      total: convertedTotal,
+      rateDate,
+      stale,
+      categories,
+      days: daySummaries,
+      cityGroups: cityGroupSummaries,
+    };
+  }
+
+  // ---------- Public Search, Detail & Clone (ITN-20, ITN-21, A-31, A-50) ----------
+
+  async searchPublic(query: PublicItinerarySearchQueryDto): Promise<Paginated<PublicItineraryListItemDto>> {
+    const filter: Record<string, unknown> = {
+      visibility: Visibility.PUBLIC,
+      isHidden: false,
+    };
+
+    // A-50: exclude itineraries whose author is DEACTIVATED
+    const deactivatedUsers = await this.userModel.find({ status: AccountStatus.DEACTIVATED }, { _id: 1 }).lean();
+    if (deactivatedUsers.length > 0) {
+      filter.ownerId = { $nin: deactivatedUsers.map((u) => u._id) };
+    }
+
+    if (query.country) {
+      filter.countries = query.country.toUpperCase();
+    }
+    if (query.city) {
+      filter.cityIds = query.city.toLowerCase();
+    }
+    if (query.minDays || query.maxDays) {
+      const dayFilter: Record<string, number> = {};
+      if (query.minDays) dayFilter.$gte = query.minDays;
+      if (query.maxDays) dayFilter.$lte = query.maxDays;
+      filter.dayCount = dayFilter;
+    }
+    if (query.q) {
+      const q = query.q.trim();
+      filter.$or = [
+        { title: { $regex: q, $options: 'i' } },
+        { cityIds: q.toLowerCase() },
+        { countries: q.toUpperCase() },
+      ];
+    }
+
+    const pageResult = await paginate(this.itineraryModel, filter, query, {
+      allowedSort: ['dayCount', 'createdAt', 'updatedAt', 'title'],
+      defaultSort: '-updatedAt',
+    });
+
+    const ownerIds = [...new Set(pageResult.items.map((it) => String((it as unknown as { ownerId: unknown }).ownerId)))];
+    const authors = await this.userModel.find({ _id: { $in: ownerIds } }, { name: 1 }).lean();
+    const authorMap = new Map(authors.map((a) => [String(a._id), a.name]));
+
+    const items: PublicItineraryListItemDto[] = pageResult.items.map((it) => {
+      const itObj = it as unknown as {
+        _id: unknown;
+        ownerId: unknown;
+        title: string;
+        countries: string[];
+        startDate: Date;
+        dayCount: number;
+        cityIds: string[];
+        updatedAt: Date;
+      };
+      return {
+        _id: String(itObj._id),
+        title: itObj.title,
+        countries: itObj.countries,
+        startDate: toDateOnly(itObj.startDate),
+        dayCount: itObj.dayCount,
+        cityIds: itObj.cityIds,
+        author: {
+          id: String(itObj.ownerId),
+          name: authorMap.get(String(itObj.ownerId)) ?? 'Traveller',
+        },
+        updatedAt: itObj.updatedAt,
+      };
+    });
+
+    return {
+      items,
+      page: pageResult.page,
+      limit: pageResult.limit,
+      total: pageResult.total,
+      totalPages: pageResult.totalPages,
+    };
+  }
+
+  async getPublic(itineraryId: string, currentUser?: AuthUser): Promise<PublicItineraryDetailDto> {
+    const itinerary = await this.itineraryModel.findById(itineraryId);
+    if (!itinerary) throw itineraryNotFound();
+
+    const isOwner = currentUser && String(itinerary.ownerId) === currentUser.id;
+    const isAdmin = currentUser && currentUser.role === Role.ADMIN;
+
+    if (!isOwner && !isAdmin) {
+      if (itinerary.visibility !== Visibility.PUBLIC || itinerary.isHidden) {
+        throw itineraryNotFound();
+      }
+      // Check author deactivated status (A-50)
+      const author = await this.userModel.findById(itinerary.ownerId, { status: 1 }).lean();
+      if (!author || author.status === AccountStatus.DEACTIVATED) {
+        throw itineraryNotFound();
+      }
+    }
+
+    const authorDoc = await this.userModel.findById(itinerary.ownerId, { name: 1 }).lean();
+    const authorDto = {
+      id: String(itinerary.ownerId),
+      name: authorDoc?.name ?? 'Traveller',
+    };
+
+    return {
+      ...toItineraryView(itinerary),
+      author: authorDto,
+    };
+  }
+
+  async clone(user: AuthUser, itineraryId: string): Promise<ItineraryView> {
+    const source = await this.itineraryModel.findById(itineraryId);
+    if (!source) throw itineraryNotFound();
+
+    const isOwner = String(source.ownerId) === user.id;
+    const isAdmin = user.role === Role.ADMIN;
+
+    if (!isOwner && !isAdmin) {
+      if (source.visibility !== Visibility.PUBLIC || source.isHidden) {
+        throw itineraryNotFound();
+      }
+      const sourceAuthor = await this.userModel.findById(source.ownerId, { status: 1 }).lean();
+      if (!sourceAuthor || sourceAuthor.status === AccountStatus.DEACTIVATED) {
+        throw itineraryNotFound();
+      }
+    }
+
+    const authorDoc = await this.userModel.findById(source.ownerId, { name: 1 }).lean();
+    const authorName = authorDoc?.name ?? 'Traveller';
+
+    // Deep copy with fresh ObjectIds (A-31)
+    const dayIdMap = new Map<string, Types.ObjectId>();
+    const clonedDays = source.days.map((day) => {
+      const newDayId = new Types.ObjectId();
+      dayIdMap.set(String(day._id), newDayId);
+
+      const clonedActivities = day.activities.map((act) => ({
+        _id: new Types.ObjectId(),
+        name: act.name,
+        description: act.description,
+        time: act.time,
+        cost: act.cost ? { amount: act.cost.amount, currency: act.cost.currency } : undefined,
+        images: act.images.map((img) => ({
+          _id: new Types.ObjectId(),
+          url: img.url,
+          mimeType: img.mimeType,
+          sizeBytes: img.sizeBytes,
+          originalName: img.originalName,
+          uploadedAt: new Date(),
+        })),
+      }));
+
+      const clonedBudgets = day.budgets.map((b) => ({
+        _id: new Types.ObjectId(),
+        category: b.category,
+        amount: b.amount,
+        currency: b.currency,
+        description: b.description,
+      }));
+
+      return {
+        _id: newDayId,
+        cityId: day.cityId,
+        notes: day.notes,
+        activities: clonedActivities,
+        budgets: clonedBudgets,
+      };
+    });
+
+    const clonedTransportCosts = source.transportCosts.map((tc) => ({
+      _id: new Types.ObjectId(),
+      mode: tc.mode,
+      fromCityId: tc.fromCityId,
+      toCityId: tc.toCityId,
+      amount: tc.amount,
+      currency: tc.currency,
+      dayId: dayIdMap.get(String(tc.dayId)) ?? new Types.ObjectId(),
+    }));
+
+    const clone = await this.itineraryModel.create({
+      ownerId: user.id,
+      title: source.title,
+      countries: [...source.countries],
+      startDate: source.startDate,
+      visibility: Visibility.PRIVATE, // Clones are private by default (ITN-21)
+      isHidden: false,
+      days: clonedDays,
+      transportCosts: clonedTransportCosts,
+      clonedFrom: {
+        itineraryId: source._id,
+        authorId: source.ownerId,
+        authorName,
+        title: source.title,
+      },
+    });
+
+    return toItineraryView(clone);
+  }
+
+  // ---------- Content Moderation Hook (docs/contracts/content-moderation.md, GEN-10) ----------
+
+  async setHidden(itineraryId: string, hidden: boolean): Promise<void> {
+    const res = await this.itineraryModel.updateOne({ _id: itineraryId }, { isHidden: hidden });
+    if (res.matchedCount === 0) throw itineraryNotFound();
+  }
+
+  async deleteByAdmin(itineraryId: string): Promise<void> {
+    const itinerary = await this.itineraryModel.findById(itineraryId);
+    if (!itinerary) throw itineraryNotFound();
+    for (const day of itinerary.days) {
+      for (const act of day.activities) {
+        for (const img of act.images) {
+          await this.uploads.deleteImageFile(img.url).catch(() => undefined);
+        }
+      }
+    }
+    await itinerary.deleteOne();
   }
 
   // ---------- Helpers ----------

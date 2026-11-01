@@ -1,5 +1,17 @@
-// Owner: Member 7. Itineraries & days controller: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-20.
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Req } from '@nestjs/common';
+// Owner: Member 7. Itineraries controller: ITN-01 to ITN-21.
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiCreatedResponse,
@@ -10,13 +22,16 @@ import {
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { COOKIE_AUTH } from '../app.setup';
+import { Public } from '../common/decorators/public.decorator';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { ApiPaginatedResponse, ApiStandardErrors } from '../common/swagger/decorators';
 import {
   AddDayDto,
+  BudgetSummaryQueryDto,
   CreateItineraryDto,
   DayParamDto,
   ItineraryIdParamDto,
+  PublicItinerarySearchQueryDto,
   ReorderDayDto,
   UpdateDayDto,
   UpdateItineraryDto,
@@ -24,9 +39,15 @@ import {
 import { CreateActivityDto } from './dto/activity.dto';
 import { CreateBudgetEntryDto } from './dto/budget.dto';
 import { CreateTransportCostDto } from './dto/transport-cost.dto';
-import { ItineraryDto, ItineraryListItemDto } from './dto/itinerary-response.dto';
+import {
+  BudgetSummaryDto,
+  ItineraryDto,
+  ItineraryListItemDto,
+  PublicItineraryDetailDto,
+  PublicItineraryListItemDto,
+} from './dto/itinerary-response.dto';
 import { ItinerariesService } from './itineraries.service';
-import { requireTraveller, requireUser } from './itinerary-access';
+import { optionalUser, requireTraveller, requireUser } from './itinerary-access';
 
 @ApiTags('Itineraries')
 @ApiCookieAuth(COOKIE_AUTH)
@@ -54,6 +75,59 @@ export class ItinerariesController {
   @ApiStandardErrors(400, 401)
   listMine(@Req() request: Request, @Query() query: ListQueryDto) {
     return this.itinerariesService.listMine(requireUser(request), query);
+  }
+
+  // NOTE: Public routes must be declared before ':id' routes to avoid param collision!
+  @Public()
+  @Get('public/search')
+  @ApiOperation({
+    summary: 'ITN-21: Search public itineraries',
+    description: 'Keyword search (title, country, city) and filters by duration and destination. Paginated.',
+  })
+  @ApiPaginatedResponse(PublicItineraryListItemDto)
+  @ApiStandardErrors(400)
+  searchPublic(@Query() query: PublicItinerarySearchQueryDto) {
+    return this.itinerariesService.searchPublic(query);
+  }
+
+  @Public()
+  @Get('public/:id')
+  @ApiOperation({
+    summary: 'ITN-21: View a public itinerary',
+    description: 'Read-only view of a public itinerary with author, days, activities and budgets.',
+  })
+  @ApiOkResponse({ type: PublicItineraryDetailDto })
+  @ApiStandardErrors(400, 404)
+  getPublic(@Req() request: Request, @Param() params: ItineraryIdParamDto) {
+    return this.itinerariesService.getPublic(params.id, optionalUser(request));
+  }
+
+  @Get(':id/budget-summary')
+  @ApiOperation({
+    summary: 'ITN-18: Get itinerary budget summary with currency conversion',
+    description:
+      'Converts all budget items into the user’s preferred currency (or ?currency=). Shows breakdown by category, day, city group and overall total.',
+  })
+  @ApiOkResponse({ type: BudgetSummaryDto })
+  @ApiStandardErrors(400, 401, 404, 422, 503)
+  getBudgetSummary(
+    @Req() request: Request,
+    @Param() params: ItineraryIdParamDto,
+    @Query() query: BudgetSummaryQueryDto,
+  ) {
+    return this.itinerariesService.getBudgetSummary(requireUser(request), params.id, query.currency);
+  }
+
+  @Post(':id/clone')
+  @ApiOperation({
+    summary: 'ITN-21: Clone a public itinerary',
+    description:
+      'Creates an independent private copy with all days, activities and budgets. Preserves attribution to the original author (A-31).',
+  })
+  @ApiCreatedResponse({ type: ItineraryDto })
+  @ApiStandardErrors(400, 401, 403, 404)
+  clone(@Req() request: Request, @Param() params: ItineraryIdParamDto) {
+    return this.itinerariesService.clone(requireTraveller(request), params.id);
   }
 
   @Get(':id')

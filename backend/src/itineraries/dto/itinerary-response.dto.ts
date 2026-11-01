@@ -223,3 +223,123 @@ export class ItineraryListItemDto {
   @ApiProperty({ example: '2026-11-02T08:30:00.000Z' })
   updatedAt: Date;
 }
+
+export class AuthorDto {
+  @ApiProperty({ example: '6720f1c2a1b2c3d4e5f60701' })
+  id: string;
+
+  @ApiProperty({ example: 'Eyad Nada' })
+  name: string;
+}
+
+export class PublicItineraryListItemDto {
+  @ApiProperty({ example: '6720f1c2a1b2c3d4e5f60718' })
+  _id: string;
+
+  @ApiProperty({ example: 'Two weeks in Egypt and France' })
+  title: string;
+
+  @ApiProperty({ example: ['EG', 'FR'] })
+  countries: string[];
+
+  @ApiProperty({ example: '2026-12-20' })
+  startDate: string;
+
+  @ApiProperty({ example: 5 })
+  dayCount: number;
+
+  @ApiProperty({ example: ['cairo', 'paris'] })
+  cityIds: string[];
+
+  @ApiProperty({ type: AuthorDto })
+  author: AuthorDto;
+
+  @ApiProperty({ example: '2026-11-02T08:30:00.000Z' })
+  updatedAt: Date;
+}
+
+export class PublicItineraryDetailDto extends ItineraryDto {
+  @ApiProperty({ type: AuthorDto })
+  author: AuthorDto;
+}
+
+// ---------- Budget Summary (ITN-18, ITN-14, ITN-09) ----------
+
+export class CategoryTotalDto {
+  @ApiProperty({ example: 'FOOD' })
+  category: string;
+
+  @ApiProperty({ example: 120.5 })
+  total: number;
+}
+
+export class DayCategoryTotalDto {
+  @ApiProperty({ example: 'FOOD' })
+  category: string;
+
+  @ApiProperty({ example: 45.0 })
+  amount: number;
+}
+
+export class DayBudgetSummaryDto {
+  @ApiProperty({ example: 1 })
+  dayNumber: number;
+
+  @ApiProperty({ example: '2026-12-20' })
+  date: string;
+
+  @ApiProperty({ example: 'cairo' })
+  cityId: string;
+
+  @ApiProperty({ example: 95.0 })
+  total: number;
+
+  @ApiProperty({ type: [DayCategoryTotalDto] })
+  categories: DayCategoryTotalDto[];
+}
+
+export class CityGroupBudgetSummaryDto {
+  @ApiProperty({ example: 'cairo' })
+  cityId: string;
+
+  @ApiProperty({ example: 1 })
+  firstDay: number;
+
+  @ApiProperty({ example: 3 })
+  lastDay: number;
+
+  @ApiProperty({ example: 3 })
+  dayCount: number;
+
+  @ApiProperty({ example: 285.0 })
+  subtotal: number;
+}
+
+export class BudgetSummaryDto {
+  @ApiProperty({ example: '6720f1c2a1b2c3d4e5f60718' })
+  itineraryId: string;
+
+  @ApiProperty({ example: 'EUR' })
+  currency: string;
+
+  @ApiProperty({ example: 850.5, description: 'Overall budget total converted to target currency (ITN-18)' })
+  total: number;
+
+  @ApiProperty({ example: '2026-11-01', nullable: true, description: 'Rate date from FXRatesAPI or cache (ITN-18)' })
+  rateDate: string | null;
+
+  @ApiProperty({ example: false, description: 'True when external API is down and older cached rates are used (A-28)' })
+  stale: boolean;
+
+  @ApiProperty({
+    example: { FOOD: 200, ACCOMMODATION: 400, IN_CITY_TRANSPORT: 50, ACTIVITIES: 100, INTERCITY_TRANSPORT: 100.5 },
+  })
+  categories: Record<string, number>;
+
+  @ApiProperty({ type: [DayBudgetSummaryDto], description: 'Daily breakdown (ITN-14)' })
+  days: DayBudgetSummaryDto[];
+
+  @ApiProperty({ type: [CityGroupBudgetSummaryDto], description: 'City group subtotals (ITN-09)' })
+  cityGroups: CityGroupBudgetSummaryDto[];
+}
+

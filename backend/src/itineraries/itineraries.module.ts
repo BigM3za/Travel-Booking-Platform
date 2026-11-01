@@ -2,6 +2,8 @@
 // Exporting MongooseModule lets other modules inject these models (see docs/data-model.md, section 5).
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AccountsModule } from '../accounts/accounts.module';
+import { ExchangeRatesModule } from '../exchange-rates/exchange-rates.module';
 import { ReferenceDataModule } from '../reference-data/reference-data.module';
 import { UploadsModule } from '../uploads/uploads.module';
 import { ActivitiesController } from './activities.controller';
@@ -16,8 +18,10 @@ import { TransportCostsController } from './transport-costs.controller';
     MongooseModule.forFeature([
       { name: Itinerary.name, schema: ItinerarySchema },
     ]),
+    AccountsModule,
     ReferenceDataModule,
     UploadsModule,
+    ExchangeRatesModule,
   ],
   controllers: [
     ItinerariesController,

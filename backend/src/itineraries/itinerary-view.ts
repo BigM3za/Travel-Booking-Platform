@@ -56,7 +56,14 @@ export function toItineraryView(itinerary: Itinerary & { _id: unknown }) {
     visibility: itinerary.visibility,
     isHidden: itinerary.isHidden,
     dayCount: itinerary.days.length,
-    clonedFrom: itinerary.clonedFrom ?? null,
+    clonedFrom: itinerary.clonedFrom
+      ? {
+          itineraryId: String(itinerary.clonedFrom.itineraryId),
+          authorId: String(itinerary.clonedFrom.authorId),
+          authorName: itinerary.clonedFrom.authorName,
+          title: itinerary.clonedFrom.title,
+        }
+      : null,
     days: itinerary.days.map((day, index) => toDayView(day, index, startDate)),
     cityGroups: buildCityGroups(
       itinerary.days.map((day) => day.cityId),

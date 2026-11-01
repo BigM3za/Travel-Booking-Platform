@@ -21,6 +21,9 @@ import {
   UpdateDayDto,
   UpdateItineraryDto,
 } from './dto/itinerary.dto';
+import { CreateActivityDto } from './dto/activity.dto';
+import { CreateBudgetEntryDto } from './dto/budget.dto';
+import { CreateTransportCostDto } from './dto/transport-cost.dto';
 import { ItineraryDto, ItineraryListItemDto } from './dto/itinerary-response.dto';
 import { ItinerariesService } from './itineraries.service';
 import { requireTraveller, requireUser } from './itinerary-access';
@@ -130,5 +133,50 @@ export class ItinerariesController {
   @ApiStandardErrors(400, 401, 404)
   removeDay(@Req() request: Request, @Param() params: DayParamDto) {
     return this.itinerariesService.removeDay(requireUser(request), params.id, params.dayId);
+  }
+
+  @Post(':id/days/:dayId/activities')
+  @ApiOperation({
+    summary: 'ITN-10: Add an activity to a day',
+    description: 'Adds an activity with name, description, optional time (HH:mm) and optional cost.',
+  })
+  @ApiCreatedResponse({ type: ItineraryDto })
+  @ApiStandardErrors(400, 401, 404)
+  addActivity(
+    @Req() request: Request,
+    @Param() params: DayParamDto,
+    @Body() dto: CreateActivityDto,
+  ) {
+    return this.itinerariesService.addActivity(requireUser(request), params.id, params.dayId, dto);
+  }
+
+  @Post(':id/days/:dayId/budgets')
+  @ApiOperation({
+    summary: 'ITN-14: Add a budget entry to a day',
+    description: 'Adds a non-negative budget entry across FOOD, ACCOMMODATION, IN_CITY_TRANSPORT, ACTIVITIES.',
+  })
+  @ApiCreatedResponse({ type: ItineraryDto })
+  @ApiStandardErrors(400, 401, 404)
+  addBudget(
+    @Req() request: Request,
+    @Param() params: DayParamDto,
+    @Body() dto: CreateBudgetEntryDto,
+  ) {
+    return this.itinerariesService.addBudget(requireUser(request), params.id, params.dayId, dto);
+  }
+
+  @Post(':id/transport-costs')
+  @ApiOperation({
+    summary: 'ITN-16: Add a transport cost',
+    description: 'Adds an intercity transport cost (mode, fromCity, toCity, amount, currency, dayId).',
+  })
+  @ApiCreatedResponse({ type: ItineraryDto })
+  @ApiStandardErrors(400, 401, 404)
+  addTransportCost(
+    @Req() request: Request,
+    @Param() params: ItineraryIdParamDto,
+    @Body() dto: CreateTransportCostDto,
+  ) {
+    return this.itinerariesService.addTransportCost(requireUser(request), params.id, dto);
   }
 }

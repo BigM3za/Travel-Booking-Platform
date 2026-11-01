@@ -319,6 +319,248 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
     });
   });
 
+  describe('ITN-10 & ITN-12: Activities and Activity Images', () => {
+    let itineraryId: string;
+    let dayId: string;
+    let activityId: string;
+    let imageId: string;
+
+    const PNG = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      'base64',
+    );
+
+    beforeAll(async () => {
+      const itRes = await t.http
+        .post('/api/itineraries')
+        .set(...asUser(alice))
+        .send({ title: 'Activities Test Trip', countries: ['EG'], startDate: '2026-12-01' })
+        .expect(201);
+      itineraryId = itRes.body._id;
+
+      const dayRes = await t.http
+        .post(`/api/itineraries/${itineraryId}/days`)
+        .set(...asUser(alice))
+        .send({ cityId: 'cairo', notes: 'First Day' })
+        .expect(201);
+      dayId = dayRes.body.days[0]._id;
+    });
+
+    it('ITN-10: adds an activity with time and cost', async () => {
+      const res = await t.http
+        .post(`/api/itineraries/${itineraryId}/days/${dayId}/activities`)
+        .set(...asUser(alice))
+        .send({
+          name: 'Museum Tour',
+          description: 'Guided tour of Egyptian Museum',
+          time: '10:00',
+          cost: { amount: 30, currency: 'EUR' },
+        })
+        .expect(201);
+
+      expect(res.body.days[0].activities).toHaveLength(1);
+      const act = res.body.days[0].activities[0];
+      expect(act).toMatchObject({
+        name: 'Museum Tour',
+        description: 'Guided tour of Egyptian Museum',
+        time: '10:00',
+        cost: { amount: 30, currency: 'EUR' },
+        images: [],
+      });
+      activityId = act._id;
+    });
+
+    it('ITN-10: updates an activity via /api/activities/:id', async () => {
+      const res = await t.http
+        .patch(`/api/activities/${activityId}`)
+        .set(...asUser(alice))
+        .send({ name: 'Grand Egyptian Museum Tour', time: '11:00' })
+        .expect(200);
+
+      const act = res.body.days[0].activities[0];
+      expect(act.name).toBe('Grand Egyptian Museum Tour');
+      expect(act.time).toBe('11:00');
+    });
+
+    it('ITN-12: uploads an image to an activity (GEN-08)', async () => {
+      const res = await t.http
+        .post(`/api/activities/${activityId}/images`)
+        .set(...asUser(alice))
+        .attach('image', PNG, { filename: 'museum.png', contentType: 'image/png' })
+        .expect(201);
+
+      const act = res.body.days[0].activities[0];
+      expect(act.images).toHaveLength(1);
+      expect(act.images[0]).toMatchObject({
+        mimeType: 'image/png',
+        originalName: 'museum.png',
+      });
+      expect(act.images[0].url).toMatch(/^\/uploads\/.+\.png$/);
+      imageId = act.images[0]._id;
+    });
+
+    it('ITN-12: deletes an image from an activity', async () => {
+      const res = await t.http
+        .delete(`/api/activities/${activityId}/images/${imageId}`)
+        .set(...asUser(alice))
+        .expect(200);
+
+      const act = res.body.days[0].activities[0];
+      expect(act.images).toHaveLength(0);
+    });
+
+    it('ITN-10: deletes an activity via /api/activities/:id', async () => {
+      const res = await t.http
+        .delete(`/api/activities/${activityId}`)
+        .set(...asUser(alice))
+        .expect(200);
+
+      expect(res.body.days[0].activities).toHaveLength(0);
+    });
+  });
+
+  describe('ITN-14: Budgets', () => {
+    let itineraryId: string;
+    let dayId: string;
+    let budgetId: string;
+
+    beforeAll(async () => {
+      const itRes = await t.http
+        .post('/api/itineraries')
+        .set(...asUser(alice))
+        .send({ title: 'Budget Test Trip', countries: ['EG'], startDate: '2026-12-05' })
+        .expect(201);
+      itineraryId = itRes.body._id;
+
+      const dayRes = await t.http
+        .post(`/api/itineraries/${itineraryId}/days`)
+        .set(...asUser(alice))
+        .send({ cityId: 'cairo', notes: 'Budget Day' })
+        .expect(201);
+      dayId = dayRes.body.days[0]._id;
+    });
+
+    it('ITN-14: adds a daily budget entry across categories', async () => {
+      const res = await t.http
+        .post(`/api/itineraries/${itineraryId}/days/${dayId}/budgets`)
+        .set(...asUser(alice))
+        .send({
+          category: 'FOOD',
+          amount: 50,
+          currency: 'USD',
+          description: 'Dinner at Nile terrace',
+        })
+        .expect(201);
+
+      expect(res.body.days[0].budgets).toHaveLength(1);
+      const b = res.body.days[0].budgets[0];
+      expect(b).toMatchObject({
+        category: 'FOOD',
+        amount: 50,
+        currency: 'USD',
+        description: 'Dinner at Nile terrace',
+      });
+      budgetId = b._id;
+    });
+
+    it('ITN-14: updates a budget entry via /api/budgets/:id', async () => {
+      const res = await t.http
+        .patch(`/api/budgets/${budgetId}`)
+        .set(...asUser(alice))
+        .send({ amount: 65, description: 'Updated dinner amount' })
+        .expect(200);
+
+      const b = res.body.days[0].budgets[0];
+      expect(b.amount).toBe(65);
+      expect(b.description).toBe('Updated dinner amount');
+    });
+
+    it('ITN-14: deletes a budget entry via /api/budgets/:id', async () => {
+      const res = await t.http
+        .delete(`/api/budgets/${budgetId}`)
+        .set(...asUser(alice))
+        .expect(200);
+
+      expect(res.body.days[0].budgets).toHaveLength(0);
+    });
+  });
+
+  describe('ITN-16 & A-47: Transport Costs', () => {
+    let itineraryId: string;
+    let day1Id: string;
+    let costId: string;
+
+    beforeAll(async () => {
+      const itRes = await t.http
+        .post('/api/itineraries')
+        .set(...asUser(alice))
+        .send({ title: 'Transport Test Trip', countries: ['EG', 'FR'], startDate: '2026-12-01' })
+        .expect(201);
+      itineraryId = itRes.body._id;
+
+      const day1 = await t.http
+        .post(`/api/itineraries/${itineraryId}/days`)
+        .set(...asUser(alice))
+        .send({ cityId: 'cairo' })
+        .expect(201);
+      day1Id = day1.body.days[0]._id;
+
+      await t.http
+        .post(`/api/itineraries/${itineraryId}/days`)
+        .set(...asUser(alice))
+        .send({ cityId: 'paris' })
+        .expect(201);
+    });
+
+    it('ITN-16: adds a transport cost linking day1 to another city', async () => {
+      const res = await t.http
+        .post(`/api/itineraries/${itineraryId}/transport-costs`)
+        .set(...asUser(alice))
+        .send({
+          mode: 'Flight',
+          fromCityId: 'cairo',
+          toCityId: 'paris',
+          amount: 350,
+          currency: 'EUR',
+          dayId: day1Id,
+        })
+        .expect(201);
+
+      expect(res.body.transportCosts).toHaveLength(1);
+      const cost = res.body.transportCosts[0];
+      expect(cost).toMatchObject({
+        mode: 'Flight',
+        fromCityId: 'cairo',
+        toCityId: 'paris',
+        amount: 350,
+        currency: 'EUR',
+        dayId: day1Id,
+        dayNumber: 1,
+      });
+      costId = cost._id;
+    });
+
+    it('ITN-16: updates a transport cost via /api/transport-costs/:id', async () => {
+      const res = await t.http
+        .patch(`/api/transport-costs/${costId}`)
+        .set(...asUser(alice))
+        .send({ amount: 320 })
+        .expect(200);
+
+      expect(res.body.transportCosts[0].amount).toBe(320);
+    });
+
+    it('A-47: deleting a day cascades to its transport costs', async () => {
+      const res = await t.http
+        .delete(`/api/itineraries/${itineraryId}/days/${day1Id}`)
+        .set(...asUser(alice))
+        .expect(200);
+
+      // The transport cost belonging to day 1 was deleted with day 1
+      expect(res.body.transportCosts).toHaveLength(0);
+    });
+  });
+
   describe('Swagger documentation', () => {
     it('documents all itinerary endpoints with requirement IDs in summaries', async () => {
       const res = await t.http.get('/api/docs-json').expect(200);
@@ -331,6 +573,17 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
       expect(res.body.paths['/api/itineraries/{id}/days/reorder'].patch.summary).toContain('ITN-08');
       expect(res.body.paths['/api/itineraries/{id}/days/{dayId}'].patch.summary).toContain('ITN-05');
       expect(res.body.paths['/api/itineraries/{id}/days/{dayId}'].delete.summary).toContain('ITN-07');
+      expect(res.body.paths['/api/itineraries/{id}/days/{dayId}/activities'].post.summary).toContain('ITN-10');
+      expect(res.body.paths['/api/activities/{id}'].patch.summary).toContain('ITN-10');
+      expect(res.body.paths['/api/activities/{id}'].delete.summary).toContain('ITN-10');
+      expect(res.body.paths['/api/activities/{id}/images'].post.summary).toContain('ITN-12');
+      expect(res.body.paths['/api/activities/{id}/images/{imageId}'].delete.summary).toContain('ITN-12');
+      expect(res.body.paths['/api/itineraries/{id}/days/{dayId}/budgets'].post.summary).toContain('ITN-14');
+      expect(res.body.paths['/api/budgets/{id}'].patch.summary).toContain('ITN-14');
+      expect(res.body.paths['/api/budgets/{id}'].delete.summary).toContain('ITN-14');
+      expect(res.body.paths['/api/itineraries/{id}/transport-costs'].post.summary).toContain('ITN-16');
+      expect(res.body.paths['/api/transport-costs/{id}'].patch.summary).toContain('ITN-16');
+      expect(res.body.paths['/api/transport-costs/{id}'].delete.summary).toContain('ITN-16');
     });
   });
 });

@@ -563,6 +563,27 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 - **Owner:** Member 1, Members 3, 5, 7, 8
 - **Status:** proposed
 
+### A-57: Flight booking list response shape
+- **Sources:** FLT-25, GEN-05, A-36, `backend/src/flight-bookings/dto/flight-booking.dto.ts`
+- **Ambiguity:** the requirements specify Upcoming, Past and Cancelled groups but do not define whether the API returns separate arrays or the shared pagination envelope.
+- **Interpretation:** `GET /api/flight-bookings` returns the shared pagination envelope. Each item includes a computed `group` value (`UPCOMING`, `PAST` or `CANCELLED`); the optional `group` query filters the result. `group=EXPIRED` is an explicit exception for retrieving expired bookings.
+- **Owner:** Member 4
+- **Status:** proposed
+
+### A-58: Flight booking list pagination semantics
+- **Sources:** FLT-25, GEN-05, A-36, `backend/src/flight-bookings/flight-bookings.service.ts`
+- **Ambiguity:** it is not stated whether pagination applies globally or independently inside each booking group.
+- **Interpretation:** pagination is applied globally to the eligible owner bookings before computed group labels are returned. Groups are not independently paginated.
+- **Owner:** Member 4
+- **Status:** proposed
+
+### A-59: Flight booking detail projection
+- **Sources:** FLT-21, ACC-11, `backend/src/flight-bookings/flight-bookings.service.ts`
+- **Ambiguity:** FLT-21 requires a booking summary but does not define whether sensitive stored fields should be returned to the owner.
+- **Interpretation:** `GET /api/flight-bookings/:id` returns the owner-facing summary containing flight segments, passengers, baggage, pricing, status, reference and relevant dates. Passenger document numbers, policy snapshots, policy acceptance and payment internals are omitted.
+- **Owner:** Member 4
+- **Status:** proposed
+
 ---
 
 ## Updates needed in docs/team-work-plan.pdf

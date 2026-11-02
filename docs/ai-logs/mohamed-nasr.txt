@@ -21,3 +21,14 @@ Create branch feature/FLT-12-passenger-rules-pricing from develop. Work only on 
 How the output was used:
 I used this because Member 3 and 6 haven't merged their parts yet, so I couldn't build the hold. I kept the DTOs, the rules, the tests and the contract names file. I did NOT accept the first pricing test because it said 990, but by FLT-12 it should be 945 (450 adult + 450 child + 45 infant) and 975 with the bag, so I made it fix that. I also didn't accept the DOB test because it was failing for the wrong reason (there was no adult in it), so I made it add one. I asked for the DTO tests to check the exact fields and use fake names. It didn't write any seat counters or payment stuff.
 ===============================================
+
+================================================
+Date: 2026-11-02
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI
+Related Requirement: FLT-21, FLT-25, GEN-05, A-36, A-57, A-58, A-59
+Prompt:
+Implement the Member 4 flight-bookings Mongoose/module read slice on a new feature branch from the current passenger-rules branch. Add owner-only GET /api/flight-bookings and GET /api/flight-bookings/:id, reuse rules.ts and existing DTOs, add Swagger decorators and mongodb-memory-server tests, then update the related assumptions, traceability and explanation documentation.
+How the output was used:
+I reviewed and accepted the implementation on feature/FLT-25-flight-booking-list. It added the owner-scoped service and controller, response DTOs, authentication extraction, grouped/paginated list behavior, owner-safe detail projection, and an in-memory e2e suite. The build passed and the targeted flight-bookings tests passed; the generated test artifacts were removed before committing.
+================================================

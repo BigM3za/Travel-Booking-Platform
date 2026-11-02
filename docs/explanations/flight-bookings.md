@@ -1,10 +1,10 @@
-# Flight bookings: rules built so far
+# Flight bookings: rules and read endpoints
 
 **Owner:** Mohamed Nasr, Member 4
 
 This document explains the independent flight-booking rules currently implemented in
-`backend/src/flight-bookings/`. The actual seat reservation and payment integrations are
-not included yet because they depend on contracts owned by Members 3 and 6.
+`backend/src/flight-bookings/`. The actual seat reservation and payment integrations are not included yet because they depend
+on contracts owned by Members 3 and 6.
 
 ## Passenger types and age
 
@@ -111,10 +111,30 @@ There are also two terminal paths:
 Any other transition raises a conflict error. This prevents, for example, an expired booking
 from becoming confirmed or a completed booking from being cancelled.
 
+## Owner list and detail endpoints
+
+`GET /api/flight-bookings` is owner-scoped through `request.user.id`. It uses the shared
+pagination fields and returns one page of summary items. Each item is assigned a computed
+Upcoming, Past or Cancelled group by `groupFlightBooking()`. Expired bookings are excluded from
+the default result and are available with `group=EXPIRED`, matching A-36 and A-57.
+
+Pagination is global across the eligible owner bookings before group labels are attached (A-58).
+The list projection contains the booking reference, status, segment flight snapshot, cabin,
+passenger count, amount and first departure date, but does not return the full passenger array.
+
+`GET /api/flight-bookings/:id` applies the owner ID in the database query. A booking owned by
+another user is indistinguishable from a missing booking and returns the standard 404. The
+owner-facing summary includes segments, passengers, extra bags, pricing, status, reference and
+dates. Passenger document numbers and policy/payment internals are omitted under A-59.
+
+Both routes use DTO validation, cookie-auth Swagger documentation, the shared error format, and
+the in-memory replica-set e2e harness. The e2e test also verifies owner isolation, expired
+filtering, malformed IDs and the documented Swagger operation summaries.
+
 ## What is not implemented in this slice
 
 This work does not write `Flight.cabins` counters, reserve or release seats, confirm payment,
-create refunds, send notifications, or expose controllers. Those operations must use the
+create refunds, or send notifications. Those operations must use the
 Member 3 cabin-inventory adapter and Member 6 payment adapter once their code-level contracts
 are available. No payment or inventory behavior is faked.
 

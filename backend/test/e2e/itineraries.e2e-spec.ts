@@ -317,6 +317,37 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
         },
       ]);
     });
+
+    it('ITN-05: rejects adding a 61st day with 409 Conflict', async () => {
+      const itRes = await t.http
+        .post('/api/itineraries')
+        .set(...asUser(alice))
+        .send({ title: 'Long Egypt Trip', countries: ['EG'], startDate: '2026-12-01' })
+        .expect(201);
+      const testItinId = itRes.body._id;
+
+      // Seed 60 days into the document directly
+      const sixtyDays = Array.from({ length: 60 }, (_, i) => ({
+        _id: new Types.ObjectId(),
+        cityId: 'cairo',
+        notes: `Day ${i + 1}`,
+        activities: [],
+        budgets: [],
+      }));
+      await t.connection.collection('itineraries').updateOne(
+        { _id: new Types.ObjectId(testItinId) },
+        { $set: { days: sixtyDays } },
+      );
+
+      // Adding the 61st day must be rejected with 409 Conflict
+      const res = await t.http
+        .post(`/api/itineraries/${testItinId}/days`)
+        .set(...asUser(alice))
+        .send({ cityId: 'cairo', notes: 'Day 61 should fail' })
+        .expect(409);
+
+      expect(res.body.code).toBe('DAY_LIMIT_REACHED');
+    });
   });
 
   describe('ITN-10 & ITN-12: Activities and Activity Images', () => {
@@ -671,7 +702,51 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
       expect(res.body.currency).toBe('EUR');
       expect(res.body.total).toBe(450);
       expect(res.body.rateDate).toBe('2026-11-01');
+      expect(res.body.stale).toBe(false);
       expect(res.body.categories.FOOD).toBe(90); // 100 * 0.9 = 90
+    });
+
+    it('ITN-18: defaults to user preferredCurrency when currency is omitted and passes stale/rateDate', async () => {
+      const charlieId = new Types.ObjectId().toString();
+      const charlie: AuthUser = { id: charlieId, email: 'charlie@travel.test', role: Role.USER };
+      await t.connection.collection('users').insertOne({
+        _id: new Types.ObjectId(charlieId),
+        email: 'charlie@travel.test',
+        name: 'Charlie Traveler',
+        role: 'USER',
+        status: 'ACTIVE',
+        preferredCurrency: 'EUR',
+      });
+
+      const itRes = await t.http
+        .post('/api/itineraries')
+        .set(...asUser(charlie))
+        .send({ title: 'Charlie Tour', countries: ['EG'], startDate: '2026-12-01' })
+        .expect(201);
+      const cItinId = itRes.body._id;
+
+      const dRes = await t.http
+        .post(`/api/itineraries/${cItinId}/days`)
+        .set(...asUser(charlie))
+        .send({ cityId: 'cairo' })
+        .expect(201);
+
+      await t.http
+        .post(`/api/itineraries/${cItinId}/days/${dRes.body.days[0]._id}/budgets`)
+        .set(...asUser(charlie))
+        .send({ category: 'FOOD', amount: 100, currency: 'USD' })
+        .expect(201);
+
+      // Calling without ?currency defaults to Charlie's preferredCurrency (EUR)
+      const res = await t.http
+        .get(`/api/itineraries/${cItinId}/budget-summary`)
+        .set(...asUser(charlie))
+        .expect(200);
+
+      expect(res.body.currency).toBe('EUR');
+      expect(res.body.total).toBe(90); // 100 USD * 0.9 = 90 EUR
+      expect(res.body.rateDate).toBe('2026-11-01');
+      expect(res.body.stale).toBe(false);
     });
 
     it('rejects unsupported currency code (400)', async () => {
@@ -742,6 +817,51 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
       expect(item.author.name).toBe('Alice Traveler');
     });
 
+    it('ITN-21: resolves keyword search against country name and city name', async () => {
+      // Create a public itinerary whose title mentions neither "Egypt" nor "Cairo"
+      const itRes = await t.http
+        .post('/api/itineraries')
+        .set(...asUser(alice))
+        .send({
+          title: 'Pharaonic Mysteries',
+          countries: ['EG'],
+          startDate: '2026-12-10',
+          visibility: Visibility.PUBLIC,
+        })
+        .expect(201);
+      const itinId = itRes.body._id;
+
+      await t.http
+        .post(`/api/itineraries/${itinId}/days`)
+        .set(...asUser(alice))
+        .send({ cityId: 'cairo' })
+        .expect(201);
+
+      // Search by Country name "Egypt" (matches reference data code EG)
+      const resCountry = await t.http
+        .get('/api/itineraries/public/search?q=Egypt')
+        .expect(200);
+      expect(resCountry.body.items.some((i: { _id: string }) => i._id === itinId)).toBe(true);
+
+      // Search by City name "Cairo" (matches reference data cityId cairo)
+      const resCity = await t.http
+        .get('/api/itineraries/public/search?q=Cairo')
+        .expect(200);
+      expect(resCity.body.items.some((i: { _id: string }) => i._id === itinId)).toBe(true);
+
+      // Escaped regex handles special characters like '(' without crashing with 500
+      const resParen = await t.http
+        .get('/api/itineraries/public/search?q=(')
+        .expect(200);
+      expect(Array.isArray(resParen.body.items)).toBe(true);
+
+      // minDays > maxDays returns 400 Bad Request
+      const resInvalid = await t.http
+        .get('/api/itineraries/public/search?minDays=5&maxDays=2')
+        .expect(400);
+      expect(resInvalid.body.code).toBe('INVALID_DAY_RANGE');
+    });
+
     it('ITN-21: guests can view a public itinerary in read-only mode', async () => {
       const res = await t.http
         .get(`/api/itineraries/public/${publicTripId}`)
@@ -796,6 +916,131 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
 
       expect(bobTrip.body._id).toBe(clone._id);
       expect(bobTrip.body.clonedFrom.authorName).toBe('Alice Traveler');
+    });
+
+    it('ITN-21, A-31: clone independence on edits (title, day, activity, budget) and image preservation on delete', async () => {
+      const PNG_LOCAL = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        'base64',
+      );
+
+      // 1. Alice creates an itinerary with a day, activity with image, and budget
+      const itRes = await t.http
+        .post('/api/itineraries')
+        .set(...asUser(alice))
+        .send({
+          title: 'Alice Original Alpine Tour',
+          countries: ['FR'],
+          startDate: '2026-12-15',
+          visibility: Visibility.PUBLIC,
+        })
+        .expect(201);
+      const aliceTripId = itRes.body._id;
+
+      const dRes = await t.http
+        .post(`/api/itineraries/${aliceTripId}/days`)
+        .set(...asUser(alice))
+        .send({ cityId: 'paris', notes: 'Alice Day 1' })
+        .expect(201);
+      const aliceDayId = dRes.body.days[0]._id;
+
+      const actRes = await t.http
+        .post(`/api/itineraries/${aliceTripId}/days/${aliceDayId}/activities`)
+        .set(...asUser(alice))
+        .send({
+          name: 'Eiffel Tower',
+          description: 'Sightseeing',
+          time: '10:00',
+          cost: { amount: 30, currency: 'EUR' },
+        })
+        .expect(201);
+      const aliceActId = actRes.body.days[0].activities[0]._id;
+
+      const imgRes = await t.http
+        .post(`/api/activities/${aliceActId}/images`)
+        .set(...asUser(alice))
+        .attach('image', PNG_LOCAL, { filename: 'tower.png', contentType: 'image/png' })
+        .expect(201);
+      const imageUrl = imgRes.body.days[0].activities[0].images[0].url;
+
+      const bRes = await t.http
+        .post(`/api/itineraries/${aliceTripId}/days/${aliceDayId}/budgets`)
+        .set(...asUser(alice))
+        .send({ category: 'FOOD', amount: 50, currency: 'EUR', description: 'Bistro dinner' })
+        .expect(201);
+      const aliceBudgetId = bRes.body.days[0].budgets[0]._id;
+
+      // Image serves 200 initially
+      await t.http.get(imageUrl).expect(200);
+
+      // 2. Bob clones Alice's itinerary
+      const cloneRes = await t.http
+        .post(`/api/itineraries/${aliceTripId}/clone`)
+        .set(...asUser(bob))
+        .expect(201);
+      const cloneId = cloneRes.body._id;
+      const cloneDayId = cloneRes.body.days[0]._id;
+      const cloneActId = cloneRes.body.days[0].activities[0]._id;
+      const cloneBudgetId = cloneRes.body.days[0].budgets[0]._id;
+      const cloneImgId = cloneRes.body.days[0].activities[0].images[0]._id;
+
+      expect(cloneRes.body.days[0].activities[0].images[0].url).toBe(imageUrl);
+
+      // 3. Bob edits clone: title, day note, activity, and budget
+      await t.http
+        .patch(`/api/itineraries/${cloneId}`)
+        .set(...asUser(bob))
+        .send({ title: 'Bob Customized Paris Tour' })
+        .expect(200);
+
+      await t.http
+        .patch(`/api/itineraries/${cloneId}/days/${cloneDayId}`)
+        .set(...asUser(bob))
+        .send({ notes: 'Bob Day 1 Modified Note' })
+        .expect(200);
+
+      await t.http
+        .patch(`/api/activities/${cloneActId}`)
+        .set(...asUser(bob))
+        .send({ name: 'Louvre Museum Tour', cost: { amount: 60, currency: 'EUR' } })
+        .expect(200);
+
+      await t.http
+        .patch(`/api/budgets/${cloneBudgetId}`)
+        .set(...asUser(bob))
+        .send({ amount: 120, description: 'Fancy dinner' })
+        .expect(200);
+
+      // 4. Verify Alice's original is completely UNTOUCHED
+      const originalCheck = await t.http
+        .get(`/api/itineraries/${aliceTripId}`)
+        .set(...asUser(alice))
+        .expect(200);
+
+      expect(originalCheck.body.title).toBe('Alice Original Alpine Tour');
+      expect(originalCheck.body.days[0].notes).toBe('Alice Day 1');
+      expect(originalCheck.body.days[0].activities[0].name).toBe('Eiffel Tower');
+      expect(originalCheck.body.days[0].activities[0].cost.amount).toBe(30);
+      expect(originalCheck.body.days[0].budgets[0].amount).toBe(50);
+      expect(originalCheck.body.days[0].budgets[0].description).toBe('Bistro dinner');
+
+      // 5. Alice deletes her original itinerary
+      await t.http
+        .delete(`/api/itineraries/${aliceTripId}`)
+        .set(...asUser(alice))
+        .expect(204);
+
+      // Blocker 1 check: Image URL must STILL return 200 because Bob's clone references it!
+      await t.http.get(imageUrl).expect(200);
+
+      // 6. Bob deletes the image from his clone
+      await t.http
+        .delete(`/api/activities/${cloneActId}/images/${cloneImgId}`)
+        .set(...asUser(bob))
+        .expect(200);
+
+      // Now that no itinerary references it, the file should be unlinked (404)
+      await t.http.get(imageUrl).expect(404);
     });
   });
 

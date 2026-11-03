@@ -28,3 +28,18 @@ The agy CLI generated:
 5. All 105 tests across the entire repository pass with zero regressions.
 The student reviewed the plan, code, Swagger annotations, and verified the test suite.
 ================================================
+Date: 2026-11-03
+Student: Eyad
+Tool: agy cli
+Related Requirement: ITN-01, ITN-05, ITN-18, ITN-21, A-31, A-56
+Prompt:
+Address code review blockers from Team Leader Mazen on PR #5:
+1. Prevent image deletion in parent itineraries from breaking clones by checking references before unlinking (A-31).
+2. Enhance public search keyword matching: escape regex special characters (e.g. parens) and resolve country/city names via ReferenceData.
+3. Add work-plan required tests: 61st day rejection (409) and clone editing independence + image preservation.
+4. Document assumption A-56 in assumptions.md.
+5. Update traceability.md status to 'Done (auth wiring pending Member 2)' and add ITN-18 default currency test.
+How the output was used:
+The agy CLI updated ItinerariesService, ItinerariesModule, assumptions.md, traceability.md, and test/e2e/itineraries.e2e-spec.ts.
+All 109 tests across all 8 test suites pass cleanly.
+================================================

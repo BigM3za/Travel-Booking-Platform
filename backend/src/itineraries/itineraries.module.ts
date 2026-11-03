@@ -5,6 +5,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AccountsModule } from '../accounts/accounts.module';
 import { ExchangeRatesModule } from '../exchange-rates/exchange-rates.module';
 import { ReferenceDataModule } from '../reference-data/reference-data.module';
+import { Country, CountrySchema } from '../reference-data/schemas/country.schema';
+import { City, CitySchema } from '../reference-data/schemas/city.schema';
 import { UploadsModule } from '../uploads/uploads.module';
 import { ActivitiesController } from './activities.controller';
 import { BudgetsController } from './budgets.controller';
@@ -17,6 +19,8 @@ import { TransportCostsController } from './transport-costs.controller';
   imports: [
     MongooseModule.forFeature([
       { name: Itinerary.name, schema: ItinerarySchema },
+      { name: Country.name, schema: CountrySchema },
+      { name: City.name, schema: CitySchema },
     ]),
     AccountsModule,
     ReferenceDataModule,

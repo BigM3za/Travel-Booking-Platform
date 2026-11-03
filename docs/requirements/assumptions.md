@@ -542,6 +542,16 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 - **Owner:** Member 1, Members 3, 5, 7, 8
 - **Status:** proposed
 
+### A-56: Itinerary creation and cloning are restricted to travellers
+- **Sources:** ITN-01, ITN-21, ACC-01
+- **Ambiguity:** Can platform administrators and moderators create or clone personal travel itineraries?
+- **Interpretation:**
+  - Itineraries represent personal trip plans authored by end-users.
+  - Platform administrators and airline/hotel moderators perform moderation and administrative duties (GEN-10), not end-user trip planning.
+  - Creating (`POST /api/itineraries`) or cloning (`POST /api/itineraries/:id/clone`) an itinerary is restricted to users with role `USER`. Non-travellers receive `403 Forbidden` (`TRAVELLERS_ONLY`).
+- **Owner:** Member 7
+- **Status:** proposed
+
 ---
 
 ## Updates needed in docs/team-work-plan.pdf

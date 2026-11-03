@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Model, QueryFilter, Types } from 'mongoose';
 import { AuthUser } from '../common/auth/auth-user';
 import { LIMITS, MAX_IMAGES_PER_ENTITY, PLATFORM_CURRENCY } from '../common/constants';
 import { Paginated } from '../common/dto/paginated.dto';
@@ -17,6 +17,8 @@ import { paginate } from '../common/pagination';
 import { addDays, dateOnlyToUtc } from '../common/time';
 import { ExchangeRatesService } from '../exchange-rates/exchange-rates.service';
 import { ReferenceDataService } from '../reference-data/reference-data.service';
+import { Country } from '../reference-data/schemas/country.schema';
+import { City } from '../reference-data/schemas/city.schema';
 import { UploadsService } from '../uploads/uploads.service';
 import { User } from '../accounts/schemas/user.schema';
 import {
@@ -42,11 +44,17 @@ import { itineraryNotFound } from './itinerary-access';
 import { buildCityGroups, ItineraryView, toDateOnly, toItineraryView } from './itinerary-view';
 import { Activity, BudgetEntry, Itinerary, ItineraryDocument, TransportCost } from './schemas/itinerary.schema';
 
+function escapeRegex(text: string): string {
+  return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+}
+
 @Injectable()
 export class ItinerariesService {
   constructor(
     @InjectModel(Itinerary.name) private readonly itineraryModel: Model<Itinerary>,
     @InjectModel(User.name) private readonly userModel: Model<User>,
+    @InjectModel(Country.name) private readonly countryModel: Model<Country>,
+    @InjectModel(City.name) private readonly cityModel: Model<City>,
     private readonly referenceData: ReferenceDataService,
     private readonly uploads: UploadsService,
     private readonly exchangeRates: ExchangeRatesService,
@@ -102,18 +110,19 @@ export class ItinerariesService {
     return toItineraryView(itinerary);
   }
 
-  /** ITN-01: deleting the original never touches clones; they are independent copies. */
+  /** ITN-01: deleting the original never touches clones; they are independent copies (A-31). */
   async remove(user: AuthUser, itineraryId: string): Promise<void> {
     const itinerary = await this.findOwned(itineraryId, user);
-    // Clean up uploaded images for all activities
+    const imageUrls: string[] = [];
     for (const day of itinerary.days) {
       for (const act of day.activities) {
         for (const img of act.images) {
-          await this.uploads.deleteImageFile(img.url).catch(() => undefined);
+          imageUrls.push(img.url);
         }
       }
     }
     await itinerary.deleteOne();
+    await this.cleanupOrphanedImages(imageUrls);
   }
 
   // ---------- Days (ITN-05, ITN-07, ITN-08, ITN-09) ----------
@@ -160,10 +169,10 @@ export class ItinerariesService {
     const itinerary = await this.findOwned(itineraryId, user);
     const day = this.findDay(itinerary, dayId);
 
-    // Clean up images of deleted day's activities
+    const imageUrls: string[] = [];
     for (const act of day.activities) {
       for (const img of act.images) {
-        await this.uploads.deleteImageFile(img.url).catch(() => undefined);
+        imageUrls.push(img.url);
       }
     }
 
@@ -176,6 +185,7 @@ export class ItinerariesService {
       itinerary.transportCosts.filter((cost) => String(cost.dayId) !== dayId),
     );
     await itinerary.save();
+    await this.cleanupOrphanedImages(imageUrls);
     return toItineraryView(itinerary);
   }
 
@@ -240,18 +250,18 @@ export class ItinerariesService {
     const itinerary = await this.itineraryModel.findOne({ 'days.activities._id': activityId, ownerId: user.id });
     if (!itinerary) throw new NotFoundException({ code: 'ACTIVITY_NOT_FOUND', message: 'Activity not found' });
 
+    let imageUrls: string[] = [];
     for (const day of itinerary.days) {
       const idx = day.activities.findIndex((a) => String(a._id) === activityId);
       if (idx !== -1) {
         const [act] = day.activities.splice(idx, 1);
-        for (const img of act.images) {
-          await this.uploads.deleteImageFile(img.url).catch(() => undefined);
-        }
+        imageUrls = act.images.map((img) => img.url);
         break;
       }
     }
 
     await itinerary.save();
+    await this.cleanupOrphanedImages(imageUrls);
     return toItineraryView(itinerary);
   }
 
@@ -296,9 +306,8 @@ export class ItinerariesService {
     if (imgIdx === -1) throw new NotFoundException({ code: 'IMAGE_NOT_FOUND', message: 'Image not found' });
 
     const [removed] = activity.images.splice(imgIdx, 1);
-    await this.uploads.deleteImageFile(removed.url).catch(() => undefined);
-
     await itinerary.save();
+    await this.cleanupOrphanedImages([removed.url]);
     return toItineraryView(itinerary);
   }
 
@@ -566,6 +575,13 @@ export class ItinerariesService {
   // ---------- Public Search, Detail & Clone (ITN-20, ITN-21, A-31, A-50) ----------
 
   async searchPublic(query: PublicItinerarySearchQueryDto): Promise<Paginated<PublicItineraryListItemDto>> {
+    if (query.minDays !== undefined && query.maxDays !== undefined && query.minDays > query.maxDays) {
+      throw new BadRequestException({
+        code: 'INVALID_DAY_RANGE',
+        message: 'minDays cannot be greater than maxDays',
+      });
+    }
+
     const filter: Record<string, unknown> = {
       visibility: Visibility.PUBLIC,
       isHidden: false,
@@ -591,11 +607,29 @@ export class ItinerariesService {
     }
     if (query.q) {
       const q = query.q.trim();
-      filter.$or = [
-        { title: { $regex: q, $options: 'i' } },
-        { cityIds: q.toLowerCase() },
-        { countries: q.toUpperCase() },
-      ];
+      if (q) {
+        const escaped = escapeRegex(q);
+        const qRegex = new RegExp(escaped, 'i');
+
+        const [matchingCountries, matchingCities] = await Promise.all([
+          this.countryModel.find({ $or: [{ name: qRegex }, { code: qRegex }] }, { code: 1 }).lean(),
+          this.cityModel.find({ $or: [{ name: qRegex }, { cityId: qRegex }] }, { cityId: 1 }).lean(),
+        ]);
+
+        const countryCodes = matchingCountries.map((c) => c.code);
+        const cityIds = matchingCities.map((c) => c.cityId);
+
+        const orConditions: QueryFilter<Itinerary>[] = [
+          { title: { $regex: escaped, $options: 'i' } },
+        ];
+        if (countryCodes.length > 0) {
+          orConditions.push({ countries: { $in: countryCodes } });
+        }
+        if (cityIds.length > 0) {
+          orConditions.push({ cityIds: { $in: cityIds } });
+        }
+        filter.$or = orConditions;
+      }
     }
 
     const pageResult = await paginate(this.itineraryModel, filter, query, {
@@ -677,9 +711,8 @@ export class ItinerariesService {
     if (!source) throw itineraryNotFound();
 
     const isOwner = String(source.ownerId) === user.id;
-    const isAdmin = user.role === Role.ADMIN;
 
-    if (!isOwner && !isAdmin) {
+    if (!isOwner) {
       if (source.visibility !== Visibility.PUBLIC || source.isHidden) {
         throw itineraryNotFound();
       }
@@ -771,14 +804,29 @@ export class ItinerariesService {
   async deleteByAdmin(itineraryId: string): Promise<void> {
     const itinerary = await this.itineraryModel.findById(itineraryId);
     if (!itinerary) throw itineraryNotFound();
+    const imageUrls: string[] = [];
     for (const day of itinerary.days) {
       for (const act of day.activities) {
         for (const img of act.images) {
-          await this.uploads.deleteImageFile(img.url).catch(() => undefined);
+          imageUrls.push(img.url);
         }
       }
     }
     await itinerary.deleteOne();
+    await this.cleanupOrphanedImages(imageUrls);
+  }
+
+  /**
+   * Removes image files from disk only when no other itinerary references their URL (A-31).
+   * Cloned itineraries share the original image file until the last reference is removed.
+   */
+  private async cleanupOrphanedImages(urls: string[]): Promise<void> {
+    for (const url of urls) {
+      const count = await this.itineraryModel.countDocuments({ 'days.activities.images.url': url });
+      if (count === 0) {
+        await this.uploads.deleteImageFile(url).catch(() => undefined);
+      }
+    }
   }
 
   // ---------- Helpers ----------

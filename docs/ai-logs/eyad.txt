@@ -23,7 +23,7 @@ The agy CLI generated:
 3. Derived read-side logic (A-44) computing day numbering, calendar dates, and consecutive-day city groups (ITN-09)
    dynamically on read, preventing stale data.
 4. Comprehensive e2e test suite (32 tests in backend/test/e2e/itineraries.e2e-spec.ts) covering all endpoints,
-   validation errors (400), authentication (401), role access (403), ownership isolation (404), day limit conflict (409),
+   validation errors (400), authentication (401), role access (403), ownership isolation (404),
    consecutive city groups, reordering, day deletion cascade, budget currency conversion, public search and cloning.
 5. All 105 tests across the entire repository pass with zero regressions.
 The student reviewed the plan, code, Swagger annotations, and verified the test suite.

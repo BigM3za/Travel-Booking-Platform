@@ -262,10 +262,14 @@ def write_reference_data():
     if "Countries.csv" in tables:
         currencies = sorted({rec["currency"] for rec in tables["Countries.csv"][1]})
         out.append("- Distinct currencies in Countries.csv: %s." % ", ".join(currencies))
-    airport_header = tables.get("Airports.csv", ([], []))[0]
-    if not any("zone" in h.lower() or h.lower() in ("tz", "timezone") for h in airport_header):
-        out.append("- Airports.csv has **no IANA time zone column**, although FLT-02 and GEN-06 need one "
-                   "(see the notes below and assumptions.md).")
+    airport_header, airport_rows = tables.get("Airports.csv", ([], []))
+    if "time_zone" not in airport_header:
+        out.append("- Airports.csv has **no `time_zone` column**, although FLT-02 and GEN-06 need one; "
+                   "the seed refuses to run without it.")
+    else:
+        blank = [rec["iata_code"] for rec in airport_rows if not rec["time_zone"]]
+        out.append("- Every airport has an IANA `time_zone`: %s." % (
+            "yes" if not blank else "no, missing for " + ", ".join("`%s`" % c for c in blank)))
     out.append("")
     out.append(END_MARKER)
 

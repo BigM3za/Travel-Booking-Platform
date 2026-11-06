@@ -18,7 +18,7 @@ export class City {
   @Prop({ type: String, required: true, ref: 'Country' })
   countryCode: string;
 
-  /** IANA zone, added by the seed (A-02): the hotel's local "today". */
+  /** IANA zone of the city's airport, set by the seed (A-02): the hotel's local "today". */
   @Prop({ type: String, required: true })
   timezone: string;
 }

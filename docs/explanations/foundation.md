@@ -8,6 +8,7 @@ This document explains the foundation that Member 1 builds for the other seven m
 | 1 | Data model and contracts | Written |
 | 2 | NestJS skeleton, seed and tests | Written |
 | 3 | Shared services | Written |
+| 4 | Official data update (2026-11-03) | Written |
 
 ## Phase 0: Requirements analysis
 
@@ -26,8 +27,8 @@ When a member starts work, they read their rows in `traceability.md`, the full t
 - **The Excel wins over the PDF and the work plan** (CLAUDE.md). For example, the booking states follow GEN-11 (Pending Payment, Confirmed, Completed, Expired, Cancelled), not the work plan's "held" state (A-05).
 - **A script, not hand copying.** If the course staff update the Excel, rerunning the script regenerates `requirements.md` with no copy errors. It uses the standard library only because openpyxl and pandas weren't installed and members shouldn't need Python packages.
 - **Deterministic output.** Rerunning on an unchanged Excel produces a byte-identical file, so any diff in a PR means the Excel really changed.
-- **Excel IDs in Swagger and commits**, even where the PDF uses an old or different ID (ACC-03, BLG-11, and ITN-09 on the itinerary hotel search). This is so graders can trace every endpoint to an Excel row (A-04).
-- **Original reference IDs are kept as natural keys** (`CAI`, `cairo`, `EG`, `att-1`), because graders use these exact records. The one addition is an IANA time zone per airport and city (confirmed), which FLT-02 needs but the dataset lacks (A-01, A-02).
+- **Excel IDs in Swagger and commits**, even where the PDF uses an old or different ID (ACC-03, BLG-11, and ITN-09 on the itinerary hotel search; the 2026-11-03 PDF fixed all but `GET /api/users/me`). This is so graders can trace every endpoint to an Excel row (A-04).
+- **Original reference IDs are kept as natural keys** (`CAI`, `cairo`, `EG`, `att-1`), because graders use these exact records. Airport time zones come from the official `time_zone` column (added on 2026-11-03), and each city takes its airport's zone (A-01, A-02).
 - **"Proposed" is visible everywhere.** Nothing invented is presented as a requirement. Every interpretation is listed with its status, and the Team Leader's decisions are logged at the top of assumptions.md (USD platform currency, time zones, owners, exchange-rate fallback).
 
 ### Questions a TA is likely to ask
@@ -35,10 +36,10 @@ When a member starts work, they read their rows in `traceability.md`, the full t
    The parser counts the rows in each sheet (104 + 11). A check script confirms that every Excel ID appears exactly once in `traceability.md`, with the correct mandatory or optional flag.
 2. **What do you do when the PDF and the Excel disagree?**
    The Excel wins. Every disagreement is written down in `assumptions.md`. For example, GEN-11's booking states replace the work plan's "held" state, and ITN-18's "use the last cached rates when the API is down" replaces "return an error" (A-28).
-3. **The airport dataset has no time zones, so how do you show local flight times (GEN-06)?**
-   The seed adds a `timezone` field (for example `Africa/Cairo` for CAI) and keeps every original column and ID unchanged. Times are stored in UTC and converted with the airport's IANA zone.
-4. **Some dependencies point to IDs like NEW-05 that don't exist. What did you do?**
-   The parser reports them. We inferred their meaning from the rows that reference them (for example NEW-05 is reference data seeding, GEN-12) and recorded that in A-03.
+3. **How do you show local flight times (GEN-06)?**
+   Each airport has its IANA zone (for example `Africa/Cairo` for CAI). The first dataset didn't include zones, so we used a confirmed mapping. Since 2026-11-03 the official `time_zone` column provides them, and the values match. Times are stored in UTC and converted with the airport's zone.
+4. **Some dependencies pointed to IDs like NEW-05 that didn't exist. What did you do?**
+   The parser reported them. We inferred their meaning from the rows that referenced them and recorded that in A-03. The instructors replaced them on 2026-11-03: four guesses were right, and NEW-02 turned out to be FLT-30, not GEN-01.
 5. **Which requirements aren't in Milestone 1?**
    The UI-only rows: GEN-03, GEN-04 and GEN-14 to GEN-17, plus the redirect part of ACC-10. They are marked "Milestone 2 (frontend)", but their backend parts are still built, such as field-level validation errors and empty list envelopes (A-10). Bonus rows are "Deferred (bonus)".
 6. **How are requirements assigned to team members?**
@@ -120,7 +121,7 @@ When a member starts work, they read their rows in `traceability.md`, the full t
 - **`rawBody: true`:** Stripe signs the exact bytes it sends, so Member 6's webhook needs the raw body next to the parsed JSON.
 - **The seed is safe on a shared database:**
   - it never deletes
-  - it only inserts what is missing (`$setOnInsert` on each natural key), so seat counters, bookings and passwords are never reset
+  - it only inserts demo documents that are missing (`$setOnInsert` on each natural key), so seat counters, bookings and passwords are never reset. Since Phase 4, the read-only reference data is refreshed with `$set` instead.
   - it must be told the exact database name
   - reruns just extend the flight and room windows
 - **Indexes are created with `createIndexes()`, never `syncIndexes()`:** the latter can drop indexes on the shared database.
@@ -135,7 +136,7 @@ When a member starts work, they read their rows in `traceability.md`, the full t
 3. **How do you stop the seed from wiping the shared database?**
    It only runs with `--confirm=<the target database name>` and a valid `SEED_PASSWORD`. It never deletes, and it only inserts documents that don't exist yet. Only the Team Leader runs it.
 4. **Are the official datasets changed?**
-   No. Every country, city, airport and attraction keeps its original ID as its `_id`. The only additions are IANA time zones (which FLT-02 requires but the dataset lacks) and the currency list.
+   No. Every country, city, airport and attraction keeps its original ID as its `_id`. The only additions are each city's time zone (taken from its airport) and the currency list. Airport time zones are the official `time_zone` values (Phase 4).
 5. **How do your tests avoid the shared Atlas database?**
    They start an in-memory MongoDB replica set per test file and ignore `backend/.env`. Transactions work there too, which the booking tests need.
 6. **How is pagination done?**
@@ -178,4 +179,40 @@ When a member starts work, they read their rows in `traceability.md`, the full t
    Member 2's guard verifies the httpOnly cookie and puts the user on `request.user`. The notifications code only reads that. Until the guard is merged, the endpoint returns 401.
 7. **Can an admin change the audit log?**
    No. There's no update or delete anywhere. Entries are only appended, and sensitive values are stripped before saving.
+
+## Phase 4: Official data update (2026-11-03)
+
+### How it works, in plain English
+- On 2026-11-03 the instructors replaced the project PDF, the requirements Excel and the reference datasets. The new files are in `docs/requirements/`, and `parse_excel.py` regenerated `requirements.md`, `reference-data.md` and the seed's `reference-data.json` from them.
+- **What changed** (A-57):
+  - `Airports.csv` now has an official `time_zone` column.
+  - Germany gained Frankfurt: city `frankfurt`, airport FRA (Europe/Berlin) and attraction `att-8` (Römerberg).
+  - The Excel's NEW-xx dependency IDs are now real IDs.
+  - The PDF fixed its requirement-ID labels and lists the provider deactivate/reactivate endpoints.
+- **Seed.** Each airport's `timezone` is copied from the official column. Before writing anything, the seed checks that every airport has a valid IANA zone and every city has an airport to take its zone from. If not, it stops with a message naming the airport or city.
+- **Reruns.** Reference data is written with `$set`, so every run makes the database match the official file and adds new official rows. Demo data (users, airlines, hotels, rooms, flights) still uses `$setOnInsert`. Nothing is ever deleted.
+- **Demo flights.** Two new daily routes use FRA: SPX401 CAI→FRA at 09:00 Cairo time and SPX402 FRA→CAI at 15:30 Frankfurt time.
+
+### Key decisions and why
+- **The official column replaces our mapping, but the field name stays `timezone`.** Members 3 to 6 already read `airport.timezone` and `city.timezone`, so nothing outside the seed changes. The official values equal our confirmed mapping for the 7 old airports.
+- **Fail loudly, before any write.** A missing zone would silently break local times (GEN-06), so the seed refuses to run rather than invent one. All checks run before the first database write, so a bad file leaves the shared database untouched.
+- **`$set` for reference data, `$setOnInsert` for demo data.** Reference data is read-only and owned by the instructors, so the file always wins. Demo data is changed by members and by real bookings (seat counters, moderator edits, passwords), so it must never be overwritten.
+- **New flight numbers for FRA instead of changing existing routes.** Because of `$setOnInsert`, rerouting an existing flight number would leave old days pointing to the old airport and new days to FRA. New numbers use the existing unique key (airline, flight number, local departure date), so reruns never duplicate them.
+- **City zones are derived, not hard-coded.** A city takes its airport's zone, so the next dataset update needs no code change unless a city gets airports in two different zones, which the seed reports.
+
+### Questions a TA is likely to ask
+1. **Where do airport time zones come from?**
+   From the official `Airports.csv` `time_zone` column, stored as `timezone`. Flight times are stored in UTC and shown in the departure and arrival airports' zones.
+2. **What if an airport had no time zone in the file?**
+   The seed stops before writing anything, with an error such as `Airport "FRA" has no time_zone in Mock Data.xlsx Airports.csv`. A test covers this.
+3. **How does a hotel in Frankfurt know what "today" is?**
+   Frankfurt's city zone is FRA's zone, Europe/Berlin (A-02), so "check-in can't be in the past" uses the date in Berlin.
+4. **Rerunning the seed: will it overwrite bookings or seat counts?**
+   No. Only reference data is refreshed. Flights, rooms, users, airlines and hotels are only inserted when missing. A test changes seat counters, reruns the seed and checks they are kept and that no collection grows.
+5. **How did the database get Frankfurt without being reset?**
+   The rerun upserts by original ID: existing rows are refreshed and the 3 new rows (frankfurt, FRA, att-8) are inserted. Nothing is deleted. A test simulates a database seeded before the update and checks exactly 3 rows are created.
+6. **Did the requirement changes affect any code?**
+   No. The Excel only replaced placeholder dependency IDs, which match our earlier interpretations except NEW-02 (FLT-30, already built into the flight status rules). The PDF ID fixes match what Swagger already used (A-04).
+7. **How do you know exactly what changed between versions?**
+   Both workbooks were compared cell by cell against the versions in git history, and both PDFs were converted to text and diffed. The full list is in assumptions.md A-57.
 

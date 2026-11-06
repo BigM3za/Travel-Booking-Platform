@@ -170,3 +170,52 @@ login. Claude Code then wrote:
 73 tests pass (FXRatesAPI always faked; no test touches Atlas). The
 student runs fx:check against the real API and reviews the PR.
 ================================================
+================================================
+Date: 2026-11-06
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-12, FLT-02, A-01, A-02, A-03, A-04, A-07, A-12, A-19, A-57
+Prompt:
+Context: on 2026-11-03 the instructors updated the project description
+PDF, the requirements Excel and the reference datasets. I replaced
+Software_Project.pdf, Final_ SP1_Reviewed_Requirements.xlsx and
+Mock Data.xlsx with the new versions (uncommitted on develop). Don't read
+backend/.env. Verify my findings and report anything I missed:
+Airports.csv has an official time_zone column matching A-01; new city
+frankfurt, airport FRA (Europe/Berlin) and attraction att-8; the Excel has
+the same 115 IDs and the NEW-01..NEW-07 dependencies are replaced with
+real IDs; the PDF removes ACC-03 and BLG-11, fixes several ID labels and
+adds the provider deactivate/reactivate endpoints.
+Tasks: (1) branch feature/GEN-12-official-reference-data from develop with
+the 3 files; (2) rerun parse_excel.py and diff the old and new PDF and
+Excel; (3) seed: airport time zones from the official column (same field
+name, clear error if missing), city zones from their airport, reference
+data refreshed with $set on every run, demo data keeps $setOnInsert, no
+deletes, FRA on one or two demo routes with no duplicates on rerun, and
+tests for the counts, the official zones and an idempotent rerun;
+(4) docs: assumptions A-01, A-02, A-03, A-12, A-19, a new entry for the
+update, the superseded work-plan line, traceability, README; (5)
+typecheck, tests, AI log, explanation, small commits, push, PR to develop.
+Don't run the seed on Atlas; give me the command and expected output.
+Plan review feedback: A-56 is reserved for Member 7's PR #5, so the new
+entry is A-57 and this branch must not create or reference A-56.
+How the output was used:
+Claude Code diffed the workbooks cell by cell against git history and the
+PDFs as text. It confirmed the student's findings and reported what was
+missed:
+- ITN-18's requirement text also changed (NEW-04 -> PAY-04).
+- NEW-02 became FLT-30, not GEN-01 as A-03 guessed.
+- PDF §5.1 now confirms A-07 (supported currencies).
+- /airports was labelled FLT-03, FLT-11 in the old PDF.
+- GET /api/users/me is still labelled ACC-11.
+Claude Code then:
+- regenerated the requirement and reference files; the parser now checks
+  the time_zone column
+- changed the seed to read the official zones (stopping before any write
+  if one is blank or invalid), derive city zones, refresh reference data
+  with $set and add SPX401/SPX402 CAI<->FRA
+- updated the seed and e2e tests
+- wrote A-57 and the other doc updates
+Typecheck and build are clean, and 78 tests pass on in-memory MongoDB.
+The seed was NOT run on Atlas; the student runs it and reviews the PR.
+================================================

@@ -3,7 +3,9 @@
 Every place where the Excel (authoritative), the project PDF or the work plan is ambiguous, incomplete or contradictory is recorded here with a proposed interpretation.
 
 - **Status:** `proposed` means it waits for the Team Leader (and the owning member where named). `confirmed` means agreed; it then becomes binding for the owner. `rejected` means replaced by a newer entry.
-- **Adding entries:** members add new entries at the end with the next number and never renumber existing ones.
+- **Adding entries:** members add new entries at the end of the file and never renumber existing ones. Numbers up to A-60 stay as they are.
+- **Number blocks:** new entries use only your own block: Member 1 A-61 to A-99, Member 2 A-200+, Member 3 A-300+, Member 4 A-400+, Member 5 A-500+, Member 6 A-600+, Member 7 A-700+, Member 8 A-800+. Never add placeholder or "reserved" entries for someone else's numbers.
+- **Duplicate check:** before committing, run the PowerShell one-liner in CLAUDE.md ("Sources of truth", Assumption numbers). It must print nothing.
 - **Precedence:** the Excel wins over the PDF and the work plan (CLAUDE.md, "Sources of truth").
 
 ## Team Leader decisions
@@ -548,6 +550,16 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 - **Owner:** Member 1, Members 3, 5, 7, 8
 - **Status:** proposed
 
+### A-56: Itinerary creation and cloning are restricted to travellers
+- **Sources:** ITN-01, ITN-21, ACC-01
+- **Ambiguity:** Can platform administrators and moderators create or clone personal travel itineraries?
+- **Interpretation:**
+  - Itineraries represent personal trip plans authored by end-users.
+  - Platform administrators and airline/hotel moderators perform moderation and administrative duties (GEN-10), not end-user trip planning.
+  - Creating (`POST /api/itineraries`) or cloning (`POST /api/itineraries/:id/clone`) an itinerary is restricted to users with role `USER`. Non-travellers receive `403 Forbidden` (`TRAVELLERS_ONLY`).
+- **Owner:** Member 7
+- **Status:** proposed
+
 ## Official update (2026-11-03)
 
 ### A-57: The instructors' 2026-11-03 update of the description, the Excel and the reference datasets
@@ -574,9 +586,6 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
   - A-12 is superseded. The work plan's "the mock data has none" (W-03) is out of date; see the note under the work plan section.
 - **Owner:** Member 1
 - **Status:** confirmed (Team Leader, 2026-11-06)
-
-### A-56: Reserved for another PR
-- **Status:** reserved; not used by Member 4
 
 ### A-58: Member 3 cabin inventory adapter is not yet implemented
 - **Sources:** `docs/contracts/cabin-inventory.md`, Member 4 implementation plan

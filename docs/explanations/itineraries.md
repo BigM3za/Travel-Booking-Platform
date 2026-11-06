@@ -1,0 +1,87 @@
+# Itineraries & Budgets (Member 7)
+
+**Owner: Member 7 (Eyad)**
+**Module:** `backend/src/itineraries/`
+**Requirements:** ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, GEN-08, GEN-10
+**Assumptions:** A-28, A-29, A-30, A-31, A-44, A-47, A-50
+
+---
+
+## 1. How the Module Works (in Plain English)
+
+The Itineraries module allows registered travelers to plan trips day by day, organize activities and budgets in multiple currencies, manage transportation between cities, view consolidated budget summaries converted into their preferred currency, and share or clone public travel plans.
+
+### Key Workflows:
+1. **Planning Itineraries and Days:**
+   - A user creates an itinerary with a title, travel countries (validated against reference data), a start date, and visibility (private by default).
+   - The user adds days (up to 60 days). Each day must specify a city from the predefined city dataset and optional notes.
+   - Days can be reordered at any time. When a day is moved, inserted, or deleted, the day numbering, calendar dates, and city groups are recalculated dynamically on read.
+2. **Activities & Media:**
+   - Users can add activities to any day, with optional 24-hour time (`HH:mm`) and cost (`amount` and `currency`).
+   - Up to 5 JPEG or PNG images (under 5 MB) can be attached per activity, validated by magic bytes and stored via the shared `UploadsService` (GEN-08).
+3. **Daily Budgets & Intercity Transport:**
+   - Daily budgets are categorized into `FOOD`, `ACCOMMODATION`, `IN_CITY_TRANSPORT`, and `ACTIVITIES`, with amounts and currencies.
+   - Intercity transport entries record travel modes (Flight, Train, Bus, etc.), origin/destination cities, cost, and the specific day the travel occurs on.
+4. **Budget Summary & Currency Conversion:**
+   - Summarizes total costs broken down by category, by day, and by city group.
+   - Activity costs are aggregated under `ACTIVITIES`.
+   - Intercity transport costs are tracked under `INTERCITY_TRANSPORT`.
+   - Amounts in different currencies are converted into the user's preferred currency (or a requested currency) using `ExchangeRatesService` with daily caching and stale fallback (ITN-18, A-28).
+5. **Public Search & Cloning:**
+   - Travelers can make itineraries public (`Visibility.PUBLIC`).
+   - Guests and users can search public itineraries by title/destination keyword, country, city, and duration range. Deactivated users' itineraries are excluded (A-50).
+   - Any registered traveler can clone a public itinerary. The clone is an independent private copy that deep-copies all days, activities, budgets, and transport costs with new IDs while preserving attribution to the original author (`clonedFrom`).
+
+---
+
+## 2. Key Design Decisions and Why They Were Made
+
+### Single-Document Embedded Schema
+- **Decision:** The itinerary, its days, activities, budgets, and transport costs are stored inside a single MongoDB document in the `itineraries` collection.
+- **Why:** An itinerary is bounded (maximum 60 days, at most 5 images per activity). Storing everything in one document means:
+  - All operations (create, update, day reordering, deletion, cloning) are single-document writes, which are naturally atomic in MongoDB without requiring multi-document replica set transactions.
+  - Ownership checks happen once on the root document.
+  - No orphaned days, activities, or budgets can exist.
+
+### Day Numbers, Dates, and City Groups are Derived on Read (A-44)
+- **Decision:** `dayNumber`, `date`, and `cityGroups` are never stored in the database.
+- **Why:** If day numbers or dates were persisted, inserting, deleting, or reordering days would require updating dozens of embedded records, introducing race conditions and potential data inconsistency. By deriving day $N$ as `days[N - 1]`, its date as `startDate + (N - 1)` days, and city groups as runs of consecutive days with the same `cityId`, numbering and dates can never be stale or corrupted.
+
+### Top-Level Addressing via Multikey Indexes
+- **Decision:** Top-level endpoints exist for `/api/activities/:id`, `/api/budgets/:id`, and `/api/transport-costs/:id`.
+- **Why:** Multikey indexes on `'days.activities._id'`, `'days.budgets._id'`, and `'transportCosts._id'` allow MongoDB to locate the parent itinerary directly. The service verifies `{ 'days.activities._id': id, ownerId: user.id }`, guaranteeing strict ownership enforcement.
+
+### Clones are Completely Independent Copies (A-31)
+- **Decision:** When cloning, all days, activities, budgets, and transport costs are given fresh `Types.ObjectId`s. The `clonedFrom` field permanently records the original author's ID, author name, and title.
+- **Why:** If the original itinerary is edited or deleted, the clone remains unaffected and valid. Image files on disk are referenced, so deleting an image in the clone only removes the clone's reference without deleting the original author's file.
+
+### Currency Conversion Architecture (ITN-18, A-28)
+- **Decision:** All budget items are converted in a single batched call to `ExchangeRatesService.convertMany()`.
+- **Why:** This makes only one lookup against the cached rates in MongoDB. If the external FXRatesAPI is down, the system transparently uses the newest cached rates and flags them as `stale: true` along with the `rateDate`.
+
+---
+
+## 3. Likely TA Questions & Answers
+
+### Q1: "How do you prevent day numbers and dates from getting out of sync when a user deletes or reorders a day?"
+**Answer:** We never store day numbers or calendar dates in the database (Assumption A-44). The itinerary stores an ordered array of days and a `startDate`. Day $N$ is always index $N-1$, and its date is dynamically calculated as `startDate + (N - 1) days`. When a day is reordered via `PATCH /days/reorder` or deleted via `DELETE /days/:dayId`, the array elements are shifted, and the read-side mapper (`toItineraryView`) instantly derives the correct numbering, dates, and city groups without any risk of desynchronization.
+
+### Q2: "What happens to transport costs and activities when an itinerary day is deleted?"
+**Answer:** Activities and daily budget entries are embedded directly in the `ItineraryDay` subdocument, so deleting the day removes them automatically. Transport costs reference the day via `dayId`. When `removeDay()` is called, we filter out any transport costs where `cost.dayId === dayId` (Assumption A-47). In addition, uploaded image files are cleaned up only if no other cloned itinerary references them (reference counting via `countDocuments`), ensuring clones never end up with broken image URLs.
+
+### Q3: "How do you enforce access control so Bob cannot modify or view Alice's private itinerary?"
+**Answer:** Every private endpoint calls `findOwned(itineraryId, user)` which executes:
+`this.itineraryModel.findOne({ _id: itineraryId, ownerId: user.id })`.
+If the itinerary does not exist or belongs to another user, we return HTTP 404 `ITINERARY_NOT_FOUND` (in accordance with ACC-11, preventing information disclosure about whether another user's resource exists).
+
+### Q4: "How does currency conversion work in the budget summary if FXRatesAPI is down?"
+**Answer:** As specified in ITN-18 and Assumption A-28, exchange rates are fetched at most once per day and cached in the `exchange_rates` collection. If the external FXRatesAPI fails, `ExchangeRatesService` falls back to the most recent cached rates, returning the rate date and setting `stale: true`. An error (503) is only returned if the external API is unreachable and no rates have ever been cached.
+
+### Q5: "If Alice deletes her public itinerary, what happens to Bob's clone of it?"
+**Answer:** Bob's clone is completely unaffected (ITN-01, ITN-21, A-31). When Bob clones the itinerary, we perform a deep copy with new MongoDB ObjectIds for all days, activities, budgets, and transport costs. The original author's name and ID are captured in `clonedFrom: { itineraryId, authorId, authorName, title }` at the moment of cloning, preserving attribution permanently even if Alice deletes her account or itinerary. Furthermore, image files on disk are reference-counted: deleting the original itinerary only unlinks an image if no clone references its URL, so Bob's cloned images never break with 404s.
+
+### Q6: "Why are some endpoints under `/api/itineraries` while others are under `/api/activities`, `/api/budgets`, and `/api/transport-costs`?"
+**Answer:** This strictly follows the endpoint contract specified in PDF §8.8 and `team-work-plan.pdf`. Creating a day, activity, or budget requires the parent context (`POST /api/itineraries/:id/days/:dayId/activities`), but modifying or deleting individual items uses top-level REST resource identifiers (`PATCH /api/activities/:id`). We resolve the parent itinerary using multikey indexes on the embedded `_id` fields.
+
+### Q7: "How is content moderation handled for itineraries?"
+**Answer:** Itineraries include an `isHidden` boolean flag. In public searches and detail views, `isHidden: true` items are excluded. Admins can moderate content using `setHidden()` and `deleteByAdmin()`, satisfying `docs/contracts/content-moderation.md` and GEN-10.

@@ -8,24 +8,25 @@
 
 | Sheet | Columns | ID field | Foreign keys | Rows |
 |---|---|---|---|---|
-| Airports.csv | `iata_code`, `name`, `city_id`, `country_code` | `iata_code` | `city_id` -> Cities.csv.`city_id`, `country_code` -> Countries.csv.`code` | 7 |
-| Attractions.csv | `attraction_id`, `name`, `city_id` | `attraction_id` | `city_id` -> Cities.csv.`city_id` | 7 |
-| Cities.csv | `city_id`, `name`, `country_code` | `city_id` | `country_code` -> Countries.csv.`code` | 7 |
+| Airports.csv | `iata_code`, `name`, `city_id`, `country_code`, `time_zone` | `iata_code` | `city_id` -> Cities.csv.`city_id`, `country_code` -> Countries.csv.`code` | 8 |
+| Attractions.csv | `attraction_id`, `name`, `city_id` | `attraction_id` | `city_id` -> Cities.csv.`city_id` | 8 |
+| Cities.csv | `city_id`, `name`, `country_code` | `city_id` | `country_code` -> Countries.csv.`code` | 8 |
 | Countries.csv | `code`, `name`, `currency` | `code` | none | 8 |
 
-## Airports.csv (7 rows)
+## Airports.csv (8 rows)
 
-| iata_code | name | city_id | country_code |
-|---|---|---|---|
-| CAI | Cairo International Airport | cairo | EG |
-| DXB | Dubai International Airport | dubai | AE |
-| LHR | Heathrow Airport | london | GB |
-| JFK | John F. Kennedy International Airport | new_york | US |
-| CDG | Charles de Gaulle Airport | paris | FR |
-| HND | Haneda Airport | tokyo | JP |
-| RUH | King Khalid International Airport | riyadh | SA |
+| iata_code | name | city_id | country_code | time_zone |
+|---|---|---|---|---|
+| CAI | Cairo International Airport | cairo | EG | Africa/Cairo |
+| DXB | Dubai International Airport | dubai | AE | Asia/Dubai |
+| LHR | Heathrow Airport | london | GB | Europe/London |
+| JFK | John F. Kennedy International Airport | new_york | US | America/New_York |
+| CDG | Charles de Gaulle Airport | paris | FR | Europe/Paris |
+| HND | Haneda Airport | tokyo | JP | Asia/Tokyo |
+| RUH | King Khalid International Airport | riyadh | SA | Asia/Riyadh |
+| FRA | Frankfurt Airport | frankfurt | DE | Europe/Berlin |
 
-## Attractions.csv (7 rows)
+## Attractions.csv (8 rows)
 
 | attraction_id | name | city_id |
 |---|---|---|
@@ -36,8 +37,9 @@
 | att-5 | Louvre Museum | paris |
 | att-6 | Senso-ji Temple | tokyo |
 | att-7 | Kingdom Centre Tower (Sky Bridge) | riyadh |
+| att-8 | Römerberg | frankfurt |
 
-## Cities.csv (7 rows)
+## Cities.csv (8 rows)
 
 | city_id | name | country_code |
 |---|---|---|
@@ -48,6 +50,7 @@
 | paris | Paris | FR |
 | tokyo | Tokyo | JP |
 | riyadh | Riyadh | SA |
+| frankfurt | Frankfurt | DE |
 
 ## Countries.csv (8 rows)
 
@@ -66,11 +69,11 @@
 
 - Unique ID fields and resolving foreign keys: all pass.
 - Every airport's country_code matches its city's country_code: yes.
-- Countries with no city: `DE`.
+- Countries with no city: none.
 - Cities with no entry in Airports.csv: none.
 - Cities with no entry in Attractions.csv: none.
 - Distinct currencies in Countries.csv: AED, EGP, EUR, GBP, JPY, SAR, USD.
-- Airports.csv has **no IANA time zone column**, although FLT-02 and GEN-06 need one (see the notes below and assumptions.md).
+- Every airport has an IANA `time_zone`: yes.
 
 <!-- END GENERATED: hand-written notes below this line are kept on rerun -->
 

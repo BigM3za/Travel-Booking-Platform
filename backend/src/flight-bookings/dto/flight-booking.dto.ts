@@ -1,0 +1,126 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsDateString,
+  IsEnum,
+  IsInt,
+  IsIn,
+  IsMongoId,
+  IsOptional,
+  IsString,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { ListQueryDto } from '../../common/dto/list-query.dto';
+import { CabinClass, PassengerType, TripType } from '../../common/enums';
+
+export class FlightBookingSegmentRequestDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  @IsMongoId()
+  flightId: string;
+
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345679' })
+  @IsMongoId()
+  cabinId: string;
+
+  @ApiPropertyOptional({ enum: CabinClass })
+  @IsOptional()
+  @IsEnum(CabinClass)
+  cabinClass?: CabinClass;
+}
+
+export class PassengerCountsDto {
+  @ApiProperty({ minimum: 1, example: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  adults: number;
+
+  @ApiPropertyOptional({ minimum: 0, default: 0, example: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  children = 0;
+
+  @ApiPropertyOptional({ minimum: 0, default: 0, example: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  infants = 0;
+}
+
+export class HoldFlightBookingDto {
+  @ApiProperty({ enum: TripType, example: TripType.ONE_WAY })
+  @IsEnum(TripType)
+  tripType: TripType;
+
+  @ApiProperty({ type: FlightBookingSegmentRequestDto, isArray: true })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => FlightBookingSegmentRequestDto)
+  segments: FlightBookingSegmentRequestDto[];
+
+  @ApiProperty({ type: PassengerCountsDto })
+  @ValidateNested()
+  @Type(() => PassengerCountsDto)
+  passengerCounts: PassengerCountsDto;
+}
+
+export class ExtraBagDto {
+  @ApiProperty({ minimum: 0.1, example: 12.5 })
+  @Type(() => Number)
+  @Min(0.1)
+  weightKg: number;
+}
+
+export class PassengerDetailsDto {
+  @ApiProperty({ enum: PassengerType, example: PassengerType.ADULT })
+  @IsEnum(PassengerType)
+  type: PassengerType;
+
+  @ApiProperty({ example: 'Mohamed Nasr' })
+  @IsString()
+  fullName: string;
+
+  @ApiProperty({ example: '1998-04-15' })
+  @IsDateString()
+  dateOfBirth: string;
+
+  @ApiProperty({ example: 'P1234567' })
+  @IsString()
+  documentNumber: string;
+
+  @ApiPropertyOptional({ type: ExtraBagDto, isArray: true })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ExtraBagDto)
+  extraBags?: ExtraBagDto[];
+}
+
+export class CompleteFlightBookingDto {
+  @ApiProperty({ type: PassengerDetailsDto, isArray: true })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => PassengerDetailsDto)
+  passengers: PassengerDetailsDto[];
+}
+
+export class FlightBookingListQueryDto extends ListQueryDto {
+  @ApiPropertyOptional({ enum: ['UPCOMING', 'PAST', 'CANCELLED', 'EXPIRED'] })
+  @IsOptional()
+  @IsIn(['UPCOMING', 'PAST', 'CANCELLED', 'EXPIRED'])
+  group?: 'UPCOMING' | 'PAST' | 'CANCELLED' | 'EXPIRED';
+}
+
+export class BookingIdParamDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  @IsMongoId()
+  id: string;
+}

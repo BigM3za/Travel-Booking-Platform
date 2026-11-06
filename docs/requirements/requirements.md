@@ -22,24 +22,24 @@ Rows per module (in sheet order): Accounts & Admin 16, Flights 20, Hotels 20, Pa
 | ACC-01 | Accounts & Admin | Guest | Low |  |
 | ACC-04 | Accounts & Admin | Registered User, Admin, Hotel Moderator, Airline Moderator | Medium | ACC-01 |
 | ACC-05 | Accounts & Admin | System | Medium | ACC-04 |
-| ACC-06 | Accounts & Admin | Any logged-in user | Medium | ACC-04, NEW-07 |
+| ACC-06 | Accounts & Admin | Any logged-in user | Medium | ACC-04,ACC-19 |
 | ACC-07a | Accounts & Admin | Admin | Low | ACC-04, ACC-14 |
 | ACC-08 | Accounts & Admin | Any logged-in user | Low | ACC-04 |
 | ACC-09 | Accounts & Admin | Any logged-in user | Low | ACC-04 |
 | ACC-10 | Accounts & Admin | Guest | Medium | ACC-04 |
 | ACC-11 | Accounts & Admin | System | Medium | ACC-04 |
-| ACC-12 | Accounts & Admin | Registered User | Medium | ACC-04, NEW-01 |
+| ACC-12 | Accounts & Admin | Registered User | Medium | ACC-04, GEN-11 |
 | ACC-13 | Accounts & Admin | Admin | Medium | ACC-04, FLT-01, HTL-01 |
 | ACC-14 | Accounts & Admin | Admin | Low | ACC-04 |
 | ACC-15 | Accounts & Admin | Admin | Medium | ACC-13, GEN-01 |
 | ACC-16 | Accounts & Admin | Admin | Low | ACC-14 |
 | ACC-17 | Accounts & Admin | Admin | Low | FLT-23, HTL-17 |
 | FLT-01 | Flights | Admin, Airline Moderator | Low | GEN-08 |
-| FLT-02 | Flights | System | Low | NEW-05 |
+| FLT-02 | Flights | System | Low | GEN-12 |
 | FLT-03 | Flights | Airline Moderator | Medium | FLT-01, FLT-02 |
 | FLT-04 | Flights | Airline Moderator | Medium | FLT-03 |
-| FLT-05 | Flights | Airline Moderator | Medium | FLT-03, FLT-04, GEN-01, NEW-02 |
-| FLT-06 | Flights | Airline Moderator | Medium | FLT-23, PAY-03, GEN-01, NEW-02 |
+| FLT-05 | Flights | Airline Moderator | Medium | FLT-03, FLT-04, GEN-01, FLT-30 |
+| FLT-06 | Flights | Airline Moderator | Medium | FLT-23, PAY-03, GEN-01, FLT-30 |
 | FLT-08 | Flights | Airline Moderator | Low | FLT-04 |
 | FLT-09 | Flights | Airline Moderator | Medium | FLT-01 |
 | FLT-11 | Flights | Guest, Registered User | High | FLT-02, FLT-03, FLT-04, FLT-22 |
@@ -48,12 +48,12 @@ Rows per module (in sheet order): Accounts & Admin 16, Flights 20, Hotels 20, Pa
 | FLT-17 | Flights | Guest, Registered User | Low | FLT-11 |
 | FLT-19 | Flights | Registered User | Medium | FLT-11, FLT-08 |
 | FLT-21 | Flights | Registered User | Low | FLT-19 |
-| FLT-22 | Flights | System | High | FLT-11, NEW-01 |
+| FLT-22 | Flights | System | High | FLT-11, GEN-11 |
 | FLT-23 | Flights | System | Medium | FLT-21, FLT-22, PAY-01, PAY-02, GEN-01 |
 | FLT-25 | Flights | Registered User | Low | FLT-23 |
 | FLT-26 | Flights | Registered User | Medium | FLT-23, FLT-09, PAY-03 |
 | FLT-29 | Flights | Airline Moderator | Low | FLT-23 |
-| HTL-01 | Hotels | Admin, Hotel Moderator | Low | GEN-08, NEW-05 |
+| HTL-01 | Hotels | Admin, Hotel Moderator | Low | GEN-08,GEN-12 |
 | HTL-02 | Hotels | Guest, Registered User | Low | HTL-01 |
 | HTL-03 | Hotels | Hotel Moderator | Low | HTL-01 |
 | HTL-04 | Hotels | Hotel Moderator | Medium | HTL-03 |
@@ -67,18 +67,18 @@ Rows per module (in sheet order): Accounts & Admin 16, Flights 20, Hotels 20, Pa
 | HTL-15 | Hotels | Guest, Registered User | Medium | HTL-11 |
 | HTL-16 | Hotels | Registered User | High | HTL-11, HTL-03, HTL-15 |
 | HTL-17 | Hotels | System | Medium | HTL-16, PAY-01, PAY-02, GEN-01 |
-| HTL-18 | Hotels | System | High | HTL-16, NEW-01 |
+| HTL-18 | Hotels | System | High | HTL-16, GEN-11 |
 | HTL-20 | Hotels | Registered User | Low | HTL-17 |
 | HTL-21 | Hotels | Registered User | Medium | HTL-17, HTL-10, PAY-03 |
 | HTL-22 | Hotels | Hotel Moderator | Low | HTL-17 |
-| HTL-23 | Hotels | Registered User | Medium | HTL-17, NEW-01 |
+| HTL-23 | Hotels | Registered User | Medium | HTL-17, GEN-11 |
 | HTL-24 | Hotels | Guest, Registered User | Low | HTL-23 |
 | PAY-01 | Payments & Policies | Registered User | High | FLT-21, HTL-16, FLT-22, HTL-18 |
 | PAY-02 | Payments & Policies | Registered User | Low | FLT-04, FLT-08, FLT-09, HTL-09, HTL-10 |
 | PAY-03 | Payments & Policies | System | Medium | PAY-01, FLT-09, HTL-10, GEN-01 |
-| ITN-01 | Itineraries | Registered User | Low | ACC-04, NEW-05 |
+| ITN-01 | Itineraries | Registered User | Low | ACC-04, GEN-12 |
 | ITN-03 | Itineraries | Registered User | Low | ITN-01 |
-| ITN-05 | Itineraries | Registered User | Medium | ITN-01, NEW-05 |
+| ITN-05 | Itineraries | Registered User | Medium | ITN-01,GEN-12 |
 | ITN-07 | Itineraries | Registered User | Medium | ITN-05 |
 | ITN-08 | Itineraries | Registered User | Medium | ITN-05 |
 | ITN-09 | Itineraries | Registered User | Medium | ITN-05 |
@@ -86,7 +86,7 @@ Rows per module (in sheet order): Accounts & Admin 16, Flights 20, Hotels 20, Pa
 | ITN-12 | Itineraries | Registered User | Medium | ITN-10, GEN-08 |
 | ITN-14 | Itineraries | Registered User | Medium | ITN-05, ITN-10, ITN-16 |
 | ITN-16 | Itineraries | Registered User | Low | ITN-05 |
-| ITN-18 | Itineraries | Registered User, System | Medium | ITN-14, ACC-09, NEW-04 |
+| ITN-18 | Itineraries | Registered User, System | Medium | ITN-14, ACC-09, PAY-04 |
 | ITN-20 | Itineraries | Registered User | Low | ITN-01 |
 | ITN-21 | Itineraries | Guest, Registered User | Medium | ITN-20 |
 | ITN-25 | Itineraries | Registered User | Medium | ITN-09, HTL-11 |
@@ -157,7 +157,7 @@ After 5 consecutive failed login attempts, the system shall lock the account for
 
 - **Module:** Accounts & Admin
 - **Actor(s):** Any logged-in user
-- **Dependencies:** ACC-04, NEW-07
+- **Dependencies:** ACC-04,ACC-19
 - **Complexity:** Medium
 
 The system shall allow a logged-in user to log out, which clears the authentication cookies and revokes the refresh token on the server. A session with no authenticated request for 30 minutes shall expire and require a new login.
@@ -211,7 +211,7 @@ The system shall restrict access to bookings and private itineraries to their ow
 
 - **Module:** Accounts & Admin
 - **Actor(s):** Registered User
-- **Dependencies:** ACC-04, NEW-01
+- **Dependencies:** ACC-04, GEN-11
 - **Complexity:** Medium
 
 The system shall allow a registered user to deactivate their own account after confirmation. Deactivation is blocked while the user has upcoming Confirmed bookings. A deactivated user cannot log in; their posts and public itineraries are hidden, and their comments and reviews are shown as "Deleted user".
@@ -285,7 +285,7 @@ The system shall allow an admin to create an airline profile and an airline mode
 
 - **Module:** Flights
 - **Actor(s):** System
-- **Dependencies:** NEW-05
+- **Dependencies:** GEN-12
 - **Complexity:** Low
 
 The system shall provide a predefined, read-only list of airports (IATA code, name, city, country, IANA time zone) loaded at setup. Flight creation and flight search shall accept only airports from this list.
@@ -312,7 +312,7 @@ The system shall allow an airline moderator to define cabin categories per fligh
 
 - **Module:** Flights
 - **Actor(s):** Airline Moderator
-- **Dependencies:** FLT-03, FLT-04, GEN-01, NEW-02
+- **Dependencies:** FLT-03, FLT-04, GEN-01, FLT-30
 - **Complexity:** Medium
 
 The system shall allow an airline moderator to edit departure/arrival times, cabin prices and cabin seat counts of their own Scheduled flights. Airports cannot be changed once the flight has any booking. Seat counts cannot be reduced below seats already booked or held. Price changes do not affect existing bookings. Any time change sends an in-app notification to passengers with Confirmed bookings.
@@ -321,7 +321,7 @@ The system shall allow an airline moderator to edit departure/arrival times, cab
 
 - **Module:** Flights
 - **Actor(s):** Airline Moderator
-- **Dependencies:** FLT-23, PAY-03, GEN-01, NEW-02
+- **Dependencies:** FLT-23, PAY-03, GEN-01, FLT-30
 - **Complexity:** Medium
 
 The system shall allow an airline moderator to cancel a Scheduled flight after confirmation. The flight becomes Cancelled and is hidden from search; all its Confirmed bookings become Cancelled with a 100% refund (PAY-03); pending seat holds are released; passengers receive an in-app notification.
@@ -402,7 +402,7 @@ The system shall show a booking summary (flight, passengers, baggage, total) bef
 
 - **Module:** Flights
 - **Actor(s):** System
-- **Dependencies:** FLT-11, NEW-01
+- **Dependencies:** FLT-11, GEN-11
 - **Complexity:** High
 
 When a user proceeds to payment, the system shall atomically reserve the requested seats only if enough remain, creating a booking in Pending Payment status held for 10 minutes. If payment does not succeed within the hold, the booking becomes Expired and the seats are released. Concurrent requests shall never result in more seats booked than available.
@@ -458,7 +458,7 @@ Flights shall have a status of Scheduled, Cancelled or Departed. A flight become
 
 - **Module:** Hotels
 - **Actor(s):** Admin, Hotel Moderator
-- **Dependencies:** GEN-08, NEW-05
+- **Dependencies:** GEN-08,GEN-12
 - **Complexity:** Low
 
 The system shall allow an admin to create a hotel profile and a hotel moderator to edit their hotel's profile (name, address, city and country, description, photos, star class, amenities).
@@ -584,7 +584,7 @@ After successful payment, the system shall set the reservation (all its rooms) t
 
 - **Module:** Hotels
 - **Actor(s):** System
-- **Dependencies:** HTL-16, NEW-01
+- **Dependencies:** HTL-16, GEN-11
 - **Complexity:** High
 
 When a user proceeds to payment, the system shall hold all selected rooms together for 10 minutes as one Pending Payment reservation. If any room overlaps a Confirmed reservation, an unexpired hold or a blocked range, the whole request is rejected and nothing is held. If payment does not succeed within the hold, the reservation becomes Expired and the rooms are released. Dates must satisfy check-out after check-in and check-in not in the past.
@@ -620,7 +620,7 @@ The system shall allow a hotel moderator to view reservations for their hotel (g
 
 - **Module:** Hotels
 - **Actor(s):** Registered User
-- **Dependencies:** HTL-17, NEW-01
+- **Dependencies:** HTL-17, GEN-11
 - **Complexity:** Medium
 
 A Confirmed reservation becomes Completed once its check-out date has passed. The system shall allow the user to submit one rating (1-5) and an optional review (max 1000 characters) per Completed reservation, regardless of the number of rooms, and later edit or delete it. The hotel's average rating is recalculated accordingly.
@@ -678,7 +678,7 @@ All flight and hotel prices, payments and refunds shall use a single platform cu
 
 - **Module:** Itineraries
 - **Actor(s):** Registered User
-- **Dependencies:** ACC-04, NEW-05
+- **Dependencies:** ACC-04, GEN-12
 - **Complexity:** Low
 
 The system shall allow a registered user to create an itinerary with a required title (max 100 characters), one or more countries selected from a predefined list and a start date; edit its title, countries and start date; and delete it after confirmation. It is private by default. When deleted, it disappears from public search, while clones previously made by other users remain unaffected.
@@ -696,7 +696,7 @@ The system shall allow a user to list their itineraries (title, countries, start
 
 - **Module:** Itineraries
 - **Actor(s):** Registered User
-- **Dependencies:** ITN-01, NEW-05
+- **Dependencies:** ITN-01,GEN-12
 - **Complexity:** Medium
 
 The system shall allow a user to add days to their itinerary and edit each day's city (selected from the predefined city list shared with hotels and airports) and notes. Days are numbered sequentially, their dates derive from the itinerary start date, and an itinerary has at most 60 days.
@@ -768,10 +768,10 @@ The system shall allow a user to add, edit and delete a transport cost entry (mo
 
 - **Module:** Itineraries
 - **Actor(s):** Registered User, System
-- **Dependencies:** ITN-14, ACC-09, NEW-04
+- **Dependencies:** ITN-14, ACC-09, PAY-04
 - **Complexity:** Medium
 
-The system shall convert all itinerary budget amounts to the user's preferred currency (from the supported currency list) using exchange rates fetched once per day from a configured public exchange-rate API and cached in the database, and show the rate date. If the API is unavailable, the last cached rates are used. Booking prices are not converted (NEW-04).
+The system shall convert all itinerary budget amounts to the user's preferred currency (from the supported currency list) using exchange rates fetched once per day from a configured public exchange-rate API and cached in the database, and show the rate date. If the API is unavailable, the last cached rates are used. Booking prices are not converted (PAY-04).
 
 #### ITN-20
 
@@ -1207,9 +1207,4 @@ The system shall allow an author to attach an itinerary to a post.
 
 - Rows parsed: Mandatory 104, Bonus 11 (total 115).
 - Duplicate IDs: none.
-- Dependency IDs that do not match any row (see assumptions.md):
-  - NEW-01, referenced by ACC-12, FLT-22, HTL-18, HTL-23
-  - NEW-02, referenced by FLT-05, FLT-06
-  - NEW-04, referenced by ITN-18
-  - NEW-05, referenced by FLT-02, HTL-01, ITN-01, ITN-05
-  - NEW-07, referenced by ACC-06
+- Dependency IDs that do not match any row: none.

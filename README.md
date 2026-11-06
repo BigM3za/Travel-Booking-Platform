@@ -73,14 +73,16 @@ cd backend
 npm run seed -- --confirm=travel_booking
 ```
 - The seed refuses to run without `--confirm=<database name>` (it must match `MONGODB_DB_NAME`) and a valid `SEED_PASSWORD`.
-- It never deletes anything. It is safe to rerun: a rerun only adds missing flight days and extends room availability.
+- It never deletes anything. It is safe to rerun:
+  - the reference data is refreshed from the official file (`$set`), so new official rows are added and official values win
+  - demo documents are only inserted when missing (`$setOnInsert`), so a rerun only adds missing flight days and extends room availability
 - It loads:
-  - the official reference datasets with their **original IDs** (countries, cities, airports, attractions), plus IANA time zones and the 7 supported currencies
+  - the official reference datasets with their **original IDs**: 8 countries, 8 cities, 8 airports (each with its official IANA `time_zone`), 8 attractions, plus the 7 supported currencies. Each city takes its airport's time zone.
   - 2 admins
   - 3 fictional airlines and 4 fictional hotels, each with one moderator
   - 3 demo users
   - rooms bookable for the next 180 days
-  - daily flights for the next 60 days
+  - daily flights for the next 60 days on 21 routes, including Frankfurt (SPX401 CAI→FRA, SPX402 FRA→CAI)
 - Demo accounts (all use `SEED_PASSWORD`):
 
   | Role | Emails |

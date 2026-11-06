@@ -22,6 +22,14 @@ Each team member owns one module, defined in docs/team-work-plan.pdf (Members 1 
 
 Never invent requirements. Record every interpretation you make in docs/requirements/assumptions.md.
 
+**Assumption numbers:**
+- New assumptions use only your own number block: Member 1 A-61 to A-99, Member 2 A-200+, Member 3 A-300+, Member 4 A-400+, Member 5 A-500+, Member 6 A-600+, Member 7 A-700+, Member 8 A-800+. Existing numbers up to A-60 stay as they are.
+- Add new entries at the end of the file. Never add placeholder or "reserved" entries for numbers that belong to someone else.
+- Before committing, check that assumptions.md has no duplicate A-numbers. Run this from the repo root in PowerShell; it must print nothing:
+  ```powershell
+  Select-String -Path docs/requirements/assumptions.md -Pattern '^### (A-\d+):' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Group-Object | Where-Object Count -gt 1 | Select-Object Name, Count
+  ```
+
 ## Team rules
 - Work only inside your member's module folder (backend/src/<module>/). If a change is needed in a shared file (app.module.ts, common/, config, main.ts) or in another member's module, STOP and tell the user, so it goes through the owner or the team leader.
 - The Atlas database is shared by 8 people. Never run the seed script, drop or delete collections, or write test data to Atlas. Only Member 1 seeds. Tests always use mongodb-memory-server.

@@ -3,7 +3,9 @@
 Every place where the Excel (authoritative), the project PDF or the work plan is ambiguous, incomplete or contradictory is recorded here with a proposed interpretation.
 
 - **Status:** `proposed` means it waits for the Team Leader (and the owning member where named). `confirmed` means agreed; it then becomes binding for the owner. `rejected` means replaced by a newer entry.
-- **Adding entries:** members add new entries at the end with the next number and never renumber existing ones.
+- **Adding entries:** members add new entries at the end of the file and never renumber existing ones. Numbers up to A-60 stay as they are.
+- **Number blocks:** new entries use only your own block: Member 1 A-61 to A-99, Member 2 A-200+, Member 3 A-300+, Member 4 A-400+, Member 5 A-500+, Member 6 A-600+, Member 7 A-700+, Member 8 A-800+. Never add placeholder or "reserved" entries for someone else's numbers.
+- **Duplicate check:** before committing, run the PowerShell one-liner in CLAUDE.md ("Sources of truth", Assumption numbers). It must print nothing.
 - **Precedence:** the Excel wins over the PDF and the work plan (CLAUDE.md, "Sources of truth").
 
 ## Team Leader decisions

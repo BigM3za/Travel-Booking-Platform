@@ -219,3 +219,33 @@ Claude Code then:
 Typecheck and build are clean, and 78 tests pass on in-memory MongoDB.
 The seed was NOT run on Atlas; the student runs it and reviews the PR.
 ================================================
+================================================
+Date: 2026-11-06
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: Team process (assumption numbering; A-56 to A-60)
+Prompt:
+New small task (Member 1, docs only). On a new branch from the latest
+develop, add an assumption-numbering rule. (1) In CLAUDE.md, under
+"Sources of truth", add: new assumptions use only your own number block
+(Member 1 A-61 to A-99, Member 2 A-200+, Member 3 A-300+, Member 4 A-400+,
+Member 5 A-500+, Member 6 A-600+, Member 7 A-700+, Member 8 A-800+;
+existing numbers up to A-60 stay); add new entries at the end and never
+add placeholder or "reserved" entries for someone else's numbers; before
+committing, check for duplicate A-numbers with a one-line PowerShell check
+shown in CLAUDE.md. (2) Add the same rule in two or three lines at the top
+of assumptions.md. (3) Add an AI log entry. (4) Commit, push, open a PR
+to develop, merge it myself and pull develop.
+Context: PR #6 collided with A-54, A-55 and A-56 (PR #5), and its fix
+added a "reserved" A-56 placeholder that duplicated PR #5's A-56 after
+the merge.
+How the output was used:
+Claude Code added the rule to CLAUDE.md ("Sources of truth") and to the
+header bullets of assumptions.md. It replaced the old "next number"
+wording, which contradicted the blocks. It tested the PowerShell check
+before documenting it: it prints nothing for the current file (57
+headings, no duplicates) and reports "A-56 2" on a copy with a duplicate
+added. Docs only; no code or tests changed. On the student's
+instruction, Claude Code merged the PR itself as the Team Leader's own
+docs-only PR; the student reviews the merged rule afterwards.
+================================================

@@ -86,25 +86,27 @@ These notes are kept when the parser is rerun.
 - These identifiers are the natural keys. Other collections store them as-is (for example `cityId: "cairo"`, `departureAirport: "CAI"`), not as ObjectIds. That makes Swagger requests readable and keeps the graders' IDs valid. The final choice is made in Phase 1 (docs/data-model.md).
 - The sheet names end in `.csv` (`Airports.csv` and so on). The `.csv` is part of the sheet name, not a file format.
 
-### Missing: airport IANA time zones (see assumptions.md A-01)
-FLT-02 requires each airport to have an IANA time zone, and GEN-06 and FLT-03 depend on it, but `Airports.csv` has no such column. Confirmed by the Team Leader (2026-10-30): the seed adds a `timezone` field from this mapping. The original columns and IDs stay unchanged.
+### Airport and city time zones (assumptions.md A-01, A-02)
+FLT-02 requires each airport to have an IANA time zone, and GEN-06 and FLT-03 depend on it. Since the 2026-11-03 update, `Airports.csv` has an official `time_zone` column (table above). The seed copies it into the airport's `timezone` field and refuses to run if any airport has a blank or invalid zone. Before that update, the zones came from a confirmed mapping (A-01), which the official values match.
 
-| iata_code | city_id | IANA time zone (confirmed) |
+Each city gets its airport's zone (`City.timezone`, A-02). Hotels and itineraries have no airport, but still need a local "today" for rules such as "check-in cannot be in the past" (HTL-11, HTL-18) and "before the check-in date" (HTL-21).
+
+| city_id | airport | IANA time zone (from the airport's `time_zone`) |
 |---|---|---|
-| CAI | cairo | Africa/Cairo |
-| DXB | dubai | Asia/Dubai |
-| LHR | london | Europe/London |
-| JFK | new_york | America/New_York |
-| CDG | paris | Europe/Paris |
-| HND | tokyo | Asia/Tokyo |
-| RUH | riyadh | Asia/Riyadh |
-
-Each city gets the same zone (`Cities.timezone`, confirmed). Hotels and itineraries have no airport, but still need a local "today" for rules such as "check-in cannot be in the past" (HTL-11, HTL-18) and "before the check-in date" (HTL-21). See assumptions.md A-02.
+| cairo | CAI | Africa/Cairo |
+| dubai | DXB | Asia/Dubai |
+| london | LHR | Europe/London |
+| new_york | JFK | America/New_York |
+| paris | CDG | Europe/Paris |
+| tokyo | HND | Asia/Tokyo |
+| riyadh | RUH | Asia/Riyadh |
+| frankfurt | FRA | Europe/Berlin |
 
 ### Supported currencies (GEN-12, ITN-18, ACC-09)
-GEN-12 requires seeding "supported currencies", but there is no currency sheet. Proposal: the supported list is the distinct `Countries.currency` values: **AED, EGP, EUR, GBP, JPY, SAR, USD** (7 codes; FR and DE share EUR). See assumptions.md A-07.
+GEN-12 requires seeding "supported currencies", but there is no currency sheet. The supported list is the distinct `Countries.currency` values: **AED, EGP, EUR, GBP, JPY, SAR, USD** (7 codes; FR and DE share EUR). PDF §5.1 (2026-11-03) confirms this. See assumptions.md A-07.
 
 ### Data quirks to be aware of
-- **Germany (`DE`) has no city, airport or attraction.** It is still a valid country for itinerary countries (ITN-01), but no itinerary day, hotel or flight can be located there with the official data.
-- Each of the 7 cities has exactly one airport and one attraction.
+- Since 2026-11-03, every country has data under it: Germany (`DE`) has Frankfurt (`frankfurt`, FRA, `att-8`). Before that, DE had no city, airport or attraction (assumptions.md A-12, now superseded).
+- Each of the 8 cities has exactly one airport and one attraction.
+- `att-8` is "Römerberg" (with an umlaut). The JSON export and the database keep it as UTF-8.
 - No requirement row uses the attractions directly. They are seeded because PDF §5.1 requires it, and they can be offered as suggestions for itinerary activities (ITN-10). See assumptions.md A-11.

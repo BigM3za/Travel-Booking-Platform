@@ -95,9 +95,9 @@ In the tables below, **Req** names the Excel IDs or assumptions behind a field. 
 | Entity | Fields | Notes |
 |---|---|---|
 | **Country** | `_id`=`code` (e.g. `EG`), `code` unique, `name`, `currency` | 8 rows. GEN-12, ITN-01. |
-| **City** | `_id`=`cityId` (e.g. `cairo`), `cityId` unique, `name`, `countryCode` → Country, `timezone` (IANA, added by the seed) | 7 rows. A-02: the hotel's local "today". Index `{countryCode, name}`. |
-| **Airport** | `_id`=`iataCode` (e.g. `CAI`), `iataCode` unique, `name`, `cityId` → City, `countryCode` → Country, `timezone` (IANA, added by the seed) | 7 rows. FLT-02, GEN-06, A-01. Index `{cityId}` (ITN-26). |
-| **Attraction** | `_id`=`attractionId` (e.g. `att-1`), `attractionId` unique, `name`, `cityId` → City | 7 rows. A-11. Index `{cityId}`. |
+| **City** | `_id`=`cityId` (e.g. `cairo`), `cityId` unique, `name`, `countryCode` → Country, `timezone` (IANA, the zone of the city's airport) | 8 rows. A-02: the hotel's local "today". Index `{countryCode, name}`. |
+| **Airport** | `_id`=`iataCode` (e.g. `CAI`), `iataCode` unique, `name`, `cityId` → City, `countryCode` → Country, `timezone` (IANA, from the official `time_zone` column) | 8 rows. FLT-02, GEN-06, A-01. Index `{cityId}` (ITN-26). |
+| **Attraction** | `_id`=`attractionId` (e.g. `att-1`), `attractionId` unique, `name`, `cityId` → City | 8 rows. A-11. Index `{cityId}`. |
 | **Currency** | `_id`=`code` (e.g. `USD`), `code` unique, `countryCodes[]` | 7 rows, derived from the distinct `Countries.currency` values (A-07). |
 
 **Why string `_id`:** the official IDs are already unique and stable, graders send them, and every other module stores them. A separate ObjectId would force a lookup on every request and invite two IDs for one record (A-43).

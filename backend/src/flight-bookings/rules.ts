@@ -106,7 +106,10 @@ export function calculateFlightPricing(
         total +
         passengers.reduce(
           (segmentTotal, passenger) =>
-            segmentTotal + (passenger.type === PassengerType.INFANT ? segment.unitFare * 0.1 : segment.unitFare),
+            segmentTotal +
+            (passenger.type === PassengerType.INFANT
+              ? roundMoney(segment.unitFare * 0.1)
+              : segment.unitFare),
           0,
         ),
       0,

@@ -47,7 +47,7 @@ export class FlightBookingsService {
 
     const now = new Date();
     const eligible = bookings
-      .map((booking) => ({ booking, group: this.resolveGroup(booking, query.group, now) }))
+      .map((booking) => ({ booking, group: this.resolveGroup(booking, query.group, query.status, now) }))
       .filter((entry): entry is { booking: BookingRead; group: BookingGroup | 'EXPIRED' } => entry.group !== null);
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
@@ -74,7 +74,7 @@ export class FlightBookingsService {
       throw new NotFoundException({ code: 'FLIGHT_BOOKING_NOT_FOUND', message: 'Flight booking not found' });
     }
 
-    const group = this.resolveGroup(booking, undefined, new Date()) ?? 'EXPIRED';
+    const group = this.resolveGroup(booking, undefined, undefined, new Date()) ?? 'EXPIRED';
     return {
       ...this.toListItem(booking, group),
       passengerCounts: booking.passengerCounts,
@@ -94,9 +94,12 @@ export class FlightBookingsService {
   private resolveGroup(
     booking: BookingRead,
     requested: FlightBookingListQueryDto['group'] | undefined,
+    requestedStatus: FlightBookingListQueryDto['status'] | undefined,
     now: Date,
   ): BookingGroup | 'EXPIRED' | null {
-    if (requested === 'EXPIRED') return booking.status === BookingStatus.EXPIRED ? 'EXPIRED' : null;
+    if (requestedStatus === BookingStatus.EXPIRED) {
+      return booking.status === BookingStatus.EXPIRED ? 'EXPIRED' : null;
+    }
     const group = groupFlightBooking(booking, now);
     return requested ? (group === requested ? group : null) : group;
   }

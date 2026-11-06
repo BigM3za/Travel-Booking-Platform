@@ -170,3 +170,82 @@ login. Claude Code then wrote:
 73 tests pass (FXRatesAPI always faked; no test touches Atlas). The
 student runs fx:check against the real API and reviews the PR.
 ================================================
+================================================
+Date: 2026-11-06
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-12, FLT-02, A-01, A-02, A-03, A-04, A-07, A-12, A-19, A-57
+Prompt:
+Context: on 2026-11-03 the instructors updated the project description
+PDF, the requirements Excel and the reference datasets. I replaced
+Software_Project.pdf, Final_ SP1_Reviewed_Requirements.xlsx and
+Mock Data.xlsx with the new versions (uncommitted on develop). Don't read
+backend/.env. Verify my findings and report anything I missed:
+Airports.csv has an official time_zone column matching A-01; new city
+frankfurt, airport FRA (Europe/Berlin) and attraction att-8; the Excel has
+the same 115 IDs and the NEW-01..NEW-07 dependencies are replaced with
+real IDs; the PDF removes ACC-03 and BLG-11, fixes several ID labels and
+adds the provider deactivate/reactivate endpoints.
+Tasks: (1) branch feature/GEN-12-official-reference-data from develop with
+the 3 files; (2) rerun parse_excel.py and diff the old and new PDF and
+Excel; (3) seed: airport time zones from the official column (same field
+name, clear error if missing), city zones from their airport, reference
+data refreshed with $set on every run, demo data keeps $setOnInsert, no
+deletes, FRA on one or two demo routes with no duplicates on rerun, and
+tests for the counts, the official zones and an idempotent rerun;
+(4) docs: assumptions A-01, A-02, A-03, A-12, A-19, a new entry for the
+update, the superseded work-plan line, traceability, README; (5)
+typecheck, tests, AI log, explanation, small commits, push, PR to develop.
+Don't run the seed on Atlas; give me the command and expected output.
+Plan review feedback: A-56 is reserved for Member 7's PR #5, so the new
+entry is A-57 and this branch must not create or reference A-56.
+How the output was used:
+Claude Code diffed the workbooks cell by cell against git history and the
+PDFs as text. It confirmed the student's findings and reported what was
+missed:
+- ITN-18's requirement text also changed (NEW-04 -> PAY-04).
+- NEW-02 became FLT-30, not GEN-01 as A-03 guessed.
+- PDF §5.1 now confirms A-07 (supported currencies).
+- /airports was labelled FLT-03, FLT-11 in the old PDF.
+- GET /api/users/me is still labelled ACC-11.
+Claude Code then:
+- regenerated the requirement and reference files; the parser now checks
+  the time_zone column
+- changed the seed to read the official zones (stopping before any write
+  if one is blank or invalid), derive city zones, refresh reference data
+  with $set and add SPX401/SPX402 CAI<->FRA
+- updated the seed and e2e tests
+- wrote A-57 and the other doc updates
+Typecheck and build are clean, and 78 tests pass on in-memory MongoDB.
+The seed was NOT run on Atlas; the student runs it and reviews the PR.
+================================================
+================================================
+Date: 2026-11-06
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: Team process (assumption numbering; A-56 to A-60)
+Prompt:
+New small task (Member 1, docs only). On a new branch from the latest
+develop, add an assumption-numbering rule. (1) In CLAUDE.md, under
+"Sources of truth", add: new assumptions use only your own number block
+(Member 1 A-61 to A-99, Member 2 A-200+, Member 3 A-300+, Member 4 A-400+,
+Member 5 A-500+, Member 6 A-600+, Member 7 A-700+, Member 8 A-800+;
+existing numbers up to A-60 stay); add new entries at the end and never
+add placeholder or "reserved" entries for someone else's numbers; before
+committing, check for duplicate A-numbers with a one-line PowerShell check
+shown in CLAUDE.md. (2) Add the same rule in two or three lines at the top
+of assumptions.md. (3) Add an AI log entry. (4) Commit, push, open a PR
+to develop, merge it myself and pull develop.
+Context: PR #6 collided with A-54, A-55 and A-56 (PR #5), and its fix
+added a "reserved" A-56 placeholder that duplicated PR #5's A-56 after
+the merge.
+How the output was used:
+Claude Code added the rule to CLAUDE.md ("Sources of truth") and to the
+header bullets of assumptions.md. It replaced the old "next number"
+wording, which contradicted the blocks. It tested the PowerShell check
+before documenting it: it prints nothing for the current file (57
+headings, no duplicates) and reports "A-56 2" on a copy with a duplicate
+added. Docs only; no code or tests changed. On the student's
+instruction, Claude Code merged the PR itself as the Team Leader's own
+docs-only PR; the student reviews the merged rule afterwards.
+================================================

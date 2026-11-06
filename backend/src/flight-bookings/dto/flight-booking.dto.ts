@@ -14,7 +14,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ListQueryDto } from '../../common/dto/list-query.dto';
-import { CabinClass, PassengerType, TripType } from '../../common/enums';
+import { BookingStatus, CabinClass, PassengerType, TripType } from '../../common/enums';
 
 export class FlightBookingSegmentRequestDto {
   @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
@@ -113,10 +113,15 @@ export class CompleteFlightBookingDto {
 }
 
 export class FlightBookingListQueryDto extends ListQueryDto {
-  @ApiPropertyOptional({ enum: ['UPCOMING', 'PAST', 'CANCELLED', 'EXPIRED'] })
+  @ApiPropertyOptional({ enum: ['UPCOMING', 'PAST', 'CANCELLED'] })
   @IsOptional()
-  @IsIn(['UPCOMING', 'PAST', 'CANCELLED', 'EXPIRED'])
-  group?: 'UPCOMING' | 'PAST' | 'CANCELLED' | 'EXPIRED';
+  @IsIn(['UPCOMING', 'PAST', 'CANCELLED'])
+  group?: 'UPCOMING' | 'PAST' | 'CANCELLED';
+
+  @ApiPropertyOptional({ enum: [BookingStatus.EXPIRED] })
+  @IsOptional()
+  @IsEnum(BookingStatus)
+  status?: BookingStatus.EXPIRED;
 }
 
 export class BookingIdParamDto {

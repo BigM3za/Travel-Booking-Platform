@@ -113,7 +113,7 @@ const business = (seatsTotal: number, price: number): DemoCabin => ({
   maxBagKg: 32,
 });
 
-/** Daily routes between all 7 official airports. */
+/** Daily routes between all 8 official airports. */
 export const DEMO_ROUTES: DemoRoute[] = [
   { airline: 'SPX', flightNumber: 'SPX101', from: 'CAI', to: 'DXB', departs: '08:00', durationMinutes: 210, cabins: [economy(30, 180), business(8, 520)] },
   { airline: 'SPX', flightNumber: 'SPX102', from: 'DXB', to: 'CAI', departs: '14:00', durationMinutes: 225, cabins: [economy(30, 180), business(8, 520)] },
@@ -123,6 +123,10 @@ export const DEMO_ROUTES: DemoRoute[] = [
   { airline: 'SPX', flightNumber: 'SPX202', from: 'LHR', to: 'CAI', departs: '17:00', durationMinutes: 290, cabins: [economy(30, 320), business(8, 1100)] },
   { airline: 'SPX', flightNumber: 'SPX301', from: 'CAI', to: 'RUH', departs: '07:00', durationMinutes: 150, cabins: [economy(30, 150), business(6, 450)] },
   { airline: 'SPX', flightNumber: 'SPX302', from: 'RUH', to: 'CAI', departs: '12:00', durationMinutes: 155, cabins: [economy(30, 150), business(6, 450)] },
+  // Frankfurt (FRA, Europe/Berlin) was added to the official data on 2026-11-03. New flight numbers, so a
+  // rerun on an already seeded database only adds these routes and never changes existing flights.
+  { airline: 'SPX', flightNumber: 'SPX401', from: 'CAI', to: 'FRA', departs: '09:00', durationMinutes: 260, cabins: [economy(30, 280), business(8, 900)] },
+  { airline: 'SPX', flightNumber: 'SPX402', from: 'FRA', to: 'CAI', departs: '15:30', durationMinutes: 245, cabins: [economy(30, 280), business(8, 900)] },
   { airline: 'FGA', flightNumber: 'FGA11', from: 'DXB', to: 'LHR', departs: '09:00', durationMinutes: 450, cabins: [economy(40, 420), business(10, 1600)] },
   { airline: 'FGA', flightNumber: 'FGA12', from: 'LHR', to: 'DXB', departs: '21:00', durationMinutes: 420, cabins: [economy(40, 420), business(10, 1600)] },
   { airline: 'FGA', flightNumber: 'FGA21', from: 'DXB', to: 'HND', departs: '02:30', durationMinutes: 570, cabins: [economy(40, 650), business(10, 2400)] },

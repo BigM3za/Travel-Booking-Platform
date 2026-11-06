@@ -23,7 +23,7 @@ export class Airport {
   @Prop({ type: String, required: true, ref: 'Country' })
   countryCode: string;
 
-  /** IANA zone, added by the seed (A-01), e.g. "Africa/Cairo". Used for every local flight time. */
+  /** IANA zone from the official Airports.csv `time_zone` column (A-01), e.g. "Africa/Cairo". Used for every local flight time. */
   @Prop({ type: String, required: true })
   timezone: string;
 }

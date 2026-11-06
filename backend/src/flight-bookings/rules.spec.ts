@@ -71,6 +71,21 @@ describe('flight booking rules', () => {
     ).toEqual({ fareTotal: 945, baggageTotal: 30, total: 975, currency: 'USD' });
   });
 
+  it('rounds each infant fare per segment (A-42)', () => {
+    expect(
+      calculateFlightPricing(
+        [{ unitFare: 33.33 }],
+        [
+          { type: PassengerType.ADULT, extraBags: 0 },
+          { type: PassengerType.ADULT, extraBags: 0 },
+          { type: PassengerType.INFANT, extraBags: 0 },
+          { type: PassengerType.INFANT, extraBags: 0 },
+        ],
+        0,
+      ),
+    ).toEqual({ fareTotal: 73.32, baggageTotal: 0, total: 73.32, currency: 'USD' });
+  });
+
   it('groups bookings according to A-36', () => {
     const now = new Date('2026-11-01T00:00:00Z');
     const dates = {

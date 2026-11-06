@@ -66,7 +66,7 @@ describe('Flight bookings read endpoints (FLT-21, FLT-25)', () => {
     );
 
     const expired = await t.http
-      .get('/api/flight-bookings?group=EXPIRED')
+      .get('/api/flight-bookings?status=EXPIRED')
       .set(...asUser(alice))
       .expect(200);
     expect(expired.body).toMatchObject({ total: 1, totalPages: 1 });

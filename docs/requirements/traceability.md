@@ -9,6 +9,7 @@ This is the live checklist of every requirement ID in the official Excel (`Final
 - Work plan v2 (`docs/team-work-plan.pdf`, 2026-10-30) matches this file: it uses the Excel IDs, the owners and the endpoints listed here.
 - Phase 1 (2026-10-30): the schemas for every entity exist (`docs/data-model.md`, `backend/src/*/schemas/`). Statuses stay `Not started` until each owner builds and tests the endpoints.
 - Phase 2 (2026-10-30): the NestJS skeleton, shared conventions ([api-conventions.md](../contracts/api-conventions.md)), seed and test setup exist. GEN-12 is done; GEN-02, GEN-05, GEN-13, ACC-18 and FLT-02 are in progress.
+- Official update (2026-11-03, applied 2026-11-06): the instructors updated the PDF, the Excel and the reference datasets (assumptions.md A-57). The seed now uses the official airport time zones and the Frankfurt rows. The same 115 IDs, with no status changes.
 - Phase 3 (2026-10-30): the shared services exist ([shared-services.md](../contracts/shared-services.md)). GEN-01, GEN-07, GEN-08 and ITN-18 are in progress, waiting on their owners' endpoints.
 
 **Status values:**
@@ -44,7 +45,7 @@ Every owner updates their own rows when they open a PR.
 | ID | Mandatory/optional | Endpoint(s) | Owner | Acceptance criteria summary | Status |
 |---|---|---|---|---|---|
 | FLT-01 | Mandatory | POST /api/airlines, GET /api/airlines/:id, PATCH /api/airlines/:id; POST /api/airlines/:id/logo (confirmed) | Member 3 | Admin creates an airline. Its assigned airline moderator edits name, code and logo (1 logo, GEN-08). | Not started |
-| FLT-02 | Mandatory | GET /api/airports | Member 3 (endpoint, confirmed) + Member 1 (seed, confirmed) | Read-only airport list (IATA code, name, city, country, IANA time zone) loaded at setup. Flight creation and search accept only these airports. | In progress (airports seeded with time zones; Member 3's GET /api/airports to come) |
+| FLT-02 | Mandatory | GET /api/airports | Member 3 (endpoint, confirmed) + Member 1 (seed, confirmed) | Read-only airport list (IATA code, name, city, country, IANA time zone) loaded at setup. Flight creation and search accept only these airports. | In progress (8 airports seeded with their official IANA time zones, 2026-11-03 data; Member 3's GET /api/airports to come) |
 | FLT-03 | Mandatory | POST /api/flights | Member 3 | Flight number, airports, departure and arrival in each airport's local time, stored in UTC. Reject identical airports, arrival not after departure (UTC), departure in the past, and a duplicate flight number for the same airline on the same departure date. | Not started |
 | FLT-04 | Mandatory | POST /api/flights/:id/cabins, PATCH /api/flights/:id/cabins/:cabinId | Member 3 | Cabins from {Economy, Premium Economy, Business, First}, each at most once per flight. Each has a seat count (integer > 0), price (> 0), free bag count and max kg per bag. | Not started |
 | FLT-05 | Mandatory | PATCH /api/flights/:id, PATCH /api/flights/:id/cabins/:cabinId | Member 3 | Edit times, cabin prices and seat counts of own Scheduled flights. Airports are locked once the flight has any booking. Seats can't go below booked + held. Price changes don't touch existing bookings. A time change notifies passengers with Confirmed bookings. | Not started |
@@ -59,7 +60,7 @@ Every owner updates their own rows when they open a PR.
 | FLT-21 | Mandatory | GET /api/flight-bookings/:id (summary before payment) | Member 4 | A summary of the flight, passengers, baggage and total is available before payment. | Done |
 | FLT-22 | Mandatory | POST /api/flight-bookings/hold | Member 4 | Atomic seat reservation, only if enough seats remain. Creates a Pending Payment booking held for 10 min. If the hold expires, the booking becomes Expired and the seats are released. Concurrent requests never oversell. | Not started |
 | FLT-23 | Mandatory | GET /api/flight-bookings/:id/e-ticket; confirmed via POST /api/payments/webhook | Member 4 (+ Member 6 payment flow) | After verified payment: Confirmed, held seats become booked, a unique reference is generated, an in-app notification is sent, and a downloadable e-ticket (PDF) is available. | Not started |
-| FLT-25 | Mandatory | GET /api/flight-bookings, GET /api/flight-bookings/:id | Member 4 | Own bookings grouped Upcoming / Past / Cancelled, with reference, flight, date, passengers, cabin and status. Full details available. | Done |
+| FLT-25 | Mandatory | GET /api/flight-bookings, GET /api/flight-bookings/:id | Member 4 | Own bookings grouped Upcoming / Past / Cancelled, with reference, flight, date, passengers, cabin and status; expired bookings are explicitly retrievable with `status=EXPIRED` (A-36, A-61, A-62, A-63). Full details available. | Done |
 | FLT-26 | Mandatory | POST /api/flight-bookings/:id/cancel | Member 4 | Cancel own Confirmed booking before departure after seeing the refund from the FLT-09 tiers. Cancelled, seats return to inventory, a refund is created (PAY-03). Blocked after departure. | In progress (Refund-tier selection and rounded refund helper exists; endpoint, inventory release, and payment refund integration remain.) |
 | FLT-29 | Mandatory | GET /api/flights/:id/bookings, GET /api/flights/:id/passengers/export | Member 4 | Moderator of the flight's airline only. Per-flight bookings (reference, passenger names, cabin, seats, status Confirmed or Cancelled), seats remaining per cabin, and a CSV passenger export. | Not started |
 | FLT-30 | Mandatory | GET /api/flights/:id, GET /api/flights/search, PATCH /api/flights/:id (status rules) | Member 3 (confirmed) | Status is Scheduled, Cancelled or Departed. A flight becomes Departed once its departure time passes. Only Scheduled flights are searchable, editable or bookable. | Not started |
@@ -102,19 +103,19 @@ Every owner updates their own rows when they open a PR.
 
 | ID | Mandatory/optional | Endpoint(s) | Owner | Acceptance criteria summary | Status |
 |---|---|---|---|---|---|
-| ITN-01 | Mandatory | POST /api/itineraries, PATCH /api/itineraries/:id, DELETE /api/itineraries/:id | Member 7 | Title (required, ≤ 100 chars), ≥ 1 country from the predefined list, start date. Private by default. Delete after confirmation; it leaves public search and other users' clones are unaffected. | Not started |
-| ITN-03 | Mandatory | GET /api/itineraries, GET /api/itineraries/:id | Member 7 | Own itineraries (title, countries, start date, days, visibility), most recently updated first. Full details available. | Not started |
-| ITN-05 | Mandatory | POST /api/itineraries/:id/days, PATCH /api/itineraries/:id/days/:dayId | Member 7 | Add days and edit each day's city (reference list) and notes. Sequential numbering; date = start date + position. At most 60 days. | Not started |
-| ITN-07 | Mandatory | DELETE /api/itineraries/:id/days/:dayId | Member 7 | Delete a day after confirmation. The remaining days are renumbered, and dates and budget totals are recalculated. | Not started |
-| ITN-08 | Mandatory | PATCH /api/itineraries/:id/days/reorder | Member 7 | Move a day. Numbering, dates and city groupings are recalculated. | Not started |
-| ITN-09 | Mandatory | POST /api/itineraries/:id/days, GET /api/itineraries/:id, GET /api/itineraries/:id/budget-summary | Member 7 (confirmed; see note below) | Every day requires a city. Consecutive days in the same city are shown as a group with its day count and budget subtotal. | Not started |
-| ITN-10 | Mandatory | POST /api/itineraries/:id/days/:dayId/activities, PATCH /api/activities/:id, DELETE /api/activities/:id | Member 7 | Activities with name, description, optional time and optional cost. | Not started |
-| ITN-12 | Mandatory | POST /api/activities/:id/images, DELETE /api/activities/:id/images/:imageId | Member 7 (+ Member 1 upload validation) | Attach and remove activity images under GEN-08 (JPG/PNG, ≤ 5 MB, ≤ 5 per activity). | Not started |
-| ITN-14 | Mandatory | POST /api/itineraries/:id/days/:dayId/budgets, PATCH /api/budgets/:id, DELETE /api/budgets/:id, GET /api/itineraries/:id/budget-summary | Member 7 | Non-negative entries per day in food, accommodation, in-city transport and activities, each in a selected currency. Totals by category and by day include activity costs (under Activities) and intercity transport (ITN-16). | Not started |
-| ITN-16 | Mandatory | POST /api/itineraries/:id/transport-costs, PATCH /api/transport-costs/:id, DELETE /api/transport-costs/:id | Member 7 | Transport cost entries: mode, from-city, to-city, amount, currency, day. | Not started |
-| ITN-18 | Mandatory | GET /api/itineraries/:id/budget-summary | Member 7 (+ Member 1 ExchangeRatesService) | All budget amounts are converted to the user's preferred currency (supported list). Rates are fetched once per day, cached in the DB, and the rate date is shown. If the API is down, the last cached rates are used. Booking prices aren't converted. | In progress (ExchangeRatesService with daily cache and stale fallback done and tested; Member 7's budget summary to come) |
-| ITN-20 | Mandatory | PATCH /api/itineraries/:id | Member 7 | Visibility Public or Private. Public itineraries appear in shared search and are read-only to others. Setting Private removes it immediately. | Not started |
-| ITN-21 | Mandatory | GET /api/itineraries/public/search, GET /api/itineraries/public/:id, POST /api/itineraries/:id/clone | Member 7 | Keyword search on title, country or city; filters by duration (min/max days) and country/city; read-only view with author, days, activities and budget. Clone: all days, activities and budgets, private, credits the author, independent of the original. | Not started |
+| ITN-01 | Mandatory | POST /api/itineraries, PATCH /api/itineraries/:id, DELETE /api/itineraries/:id | Member 7 | Title (required, ≤ 100 chars), ≥ 1 country from the predefined list, start date. Private by default. Delete after confirmation; it leaves public search and other users' clones are unaffected. | Done (auth wiring pending Member 2) |
+| ITN-03 | Mandatory | GET /api/itineraries, GET /api/itineraries/:id | Member 7 | Own itineraries (title, countries, start date, days, visibility), most recently updated first. Full details available. | Done (auth wiring pending Member 2) |
+| ITN-05 | Mandatory | POST /api/itineraries/:id/days, PATCH /api/itineraries/:id/days/:dayId | Member 7 | Add days and edit each day's city (reference list) and notes. Sequential numbering; date = start date + position. At most 60 days. | Done (auth wiring pending Member 2) |
+| ITN-07 | Mandatory | DELETE /api/itineraries/:id/days/:dayId | Member 7 | Delete a day after confirmation. The remaining days are renumbered, and dates and budget totals are recalculated. | Done (auth wiring pending Member 2) |
+| ITN-08 | Mandatory | PATCH /api/itineraries/:id/days/reorder | Member 7 | Move a day. Numbering, dates and city groupings are recalculated. | Done (auth wiring pending Member 2) |
+| ITN-09 | Mandatory | POST /api/itineraries/:id/days, GET /api/itineraries/:id, GET /api/itineraries/:id/budget-summary | Member 7 (confirmed; see note below) | Every day requires a city. Consecutive days in the same city are shown as a group with its day count and budget subtotal. | Done (auth wiring pending Member 2) |
+| ITN-10 | Mandatory | POST /api/itineraries/:id/days/:dayId/activities, PATCH /api/activities/:id, DELETE /api/activities/:id | Member 7 | Activities with name, description, optional time and optional cost. | Done (auth wiring pending Member 2) |
+| ITN-12 | Mandatory | POST /api/activities/:id/images, DELETE /api/activities/:id/images/:imageId | Member 7 (+ Member 1 upload validation) | Attach and remove activity images under GEN-08 (JPG/PNG, ≤ 5 MB, ≤ 5 per activity). | Done (auth wiring pending Member 2) |
+| ITN-14 | Mandatory | POST /api/itineraries/:id/days/:dayId/budgets, PATCH /api/budgets/:id, DELETE /api/budgets/:id, GET /api/itineraries/:id/budget-summary | Member 7 | Non-negative entries per day in food, accommodation, in-city transport and activities, each in a selected currency. Totals by category and by day include activity costs (under Activities) and intercity transport (ITN-16). | Done (auth wiring pending Member 2) |
+| ITN-16 | Mandatory | POST /api/itineraries/:id/transport-costs, PATCH /api/transport-costs/:id, DELETE /api/transport-costs/:id | Member 7 | Transport cost entries: mode, from-city, to-city, amount, currency, day. | Done (auth wiring pending Member 2) |
+| ITN-18 | Mandatory | GET /api/itineraries/:id/budget-summary | Member 7 (+ Member 1 ExchangeRatesService) | All budget amounts are converted to the user's preferred currency (supported list). Rates are fetched once per day, cached in the DB, and the rate date is shown. If the API is down, the last cached rates are used. Booking prices aren't converted. | Done (auth wiring pending Member 2) |
+| ITN-20 | Mandatory | PATCH /api/itineraries/:id | Member 7 | Visibility Public or Private. Public itineraries appear in shared search and are read-only to others. Setting Private removes it immediately. | Done (auth wiring pending Member 2) |
+| ITN-21 | Mandatory | GET /api/itineraries/public/search, GET /api/itineraries/public/:id, POST /api/itineraries/:id/clone | Member 7 | Keyword search on title, country or city; filters by duration (min/max days) and country/city; read-only view with author, days, activities and budget. Clone: all days, activities and budgets, private, credits the author, independent of the original. | Done (auth wiring pending Member 2) |
 | ITN-25 | Mandatory | GET /api/itineraries/:id/hotels | Member 5 (confirmed) | For a chosen city group: hotels available from the group's first day to the day after its last, for the guest and room counts entered, reusing HTL-11. Owner-only. | Not started |
 | ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Member 3 | One-way or round-trip search from a chosen origin to any airport in the first day's city. Outbound defaults to the start date and return to the last day's date. Reuses FLT-11/12. Owner-only. | Not started |
 
@@ -149,7 +150,7 @@ Every owner updates their own rows when they open a PR.
 | GEN-09 | Mandatory | POST /api/reports, GET /api/admin/reports | Member 8 | A registered user reports a post, comment, review or itinerary with a reason, at most once per item (unique index). | Not started |
 | GEN-10 | Mandatory | GET /api/admin/reports, PATCH /api/admin/reports/:id, DELETE /api/admin/content/:type/:id; PATCH /api/admin/content/:type/:id/hide (confirmed) | Member 8 (with Members 5 and 7 for reviews and itineraries) | Admin lists open reports and dismisses, hides or deletes. Admin can also hide or delete any post, comment, review or itinerary directly. Hidden content is visible only to its author and admins. Audit-logged. | Not started |
 | GEN-11 | Mandatory | Flight and hotel booking endpoints, payment webhook | Member 6 (confirmed; payment contract), with Member 4 | Lifecycle: Pending Payment → Confirmed → Completed, plus Pending Payment → Expired (hold timeout) and Confirmed → Cancelled. No other transitions. | Not started |
-| GEN-12 | Mandatory | Seed script; GET /api/countries, GET /api/cities?countryCode=, GET /api/currencies, GET /api/attractions?cityId= (confirmed, A-40, A-11) | Member 1 (confirmed) | Seed airports, cities, countries and supported currencies at setup, with the original IDs. | Done (seed + GET /api/countries, cities, currencies, attractions; e2e tested) |
+| GEN-12 | Mandatory | Seed script; GET /api/countries, GET /api/cities?countryCode=, GET /api/currencies, GET /api/attractions?cityId= (confirmed, A-40, A-11) | Member 1 (confirmed) | Seed airports, cities, countries and supported currencies at setup, with the original IDs. | Done (seed + GET /api/countries, cities, currencies, attractions; e2e tested; updated to the 2026-11-03 official data: 8 countries, 8 cities, 8 airports, 8 attractions, 7 currencies) |
 | GEN-13 | Mandatory | All endpoints | Member 1 (confirmed; global pipe and filter) + every member; Member 2 for password hashing | All validation, business rules and authorisation are enforced on the backend. Passwords are stored only as salted hashes. | In progress (backend validation pipe and error filter done; password hashing helper ready for Member 2) |
 | ACC-19 | Mandatory | All authenticated endpoints, GET /api/auth/me | Member 2 (confirmed) | Access and refresh tokens only in httpOnly, Secure (in production), SameSite cookies. Never in a response body. The current user comes from /auth/me. | Not started |
 | GEN-14 | Mandatory | None | Milestone 2 (frontend), all members | Information architecture and navigation. | Milestone 2 (frontend) |
@@ -196,11 +197,23 @@ These Excel IDs aren't assigned in `docs/team-work-plan.pdf`. Each was given to 
 
 ## References in the PDF or work plan that don't match the Excel
 
+Since the 2026-11-03 PDF (assumptions.md A-04, A-57), one mismatch is left:
+
 | Reference | Where | What the Excel has instead |
 |---|---|---|
-| ACC-03 | PDF §8.1 and work plan Member 2: POST /api/auth/register "ACC-01, ACC-03" | Not in the Excel. Registration rules (including consent) are all in ACC-01. |
-| BLG-11 | PDF §8.9 and work plan Member 8: GET /api/posts and GET /api/tags/:tag/posts | Not in the Excel. Tag search is BLG-08 and keyword search is BLG-09. |
-| ITN-09 on GET /api/itineraries/:id/hotels | PDF §8.8 and work plan Member 5 | The Excel's ITN-09 is day/city grouping (Member 7). The itinerary hotel search is ITN-25. |
-| ACC-11 on GET /api/auth/me and GET /api/users/me | PDF §8.1 | The Excel's ACC-11 is the ownership rule. Viewing your own profile has no separate ID (implied by ACC-04, ACC-09 and ACC-19). |
-| HTL-08 on PUT /api/hotels/:id/policies | PDF §8.5 | The Excel's HTL-08 is the room-status view (GET /api/hotels/:id/availability). Policies are HTL-09 and HTL-10. |
-| NEW-01, NEW-02, NEW-04, NEW-05, NEW-07 | The Excel's own Dependencies column | No such rows exist. Likely meanings are in assumptions.md A-03. |
+| ACC-11 on GET /api/users/me | PDF §8.1 | The Excel's ACC-11 is the ownership rule. Viewing your own profile has no separate ID; Swagger uses ACC-09 (with ACC-04 and ACC-19). |
+
+Fixed by the 2026-11-03 update (kept as a record):
+
+| Old reference | Where | Now |
+|---|---|---|
+| ACC-03 on POST /api/auth/register | PDF §8.1 | Removed: "ACC-01" only. ACC-03 isn't in the Excel. |
+| BLG-11 on GET /api/posts and GET /api/tags/:tag/posts | PDF §8.9 | Removed: "BLG-02, BLG-09" and "BLG-08". BLG-11 isn't in the Excel. |
+| ITN-09 on GET /api/itineraries/:id/hotels | PDF §8.8 | ITN-25. ITN-09 (day/city grouping) stays with Member 7. |
+| ACC-11 on GET /api/auth/me | PDF §8.1 | ACC-04, ACC-19. |
+| HTL-08 on PUT /api/hotels/:id/policies | PDF §8.5 | HTL-09, HTL-10. HTL-08 is the room-status view. |
+| FLT-03, FLT-11 on GET /api/airports | PDF §8.3 | FLT-02. |
+| NEW-01, NEW-02, NEW-04, NEW-05, NEW-07 | The Excel's Dependencies column | Real IDs: GEN-11, FLT-30, PAY-04, GEN-12, ACC-19 (A-03). |
+| No endpoint for provider deactivation | PDF §8.2 | `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate`, ACC-15 (A-19). |
+
+The work plan already used the Excel IDs for all of these (work plan v2, W-07, W-08, W-20, W-21, W-31).

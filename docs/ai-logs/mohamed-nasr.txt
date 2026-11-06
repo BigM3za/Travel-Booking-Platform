@@ -1,4 +1,4 @@
-================================================
+=========================================
 Date: 2026-10-31
 Student: Mohamed Nasr
 Tool: GitHub Copilot CLI (plan mode)
@@ -8,7 +8,7 @@ Prompt:
 Read CLAUDE.md, docs/team-work-plan.pdf, docs/requirements/traceability.md, docs/requirements/assumptions.md, docs/data-model.md and docs/contracts/cabin-inventory.md. I am Mohamed Nasr, Member 4 (Flight booking). My scope is exactly the Member 4 section of the work plan and my rows in traceability.md. Work only inside my module folder. List my mandatory requirements with acceptance criteria, ask me about anything unclear, show 2 seat-hold approaches with trade-offs, and wait for my OK before coding.
 
 How the output was used:
-I used this to get a plan before any code. I checked the plan against my own list: atomic hold, round trip in one transaction, infants take no seat, 10 minute pending payment, expiry job, only scheduled flights of active airlines, stay inside my module, and the 20 parallel / 5 seat test. For its questions I picked the separate hold + details flow (matches A-20 and booking-states.md), member4_only so I don't touch other people's files, and using the draft contracts for now. I picked the transaction approach because then a round trip either works fully or not at all. [CONFIRM: I also asked it to add the airline-active check, small PRs, no new packages and only staging my own files.] I did not pick autopilot because I wanted to read every change.
+I used this to get a plan before any code. I checked the plan against my own list: atomic hold, round trip in one transaction, infants take no seat, 10 minute pending payment, expiry job, only scheduled flights of active airlines, stay inside my module, and the 20 parallel / 5 seat test. For its questions I picked the separate hold + details flow (matches A-20 and booking-states.md), member4_only so I don't touch other people's files, and using the draft contracts for now. I picked the transaction approach because then a round trip either works fully or not at all. I also asked it to add the airline-active check, small PRs, no new packages and only staging my own files. I did not pick autopilot because I wanted to read every change.
 ================================================
 Date: 2026-10-31
 Student: Mohamed Nasr
@@ -22,7 +22,7 @@ How the output was used:
 I used this because Member 3 and 6 haven't merged their parts yet, so I couldn't build the hold. I kept the DTOs, the rules, the tests and the contract names file. I did NOT accept the first pricing test because it said 990, but by FLT-12 it should be 945 (450 adult + 450 child + 45 infant) and 975 with the bag, so I made it fix that. I also didn't accept the DOB test because it was failing for the wrong reason (there was no adult in it), so I made it add one. I asked for the DTO tests to check the exact fields and use fake names. It didn't write any seat counters or payment stuff.
 ===============================================
 
-================================================
+=========================================
 Date: 2026-11-02
 Student: Mohamed Nasr
 Tool: GitHub Copilot CLI
@@ -31,4 +31,24 @@ Prompt:
 Implement the Member 4 flight-bookings Mongoose/module read slice on a new feature branch from the current passenger-rules branch. Add owner-only GET /api/flight-bookings and GET /api/flight-bookings/:id, reuse rules.ts and existing DTOs, add Swagger decorators and mongodb-memory-server tests, then update the related assumptions, traceability and explanation documentation.
 How the output was used:
 I reviewed and accepted the implementation on feature/FLT-25-flight-booking-list. It added the owner-scoped service and controller, response DTOs, authentication extraction, grouped/paginated list behavior, owner-safe detail projection, and an in-memory e2e suite. The build passed and the targeted flight-bookings tests passed; the generated test artifacts were removed before committing.
+================================================
+Date: 2026-11-06
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI
+Related Requirement: FLT-12, A-42, A-58, A-59, A-60
+
+Prompt:
+I'm Member 4. Team Leader requested changes on PR #6 (branch feature/FLT-12-passenger-rules-pricing). Please plan the fixes for the 3 blockers below. Stay on that branch and do not touch the feature/FLT-25 branch. Only change backend/src/flight-bookings/ and my own docs. No new packages. Do not push or commit until I approve.
+
+1. Sync: merge origin/develop into this branch. In docs/requirements/assumptions.md keep every entry already on develop (A-54 Exchange-rate details, A-55 Stored image files, A-56 reserved for another PR, A-57 official update). Move my three entries to the end of the file, after A-57, and renumber them: cabin inventory adapter -> A-58, payment adapter -> A-59, extra bags once per booking -> A-60. Then search the whole repo for any reference to my old numbers (A-54, A-55, A-56) in my code and docs and update only the ones that mean my entries. Verify each A-number heading appears exactly once.
+
+2. Rounding (A-42): in backend/src/flight-bookings/rules.ts, calculateFlightPricing must use roundMoney(segment.unitFare * 0.1) for each infant on each segment instead of rounding only the grand total. Use the existing shared roundMoney helper. Add a test in rules.spec.ts first and show me it fails before the fix: one segment at 33.33, 2 adults and 2 infants, expecting fareTotal 73.32 (66.66 + 3.33 + 3.33). Do not change the expected value to make the test pass.
+
+3. AI log (docs/ai-logs/mohamed-nasr.txt): do NOT decide this one yourself. Show me the first entry's [CONFIRM: ...] line and ask me whether I really gave those instructions. Then, according to my answer, either remove only the marker or delete the sentence. Also fix the second entry's closing line from "47 =" to "48 =". Do not add any prompts or claims that did not happen.
+
+After the plan, run npm test -- src/flight-bookings and npx tsc --noEmit, and show me the git diff --stat before any commit. Use two commits: one for the rounding code and test, one for the docs.
+
+How the output was used:
+The per-infant rounding regression test was added first and initially failed with 73.33, then the implementation was fixed using the shared roundMoney helper and the test passed at 73.32. The Member 4 assumption entries were moved after A-57 and renumbered A-58, A-59 and A-60. I was asked whether I really gave the instructions in the [CONFIRM: ...] line and answered yes, so only the marker was removed. The second entry's closing separator was corrected from 47 equals signs to 48. An A-56 placeholder was added during that round and is now being removed because develop supplies the real A-56 entry. The prompt was drafted with help from Claude (claude.ai) and I pasted it into Copilot.
+
 ================================================

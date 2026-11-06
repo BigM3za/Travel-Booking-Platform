@@ -3,7 +3,9 @@
 Every place where the Excel (authoritative), the project PDF or the work plan is ambiguous, incomplete or contradictory is recorded here with a proposed interpretation.
 
 - **Status:** `proposed` means it waits for the Team Leader (and the owning member where named). `confirmed` means agreed; it then becomes binding for the owner. `rejected` means replaced by a newer entry.
-- **Adding entries:** members add new entries at the end with the next number and never renumber existing ones.
+- **Adding entries:** members add new entries at the end of the file and never renumber existing ones. Numbers up to A-60 stay as they are.
+- **Number blocks:** new entries use only your own block: Member 1 A-61 to A-99, Member 2 A-200+, Member 3 A-300+, Member 4 A-400+, Member 5 A-500+, Member 6 A-600+, Member 7 A-700+, Member 8 A-800+. Never add placeholder or "reserved" entries for someone else's numbers.
+- **Duplicate check:** before committing, run the PowerShell one-liner in CLAUDE.md ("Sources of truth", Assumption numbers). It must print nothing.
 - **Precedence:** the Excel wins over the PDF and the work plan (CLAUDE.md, "Sources of truth").
 
 ## Team Leader decisions
@@ -17,32 +19,35 @@ Every place where the Excel (authoritative), the project PDF or the work plan is
 | 2026-10-30 | `docs/team-work-plan.pdf` will be regenerated outside the repo workflow from the W-list below. The PDF isn't edited here. | W-01 to W-35 |
 | 2026-10-30 | Work plan v2 (commit 9de32e2) is merged into `develop` and applies W-01 to W-35. | W-list applied |
 | 2026-10-30 | Confirmed endpoints: `POST /api/auth/refresh` and `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate` (Member 2); `POST /api/airlines/:id/logo` (Member 3); `POST /api/hotels/:id/images` and `DELETE /api/hotels/:id/images/:imageId` (Member 5); `PATCH /api/admin/content/:type/:id/hide` (Member 8); `GET /api/countries`, `/api/cities`, `/api/currencies`, `/api/attractions` (Member 1). | A-11, A-15, A-19, A-32, A-40 confirmed |
+| 2026-11-06 | The instructors' 2026-11-03 update (project PDF, requirements Excel, reference datasets) is adopted. The seed takes airport time zones from the official `time_zone` column and refreshes the reference data on every run. | A-57; A-01, A-07, A-19 confirmed by the official files; A-02 extended; A-03 resolved; A-04 mostly resolved; A-12 superseded |
 | 2026-10-30 | Every other `proposed` entry is the working interpretation for the data model and implementation. Owners may challenge one in their first PR; they must not silently do something else. | All remaining `proposed` entries |
 
 Entries still marked `proposed` are the working interpretation (decision of 2026-10-30) until the Team Leader or the owning member confirms or replaces them.
 
 ## Reference data
 
-### A-01: Airports have no IANA time zone column
-- **Sources:** FLT-02, FLT-03, GEN-06, Mock Data.xlsx `Airports.csv`
-- **Ambiguity:** FLT-02 says each airport has an IANA time zone, but the official dataset only has `iata_code, name, city_id, country_code`.
-- **Interpretation:** the seed adds a `timezone` field to each airport and leaves the original columns and IDs unchanged. The mapping: CAI Africa/Cairo, DXB Asia/Dubai, LHR Europe/London, JFK America/New_York, CDG Europe/Paris, HND Asia/Tokyo, RUH Asia/Riyadh.
+### A-01: Airport IANA time zones (now an official column)
+- **Sources:** FLT-02, FLT-03, GEN-06, PDF §5.1, Mock Data.xlsx `Airports.csv`
+- **Ambiguity (until 2026-11-03):** FLT-02 says each airport has an IANA time zone, but the official dataset only had `iata_code, name, city_id, country_code`.
+- **Interpretation:** each airport is stored with a `timezone` field (the schema field name is unchanged), and the original columns and IDs stay unchanged. Our mapping was CAI Africa/Cairo, DXB Asia/Dubai, LHR Europe/London, JFK America/New_York, CDG Europe/Paris, HND Asia/Tokyo, RUH Asia/Riyadh.
+- **Update (2026-11-03):** the official `Airports.csv` now has a `time_zone` column, and PDF §5.1 says "each airport includes its IANA time zone". The official values match our mapping for all 7 airports, and the new FRA is Europe/Berlin. The seed now copies `time_zone` into `timezone` and has no hard-coded mapping. It refuses to run, before writing anything, if an airport has a blank or invalid zone. See A-57.
 - **Owner:** Member 1 (seed), Member 3 (use)
-- **Status:** confirmed (Team Leader, 2026-10-30)
+- **Status:** confirmed (Team Leader, 2026-10-30), and confirmed by the official data (2026-11-03)
 
 ### A-02: Hotels and itineraries need a local "today"
 - **Sources:** HTL-11, HTL-18, HTL-21, HTL-23, ITN-05
 - **Ambiguity:** "check-in not in the past", "before the check-in date" and "after the check-out date" need a calendar date in some time zone. Hotels have no time zone in the data.
-- **Interpretation:** the seed also gives each city the same IANA `timezone` as its airport (table in reference-data.md). Hotel stay dates are calendar dates (stored as UTC midnight, `YYYY-MM-DD` in the API). "Today" for a hotel is today's date in its city's time zone.
+- **Interpretation:** the seed also gives each city the same IANA `timezone` as its airport, taken from the airport's official `time_zone` (table in reference-data.md). Every official city has exactly one airport. The new city `frankfurt` (DE) gets Europe/Berlin from FRA. The seed refuses to run if a city has no airport, or has airports in different zones. Hotel stay dates are calendar dates (stored as UTC midnight, `YYYY-MM-DD` in the API). "Today" for a hotel is today's date in its city's time zone.
 - **Owner:** Member 1 (seed), Members 5 and 6
-- **Status:** confirmed (Team Leader, 2026-10-30)
+- **Status:** confirmed (Team Leader, 2026-10-30). Frankfurt added 2026-11-03 (A-57).
 
 ### A-07: Meaning of "supported currencies"
 - **Sources:** GEN-12, ACC-09, ITN-14, ITN-16, ITN-18
 - **Ambiguity:** GEN-12 requires seeding "supported currencies", but the reference data has no currency sheet.
 - **Interpretation:** the supported list is the distinct `Countries.currency` values: AED, EGP, EUR, GBP, JPY, SAR, USD. The preferred currency (ACC-09), the budget entry currency (ITN-14, ITN-16) and the display currency (ITN-18) must come from this list; any other code gets a clear 400 "unsupported currency".
+- **Update (2026-11-03):** PDF §5.1 now says "the supported currencies are the currency codes listed in the Countries.csv", which is this interpretation.
 - **Owner:** Member 1 (seed and ExchangeRatesService), Members 2 and 7
-- **Status:** proposed
+- **Status:** confirmed by the official PDF (2026-11-03)
 
 ### A-11: Attractions are seeded but no requirement uses them
 - **Sources:** PDF §5.1, Mock Data.xlsx `Attractions.csv`
@@ -51,12 +56,12 @@ Entries still marked `proposed` are the working interpretation (decision of 2026
 - **Owner:** Member 1 (seed), Member 7 (optional use)
 - **Status:** confirmed (Team Leader, 2026-10-30)
 
-### A-12: Germany (DE) has no city, airport or attraction
+### A-12: Germany (DE) has no city, airport or attraction (superseded)
 - **Sources:** Mock Data.xlsx
-- **Ambiguity:** DE is a country with no data under it.
+- **Ambiguity:** DE was a country with no data under it.
 - **Interpretation:** DE stays as is and can be selected as an itinerary country (ITN-01). Days, hotels and flights can't be in Germany with the official data. No extra German data is invented.
 - **Owner:** Member 1
-- **Status:** proposed
+- **Status:** superseded (2026-11-03). The official data now has the city `frankfurt`, the airport FRA and the attraction `att-8` in Germany, so German days, hotels and flights are possible (A-57).
 
 ### A-40: The read endpoints for countries, cities and currencies are missing
 - **Sources:** ITN-01 ("countries selected from a predefined list"), ITN-05 ("predefined city list"), ACC-09, ITN-18, HTL-01
@@ -67,21 +72,22 @@ Entries still marked `proposed` are the working interpretation (decision of 2026
 
 ## Requirement IDs
 
-### A-03: Dependency IDs NEW-01, NEW-02, NEW-04, NEW-05, NEW-07 don't exist
+### A-03: Dependency IDs NEW-01, NEW-02, NEW-04, NEW-05, NEW-07 don't exist (resolved)
 - **Sources:** the Dependencies column of ACC-06, ACC-12, FLT-02, FLT-05, FLT-06, FLT-22, HTL-01, HTL-18, HTL-23, ITN-01, ITN-05, ITN-18
-- **Ambiguity:** there are no rows with these IDs. They look like leftovers from before the sheet's IDs were renumbered.
-- **Interpretation** (inferred from the rows that reference them):
+- **Ambiguity:** there were no rows with these IDs. They looked like leftovers from before the sheet's IDs were renumbered.
+- **Resolution (2026-11-03):** the instructors replaced every NEW-xx with a real ID in the Dependencies column, and in ITN-18's requirement text ("Booking prices are not converted (PAY-04)"). Four of our five guesses were right. NEW-02 was not.
 
-  | Dangling ID | Referenced by | Most likely meaning |
-  |---|---|---|
-  | NEW-01 | ACC-12, FLT-22, HTL-18, HTL-23 | Booking lifecycle → **GEN-11** |
-  | NEW-02 | FLT-05, FLT-06 | In-app notifications → **GEN-01** |
-  | NEW-04 | ITN-18 ("Booking prices are not converted") | Single platform currency → **PAY-04** |
-  | NEW-05 | FLT-02, HTL-01, ITN-01, ITN-05 | Reference data seeding → **GEN-12** |
-  | NEW-07 | ACC-06 | httpOnly cookie tokens → **ACC-19** |
+  | Dangling ID | Referenced by | Our guess | Official replacement |
+  |---|---|---|---|
+  | NEW-01 | ACC-12, FLT-22, HTL-18, HTL-23 | GEN-11 (booking lifecycle) | **GEN-11** |
+  | NEW-02 | FLT-05, FLT-06 | GEN-01 (in-app notifications) | **FLT-30** (flight status: only Scheduled flights are searchable, editable or bookable). GEN-01 was already listed separately. |
+  | NEW-04 | ITN-18 | PAY-04 (single platform currency) | **PAY-04** |
+  | NEW-05 | FLT-02, HTL-01, ITN-01, ITN-05 | GEN-12 (reference data seeding) | **GEN-12** |
+  | NEW-07 | ACC-06 | ACC-19 (httpOnly cookie tokens) | **ACC-19** |
 
+  Nothing changes in the code. FLT-05 (schedule change) and FLT-06 (flight cancellation) were already built around FLT-30's statuses (W-13). requirements.md no longer reports any unresolved dependency.
 - **Owner:** Member 1
-- **Status:** proposed
+- **Status:** resolved by the instructors (2026-11-03)
 
 ### A-04: IDs used in the PDF or work plan that differ from the Excel
 - **Sources:** PDF §8.1, §8.5, §8.8, §8.9; work plan Members 2, 5, 8
@@ -90,6 +96,7 @@ Entries still marked `proposed` are the working interpretation (decision of 2026
   - PDF §8.8 and the work plan label `GET /api/itineraries/:id/hotels` as ITN-09, but the Excel's ITN-09 is day/city grouping; the itinerary hotel search is ITN-25.
   - PDF §8.1 labels `/auth/me` and `/users/me` as ACC-11, which is the ownership rule.
   - PDF §8.5 labels `PUT /hotels/:id/policies` as HTL-08, which is the room-status view.
+- **Update (2026-11-03):** the new PDF fixes all of these except one. ACC-03 and BLG-11 are gone. `/itineraries/:id/hotels` is ITN-25. `/auth/me` is ACC-04, ACC-19. `PUT /hotels/:id/policies` is HTL-09, HTL-10. `GET /api/airports`, which the old PDF labelled FLT-03, FLT-11, is FLT-02. **Still different:** PDF §8.1 labels `GET /api/users/me` as ACC-11. Swagger keeps ACC-09 for it.
 - **Interpretation:** Swagger summaries and commits use the Excel IDs:
   - register → ACC-01
   - tag and keyword search → BLG-08 and BLG-09
@@ -101,7 +108,7 @@ Entries still marked `proposed` are the working interpretation (decision of 2026
 
   The paths in PDF §8 don't change.
 - **Owner:** Members 2, 5, 7, 8
-- **Status:** proposed
+- **Status:** proposed. Only `GET /api/users/me` still differs from the PDF since 2026-11-03.
 
 ## Bookings, payments and inventory
 
@@ -294,8 +301,9 @@ Entries still marked `proposed` are the working interpretation (decision of 2026
   - Member 2 adds `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate`, with `type` = `airline` or `hotel`.
   - These set `isActive` on the Airline or Hotel document (a field owned by Members 3 and 5), audit-log the action and notify the provider's moderator.
   - Search and booking (Members 3 to 6) exclude inactive providers. A moderator of an inactive provider can still log in.
+- **Update (2026-11-03):** PDF §8.2 now lists exactly these two endpoints for ACC-15 ("Here, :type is hotel or airline"). It adds that a deactivated provider is hidden from search and can't be booked, that its existing Confirmed bookings stay valid, and that affected parties get an in-app notification. This matches ACC-15 and this entry.
 - **Owner:** Member 2, with Members 3 and 5
-- **Status:** confirmed (Team Leader, 2026-10-30)
+- **Status:** confirmed (Team Leader, 2026-10-30), and confirmed by the official PDF (2026-11-03)
 
 ### A-41: Profile field formats
 - **Sources:** ACC-01, ACC-09
@@ -435,27 +443,6 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 - **Owner:** Member 1
 - **Status:** proposed
 
-### A-54: Member 3 cabin inventory adapter is not yet implemented
-- **Sources:** `docs/contracts/cabin-inventory.md`, Member 4 implementation plan
-- **Gap:** the draft contract requires Member 4 to call an exported `CabinInventoryService` for `hold`, `confirm`, `release` and `cancelBooked`, but no such service or agreed code-level export currently exists in `backend/src/flights/`.
-- **Working interpretation:** Member 4 will not update `Flight.cabins` directly and will not create a duplicate inventory implementation. The flight-bookings implementation is blocked until Member 3 exports the agreed adapter with the contract's method names and optional `ClientSession`.
-- **Owner:** Member 3 with Member 4
-- **Status:** proposed; confirm before implementation
-
-### A-55: Member 6 payment adapter is not yet implemented
-- **Sources:** `docs/contracts/booking-states.md`, Member 4 implementation plan
-- **Gap:** the draft payment contract defines `BookingPaymentAdapter`, but no code-level interface or payment adapter registration currently exists in `backend/src/payments/`.
-- **Working interpretation:** Member 4 will keep the payment integration behind a module-local adapter port and will not confirm bookings, create refunds, or fake payment callbacks. The integration step is blocked until Member 6 provides the agreed adapter contract and registration mechanism.
-- **Owner:** Member 6 with Member 4
-- **Status:** proposed; confirm before implementation
-
-### A-56: Extra-bag fees are charged once per booking
-- **Sources:** FLT-19, FLT-12, `backend/src/flight-bookings/rules.ts`
-- **Ambiguity:** FLT-19 requires baggage fees but does not explicitly say whether an extra bag on a round trip is charged once or once for each segment.
-- **Working interpretation:** an extra bag is charged once per booking. `calculateFlightPricing` computes fare per segment but calculates `baggageTotal` outside that segment loop, so the return segment does not duplicate the baggage charge. This interpretation needs confirmation for round trips.
-- **Owner:** Member 4 with Member 6
-- **Status:** proposed; confirm before implementation
-
 ### A-44: Itinerary day numbers and dates are derived, not stored
 - **Sources:** ITN-05, ITN-07, ITN-08, ITN-09
 - **Ambiguity:** how numbering, dates and city groups stay consistent after adding, deleting or moving days.
@@ -563,26 +550,84 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 - **Owner:** Member 1, Members 3, 5, 7, 8
 - **Status:** proposed
 
-### A-57: Flight booking list response shape
+### A-56: Itinerary creation and cloning are restricted to travellers
+- **Sources:** ITN-01, ITN-21, ACC-01
+- **Ambiguity:** Can platform administrators and moderators create or clone personal travel itineraries?
+- **Interpretation:**
+  - Itineraries represent personal trip plans authored by end-users.
+  - Platform administrators and airline/hotel moderators perform moderation and administrative duties (GEN-10), not end-user trip planning.
+  - Creating (`POST /api/itineraries`) or cloning (`POST /api/itineraries/:id/clone`) an itinerary is restricted to users with role `USER`. Non-travellers receive `403 Forbidden` (`TRAVELLERS_ONLY`).
+- **Owner:** Member 7
+- **Status:** proposed
+
+## Official update (2026-11-03)
+
+### A-57: The instructors' 2026-11-03 update of the description, the Excel and the reference datasets
+- **Sources:** `docs/requirements/Software_Project.pdf`, `Final_ SP1_Reviewed_Requirements.xlsx` and `Mock Data.xlsx`, all replaced on 2026-11-03
+- **What changed:**
+  - **Reference datasets:**
+    - `Airports.csv` has a new `time_zone` column. The 7 existing airports keep their IDs and match A-01.
+    - New rows: city `frankfurt` (Frankfurt, DE), airport `FRA` (Frankfurt Airport, Europe/Berlin), attraction `att-8` (Römerberg, frankfurt).
+    - Countries are unchanged. The totals are now 8 countries, 8 cities, 8 airports, 8 attractions and 7 currencies.
+  - **Requirements Excel:**
+    - The same 115 IDs (104 mandatory, 11 bonus), and no requirement text changed apart from IDs.
+    - Every NEW-xx dependency is replaced with a real ID, and ITN-18's text now says PAY-04 instead of NEW-04 (A-03).
+  - **Project PDF:**
+    - A note says the changes are highlighted.
+    - §5.1 says each airport includes its IANA time zone, and the supported currencies are the Countries.csv currency codes (A-01, A-07).
+    - §8.1 drops ACC-03 and labels `/auth/me` ACC-04, ACC-19.
+    - §8.2 adds `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate` (ACC-15) with a paragraph on their effect (A-19).
+    - §8.3 labels `/airports` FLT-02. §8.5 labels policies HTL-09, HTL-10. §8.8 labels `/itineraries/:id/hotels` ITN-25. §8.9 drops BLG-11 (A-04).
+    - Everything else is the same text, reflowed across pages.
+- **Interpretation:**
+  - The seed reads airport time zones from the official file (A-01), and each city takes its airport's zone (A-02).
+  - Reference data is refreshed with `$set` on every run, so the shared database gets the new rows and the official values. Demo data still uses `$setOnInsert`, and nothing is ever deleted.
+  - Two demo routes, SPX401 CAI→FRA and SPX402 FRA→CAI, use the new airport. They are new flight numbers, so existing flights are untouched.
+  - A-12 is superseded. The work plan's "the mock data has none" (W-03) is out of date; see the note under the work plan section.
+- **Owner:** Member 1
+- **Status:** confirmed (Team Leader, 2026-11-06)
+
+### A-58: Member 3 cabin inventory adapter is not yet implemented
+- **Sources:** `docs/contracts/cabin-inventory.md`, Member 4 implementation plan
+- **Gap:** the draft contract requires Member 4 to call an exported `CabinInventoryService` for `hold`, `confirm`, `release` and `cancelBooked`, but no such service or agreed code-level export currently exists in `backend/src/flights/`.
+- **Working interpretation:** Member 4 will not update `Flight.cabins` directly and will not create a duplicate inventory implementation. The flight-bookings implementation is blocked until Member 3 exports the agreed adapter with the contract's method names and optional `ClientSession`.
+- **Owner:** Member 3 with Member 4
+- **Status:** proposed; confirm before implementation
+
+### A-59: Member 6 payment adapter is not yet implemented
+- **Sources:** `docs/contracts/booking-states.md`, Member 4 implementation plan
+- **Gap:** the draft payment contract defines `BookingPaymentAdapter`, but no code-level interface or payment adapter registration currently exists in `backend/src/payments/`.
+- **Working interpretation:** Member 4 will keep the payment integration behind a module-local adapter port and will not confirm bookings, create refunds, or fake payment callbacks. The integration step is blocked until Member 6 provides the agreed adapter contract and registration mechanism.
+- **Owner:** Member 6 with Member 4
+- **Status:** proposed; confirm before implementation
+
+### A-60: Extra-bag fees are charged once per booking
+- **Sources:** FLT-19, FLT-12, `backend/src/flight-bookings/rules.ts`
+- **Ambiguity:** FLT-19 requires baggage fees but does not explicitly say whether an extra bag on a round trip is charged once or once for each segment.
+- **Working interpretation:** an extra bag is charged once per booking. `calculateFlightPricing` computes fare per segment but calculates `baggageTotal` outside that segment loop, so the return segment does not duplicate the baggage charge. This interpretation needs confirmation for round trips.
+- **Owner:** Member 4 with Member 6
+- **Status:** proposed; confirm before implementation
+
+### A-61: Flight booking list response shape
 - **Sources:** FLT-25, GEN-05, A-36, `backend/src/flight-bookings/dto/flight-booking.dto.ts`
 - **Ambiguity:** the requirements specify Upcoming, Past and Cancelled groups but do not define whether the API returns separate arrays or the shared pagination envelope.
-- **Interpretation:** `GET /api/flight-bookings` returns the shared pagination envelope. Each item includes a computed `group` value (`UPCOMING`, `PAST` or `CANCELLED`); the optional `group` query filters the result. `group=EXPIRED` is an explicit exception for retrieving expired bookings.
+- **Interpretation:** `GET /api/flight-bookings` returns the shared pagination envelope. Each item includes a computed `group` value (`UPCOMING`, `PAST` or `CANCELLED`); the optional `group` query filters the result. `status=EXPIRED` is the explicit exception for retrieving expired bookings.
 - **Owner:** Member 4
 - **Status:** proposed
 
-### A-58: Flight booking list pagination semantics
+### A-62: Flight booking list pagination semantics
 - **Sources:** FLT-25, GEN-05, A-36, `backend/src/flight-bookings/flight-bookings.service.ts`
 - **Ambiguity:** it is not stated whether pagination applies globally or independently inside each booking group.
 - **Interpretation:** pagination is applied globally to the eligible owner bookings before computed group labels are returned. Groups are not independently paginated.
 - **Owner:** Member 4
 - **Status:** proposed
 
-### A-59: Flight booking detail projection
+### A-63: Flight booking detail projection
 - **Sources:** FLT-21, ACC-11, `backend/src/flight-bookings/flight-bookings.service.ts`
 - **Ambiguity:** FLT-21 requires a booking summary but does not define whether sensitive stored fields should be returned to the owner.
 - **Interpretation:** `GET /api/flight-bookings/:id` returns the owner-facing summary containing flight segments, passengers, baggage, pricing, status, reference and relevant dates. Passenger document numbers, policy snapshots, policy acceptance and payment internals are omitted.
 - **Owner:** Member 4
-- **Status:** proposed
+- **Status:** proposed; confirm before implementation
 
 ---
 
@@ -591,6 +636,8 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 Exact changes for the Team Leader to make to the work plan so it matches the Excel. Each item gives the section, what the PDF says now and what it should say.
 
 **Status: applied (2026-10-30).** Work plan v2 (`docs/team-work-plan.pdf`, commit 9de32e2) applies every item below. The table is kept as the record of what changed from v1.
+
+**Superseded (2026-11-03):** W-03 made the work plan say the seed adds "an IANA time zone per airport and city (the mock data has none; A-01, A-02)". Since the 2026-11-03 update, the official `Airports.csv` has a `time_zone` column: the seed takes airport zones from it and derives city zones from the airports (A-01, A-02, A-57). The work plan PDF isn't edited in the repo; read that phrase as "airport zones come from the official data".
 
 | # | Section | Current text in the PDF | Change to |
 |---|---|---|---|

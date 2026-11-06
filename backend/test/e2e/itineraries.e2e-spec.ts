@@ -818,13 +818,13 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
     });
 
     it('ITN-21: resolves keyword search against country name and city name', async () => {
-      // Create a public itinerary whose title mentions neither "Egypt" nor "Cairo"
+      // Create a public itinerary whose title mentions neither "Egypt", "Cairo", nor "New York"
       const itRes = await t.http
         .post('/api/itineraries')
         .set(...asUser(alice))
         .send({
           title: 'Pharaonic Mysteries',
-          countries: ['EG'],
+          countries: ['EG', 'US'],
           startDate: '2026-12-10',
           visibility: Visibility.PUBLIC,
         })
@@ -834,7 +834,7 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
       await t.http
         .post(`/api/itineraries/${itinId}/days`)
         .set(...asUser(alice))
-        .send({ cityId: 'cairo' })
+        .send({ cityId: 'new_york' })
         .expect(201);
 
       // Search by Country name "Egypt" (matches reference data code EG)
@@ -843,9 +843,9 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
         .expect(200);
       expect(resCountry.body.items.some((i: { _id: string }) => i._id === itinId)).toBe(true);
 
-      // Search by City name "Cairo" (matches reference data cityId cairo)
+      // Search by City name "New York" (cityId is "new_york", so match proves City name resolution)
       const resCity = await t.http
-        .get('/api/itineraries/public/search?q=Cairo')
+        .get('/api/itineraries/public/search?q=New%20York')
         .expect(200);
       expect(resCity.body.items.some((i: { _id: string }) => i._id === itinId)).toBe(true);
 

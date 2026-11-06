@@ -120,7 +120,7 @@ export class FlightBookingListQueryDto extends ListQueryDto {
 
   @ApiPropertyOptional({ enum: [BookingStatus.EXPIRED] })
   @IsOptional()
-  @IsEnum(BookingStatus)
+  @IsIn([BookingStatus.EXPIRED])
   status?: BookingStatus.EXPIRED;
 }
 

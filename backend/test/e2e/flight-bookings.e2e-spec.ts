@@ -73,6 +73,15 @@ describe('Flight bookings read endpoints (FLT-21, FLT-25)', () => {
     expect(expired.body.items[0].group).toBe('EXPIRED');
   });
 
+  it('rejects unsupported booking status filters', async () => {
+    const response = await t.http
+      .get('/api/flight-bookings?status=CONFIRMED')
+      .set(...asUser(alice))
+      .expect(400);
+
+    expect(response.body.code).toBe('VALIDATION_FAILED');
+  });
+
   it('returns the owner summary without passenger document numbers', async () => {
     const ownerBooking = await bookings.findOne({ reference: 'FB-UPCOMING' }).lean();
     expect(ownerBooking).not.toBeNull();

@@ -441,27 +441,6 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 - **Owner:** Member 1
 - **Status:** proposed
 
-### A-54: Member 3 cabin inventory adapter is not yet implemented
-- **Sources:** `docs/contracts/cabin-inventory.md`, Member 4 implementation plan
-- **Gap:** the draft contract requires Member 4 to call an exported `CabinInventoryService` for `hold`, `confirm`, `release` and `cancelBooked`, but no such service or agreed code-level export currently exists in `backend/src/flights/`.
-- **Working interpretation:** Member 4 will not update `Flight.cabins` directly and will not create a duplicate inventory implementation. The flight-bookings implementation is blocked until Member 3 exports the agreed adapter with the contract's method names and optional `ClientSession`.
-- **Owner:** Member 3 with Member 4
-- **Status:** proposed; confirm before implementation
-
-### A-55: Member 6 payment adapter is not yet implemented
-- **Sources:** `docs/contracts/booking-states.md`, Member 4 implementation plan
-- **Gap:** the draft payment contract defines `BookingPaymentAdapter`, but no code-level interface or payment adapter registration currently exists in `backend/src/payments/`.
-- **Working interpretation:** Member 4 will keep the payment integration behind a module-local adapter port and will not confirm bookings, create refunds, or fake payment callbacks. The integration step is blocked until Member 6 provides the agreed adapter contract and registration mechanism.
-- **Owner:** Member 6 with Member 4
-- **Status:** proposed; confirm before implementation
-
-### A-56: Extra-bag fees are charged once per booking
-- **Sources:** FLT-19, FLT-12, `backend/src/flight-bookings/rules.ts`
-- **Ambiguity:** FLT-19 requires baggage fees but does not explicitly say whether an extra bag on a round trip is charged once or once for each segment.
-- **Working interpretation:** an extra bag is charged once per booking. `calculateFlightPricing` computes fare per segment but calculates `baggageTotal` outside that segment loop, so the return segment does not duplicate the baggage charge. This interpretation needs confirmation for round trips.
-- **Owner:** Member 4 with Member 6
-- **Status:** proposed; confirm before implementation
-
 ### A-44: Itinerary day numbers and dates are derived, not stored
 - **Sources:** ITN-05, ITN-07, ITN-08, ITN-09
 - **Ambiguity:** how numbering, dates and city groups stay consistent after adding, deleting or moving days.
@@ -595,6 +574,30 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
   - A-12 is superseded. The work plan's "the mock data has none" (W-03) is out of date; see the note under the work plan section.
 - **Owner:** Member 1
 - **Status:** confirmed (Team Leader, 2026-11-06)
+
+### A-56: Reserved for another PR
+- **Status:** reserved; not used by Member 4
+
+### A-58: Member 3 cabin inventory adapter is not yet implemented
+- **Sources:** `docs/contracts/cabin-inventory.md`, Member 4 implementation plan
+- **Gap:** the draft contract requires Member 4 to call an exported `CabinInventoryService` for `hold`, `confirm`, `release` and `cancelBooked`, but no such service or agreed code-level export currently exists in `backend/src/flights/`.
+- **Working interpretation:** Member 4 will not update `Flight.cabins` directly and will not create a duplicate inventory implementation. The flight-bookings implementation is blocked until Member 3 exports the agreed adapter with the contract's method names and optional `ClientSession`.
+- **Owner:** Member 3 with Member 4
+- **Status:** proposed; confirm before implementation
+
+### A-59: Member 6 payment adapter is not yet implemented
+- **Sources:** `docs/contracts/booking-states.md`, Member 4 implementation plan
+- **Gap:** the draft payment contract defines `BookingPaymentAdapter`, but no code-level interface or payment adapter registration currently exists in `backend/src/payments/`.
+- **Working interpretation:** Member 4 will keep the payment integration behind a module-local adapter port and will not confirm bookings, create refunds, or fake payment callbacks. The integration step is blocked until Member 6 provides the agreed adapter contract and registration mechanism.
+- **Owner:** Member 6 with Member 4
+- **Status:** proposed; confirm before implementation
+
+### A-60: Extra-bag fees are charged once per booking
+- **Sources:** FLT-19, FLT-12, `backend/src/flight-bookings/rules.ts`
+- **Ambiguity:** FLT-19 requires baggage fees but does not explicitly say whether an extra bag on a round trip is charged once or once for each segment.
+- **Working interpretation:** an extra bag is charged once per booking. `calculateFlightPricing` computes fare per segment but calculates `baggageTotal` outside that segment loop, so the return segment does not duplicate the baggage charge. This interpretation needs confirmation for round trips.
+- **Owner:** Member 4 with Member 6
+- **Status:** proposed; confirm before implementation
 
 ---
 

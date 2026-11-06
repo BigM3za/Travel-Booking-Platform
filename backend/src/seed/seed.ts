@@ -2,6 +2,8 @@
 //
 // Safe to rerun, and never destructive:
 //  - it never deletes or drops anything;
+//  - the official reference data is refreshed from the official file with $set on every run, so new
+//    official rows are added and official values win;
 //  - demo documents are inserted with $setOnInsert on their natural key, so existing documents
 //    (seat counters, bookings, passwords, moderators' edits) are never overwritten;
 //  - flights are created for the next 60 days, so a later rerun only adds the missing days;
@@ -20,7 +22,7 @@ import {
   FLIGHT_DAYS_AHEAD,
   ROOM_AVAILABILITY_DAYS_AHEAD,
 } from './demo-data';
-import { AIRPORT_TIMEZONES, CITY_TIMEZONES, seedReferenceData } from './reference-data.seed';
+import { buildReferenceData, CreatedTotal, seedReferenceData, timezoneMaps } from './reference-data.seed';
 
 export interface SeedOptions {
   /** Password for every demo account (from SEED_PASSWORD). */
@@ -36,7 +38,7 @@ export interface CreatedExisting {
 }
 
 export interface SeedSummary {
-  referenceData: Record<string, number>;
+  referenceData: Record<string, CreatedTotal>;
   users: CreatedExisting;
   airlines: CreatedExisting;
   hotels: CreatedExisting;
@@ -49,6 +51,13 @@ export interface SeedSummary {
  * Validates a document against its schema (including the pre-validate hooks), then inserts it only if
  * no document matches `key`. Returns the stored document's _id and whether it was created.
  */
+/** The IANA zone of an official airport or city; the demo data may only use official ones. */
+function zoneOf(zones: Map<string, string>, id: string, what: string): string {
+  const zone = zones.get(id);
+  if (!zone) throw new Error(`Seed data error: unknown ${what} "${id}" (not in the official reference data).`);
+  return zone;
+}
+
 async function insertIfMissing(
   model: Model<any>,
   key: Record<string, unknown>,
@@ -90,7 +99,7 @@ async function seedAirlines(connection: Connection, now: Date) {
   return { ids, counts };
 }
 
-async function seedHotels(connection: Connection, now: Date) {
+async function seedHotels(connection: Connection, cityZones: Map<string, string>, now: Date) {
   const Hotel = getModel(connection, 'Hotel');
   const Room = getModel(connection, 'Room');
   const ids = new Map<string, Types.ObjectId>();
@@ -119,8 +128,9 @@ async function seedHotels(connection: Connection, now: Date) {
     hotels[created ? 'created' : 'existing']++;
 
     // A-24: rooms are bookable only inside their availability ranges: today .. today + 180 days.
-    const today = dateOnlyToUtc(todayIn(CITY_TIMEZONES[h.cityId], now));
-    const until = dateOnlyToUtc(addDays(todayIn(CITY_TIMEZONES[h.cityId], now), ROOM_AVAILABILITY_DAYS_AHEAD));
+    const localToday = todayIn(zoneOf(cityZones, h.cityId, 'city'), now);
+    const today = dateOnlyToUtc(localToday);
+    const until = dateOnlyToUtc(addDays(localToday, ROOM_AVAILABILITY_DAYS_AHEAD));
 
     for (const r of h.rooms) {
       const { _id: roomId, created: roomCreated } = await insertIfMissing(
@@ -199,12 +209,18 @@ async function userDocument(
   };
 }
 
-async function seedFlights(connection: Connection, airlines: Map<string, Types.ObjectId>, now: Date): Promise<CreatedExisting> {
+async function seedFlights(
+  connection: Connection,
+  airlines: Map<string, Types.ObjectId>,
+  airportZones: Map<string, string>,
+  now: Date,
+): Promise<CreatedExisting> {
   const Flight = getModel(connection, 'Flight');
   const operations: any[] = [];
 
   for (const route of DEMO_ROUTES) {
-    const zone = AIRPORT_TIMEZONES[route.from];
+    const zone = zoneOf(airportZones, route.from, 'airport');
+    zoneOf(airportZones, route.to, 'airport');
     const firstLocalDay = todayIn(zone, now);
     for (let day = 1; day <= FLIGHT_DAYS_AHEAD; day++) {
       const departureLocalDate = addDays(firstLocalDay, day);
@@ -239,6 +255,10 @@ export async function runSeed(connection: Connection, options: SeedOptions): Pro
   const now = options.now ?? new Date();
   const log = options.log ?? (() => undefined);
 
+  // Checked before anything is written: every airport needs its official time zone (A-01).
+  const reference = buildReferenceData();
+  const zones = timezoneMaps(reference);
+
   // Indexes first, so the unique keys protect the upserts below. createIndexes() only adds indexes;
   // it never drops one (unlike syncIndexes).
   for (const name of Object.keys(ALL_SCHEMAS) as ModelName[]) {
@@ -246,13 +266,17 @@ export async function runSeed(connection: Connection, options: SeedOptions): Pro
   }
   log('Indexes ensured for all collections.');
 
-  const referenceData = await seedReferenceData(connection);
-  log(`Reference data: ${Object.entries(referenceData).map(([k, v]) => `${v} ${k}`).join(', ')}.`);
+  const referenceData = await seedReferenceData(connection, reference);
+  log(
+    `Reference data (official file, values refreshed): ${Object.entries(referenceData)
+      .map(([name, c]) => `${c.total} ${name} (${c.created} new)`)
+      .join(', ')}.`,
+  );
 
   const airlines = await seedAirlines(connection, now);
-  const hotels = await seedHotels(connection, now);
+  const hotels = await seedHotels(connection, zones.cities, now);
   const users = await seedUsers(connection, options.password, now, { airlines: airlines.ids, hotels: hotels.ids });
-  const flights = await seedFlights(connection, airlines.ids, now);
+  const flights = await seedFlights(connection, airlines.ids, zones.airports, now);
 
   const summary: SeedSummary = {
     referenceData,

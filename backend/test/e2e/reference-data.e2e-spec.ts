@@ -48,8 +48,15 @@ describe('Reference data (GEN-12, A-40) and the shared API conventions', () => {
     expect(res.body.items).toEqual([{ _id: 'att-5', attractionId: 'att-5', name: 'Louvre Museum', cityId: 'paris' }]);
   });
 
-  it('GEN-04: returns an empty list, not an error, when nothing matches', async () => {
+  it('A-02: includes Frankfurt (added to the official data on 2026-11-03) with its time zone', async () => {
     const res = await t.http.get('/api/cities?countryCode=DE').expect(200);
+    expect(res.body.items).toEqual([
+      { _id: 'frankfurt', cityId: 'frankfurt', name: 'Frankfurt', countryCode: 'DE', timezone: 'Europe/Berlin' },
+    ]);
+  });
+
+  it('GEN-04: returns an empty list, not an error, when nothing matches', async () => {
+    const res = await t.http.get('/api/cities?countryCode=ZZ').expect(200);
     expect(res.body).toMatchObject({ items: [], total: 0, totalPages: 0 });
   });
 

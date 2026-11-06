@@ -1,4 +1,4 @@
-=========================================
+================================================
 Date: 2026-10-31
 Student: Mohamed Nasr
 Tool: GitHub Copilot CLI (plan mode)
@@ -20,13 +20,14 @@ Create branch feature/FLT-12-passenger-rules-pricing from develop. Work only on 
 
 How the output was used:
 I used this because Member 3 and 6 haven't merged their parts yet, so I couldn't build the hold. I kept the DTOs, the rules, the tests and the contract names file. I did NOT accept the first pricing test because it said 990, but by FLT-12 it should be 945 (450 adult + 450 child + 45 infant) and 975 with the bag, so I made it fix that. I also didn't accept the DOB test because it was failing for the wrong reason (there was no adult in it), so I made it add one. I asked for the DTO tests to check the exact fields and use fake names. It didn't write any seat counters or payment stuff.
-===============================================
+================================================
 
-=========================================
+================================================
 Date: 2026-11-02
 Student: Mohamed Nasr
 Tool: GitHub Copilot CLI
-Related Requirement: FLT-21, FLT-25, GEN-05, A-36, A-57, A-58, A-59
+Related Requirement: FLT-21, FLT-25, GEN-05, A-36, A-400, A-401, A-402
+
 Prompt:
 Implement the Member 4 flight-bookings Mongoose/module read slice on a new feature branch from the current passenger-rules branch. Add owner-only GET /api/flight-bookings and GET /api/flight-bookings/:id, reuse rules.ts and existing DTOs, add Swagger decorators and mongodb-memory-server tests, then update the related assumptions, traceability and explanation documentation.
 How the output was used:
@@ -51,4 +52,14 @@ After the plan, run npm test -- src/flight-bookings and npx tsc --noEmit, and sh
 How the output was used:
 The per-infant rounding regression test was added first and initially failed with 73.33, then the implementation was fixed using the shared roundMoney helper and the test passed at 73.32. The Member 4 assumption entries were moved after A-57 and renumbered A-58, A-59 and A-60. I was asked whether I really gave the instructions in the [CONFIRM: ...] line and answered yes, so only the marker was removed. The second entry's closing separator was corrected from 47 equals signs to 48. An A-56 placeholder was added during that round and is now being removed because develop supplies the real A-56 entry. The prompt was drafted with help from Claude (claude.ai) and I pasted it into Copilot.
 
+================================================
+Date: 2026-11-06
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (plan mode)
+Related Requirement: FLT-21, FLT-25, A-400, A-401, A-402
+Prompt:
+(1) Sync prompt: the exact prompt was not saved. In my own words, I asked Copilot to merge the latest develop into this branch after PR #6 was merged, renumber my PR 2 assumptions, and update the FLT-25 traceability entry.
+(2) Fixes for Team Leader's review of PR #9. This is a summary, not word for word. I told Copilot to stay on this branch and not commit or push until I approved, and gave it 5 tasks: renumber A-61..A-63 to A-400..A-402 and update the citations; make the status filter accept only EXPIRED, adding the failing e2e test first; set FLT-21 and FLT-25 to In progress; fix the AI log separators and requirement numbers and add this entry without inventing prompts; add TA questions to the explanation doc.
+How the output was used:
+The status test failed first (CONFIRMED returned 200), then the DTO was fixed. The assumptions were renumbered, traceability set to In progress, and the explanation doc got TA questions. The prompts were drafted with help from Claude (claude.ai) and I pasted them into Copilot.
 ================================================

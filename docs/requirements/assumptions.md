@@ -656,6 +656,26 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 | W-34 | §3 "Agreements" | "Booking states + payment interface" | Add "booking states as defined by GEN-11 (A-05)". |
 | W-35 | Header note | "Requirement IDs here come from the project PDF" | "Requirement IDs follow the Excel. See docs/requirements/traceability.md for the full mapping and assumptions.md W-01 to W-35." |
 
+### A-400: Flight booking list response shape
+- **Sources:** FLT-25, GEN-05, A-36, `backend/src/flight-bookings/dto/flight-booking.dto.ts`
+- **Ambiguity:** the requirements specify Upcoming, Past and Cancelled groups but do not define whether the API returns separate arrays or the shared pagination envelope.
+- **Interpretation:** `GET /api/flight-bookings` returns the shared pagination envelope. Each item includes a computed `group` value (`UPCOMING`, `PAST` or `CANCELLED`); the optional `group` query filters the result. `status=EXPIRED` is the explicit exception for retrieving expired bookings.
+- **Owner:** Member 4
+- **Status:** proposed
+
+### A-401: Flight booking list pagination semantics
+- **Sources:** FLT-25, GEN-05, A-36, `backend/src/flight-bookings/flight-bookings.service.ts`
+- **Ambiguity:** it is not stated whether pagination applies globally or independently inside each booking group.
+- **Interpretation:** pagination is applied globally to the eligible owner bookings before computed group labels are returned. Groups are not independently paginated.
+- **Owner:** Member 4
+- **Status:** proposed
+
+### A-402: Flight booking detail projection
+- **Sources:** FLT-21, ACC-11, `backend/src/flight-bookings/flight-bookings.service.ts`
+- **Ambiguity:** FLT-21 requires a booking summary but does not define whether sensitive stored fields should be returned to the owner.
+- **Interpretation:** `GET /api/flight-bookings/:id` returns the owner-facing summary containing flight segments, passengers, baggage, pricing, status, reference and relevant dates. Passenger document numbers, policy snapshots, policy acceptance and payment internals are omitted.
+- **Owner:** Member 4
+- **Status:** proposed; confirm before implementation
 
 ### A-200: Authentication implementation details
 - **Sources:** ACC-01, ACC-05, ACC-06, ACC-08, ACC-19; A-15 to A-18, A-51, A-53

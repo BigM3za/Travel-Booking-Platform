@@ -1,10 +1,10 @@
-# Flight bookings: rules built so far
+# Flight bookings: rules and read endpoints
 
 **Owner:** Mohamed Nasr, Member 4
 
 This document explains the independent flight-booking rules currently implemented in
-`backend/src/flight-bookings/`. The actual seat reservation and payment integrations are
-not included yet because they depend on contracts owned by Members 3 and 6.
+`backend/src/flight-bookings/`. The actual seat reservation and payment integrations are not included yet because they depend
+on contracts owned by Members 3 and 6.
 
 ## Passenger types and age
 
@@ -74,7 +74,7 @@ The grouping helper follows A-36:
 - **Past:** a Completed booking or a Confirmed booking whose departure has already passed but
   has not yet been marked Completed by the scheduled job.
 - **Cancelled:** a Cancelled booking.
-- **Expired:** excluded from the default three groups. It can be requested explicitly by status.
+- **Expired:** excluded from the default three groups. It can be requested explicitly with `status=EXPIRED`.
 
 This keeps expired holds from appearing as upcoming trips while allowing the user to retrieve
 them when needed.
@@ -111,52 +111,81 @@ There are also two terminal paths:
 Any other transition raises a conflict error. This prevents, for example, an expired booking
 from becoming confirmed or a completed booking from being cancelled.
 
+## Owner list and detail endpoints
+
+`GET /api/flight-bookings` is owner-scoped through `request.user.id`. It uses the shared
+pagination fields and returns one page of summary items. Each item is assigned a computed
+Upcoming, Past or Cancelled group by `groupFlightBooking()`. Expired bookings are excluded from
+the default result and are available with `status=EXPIRED`, matching A-36 and A-400.
+
+Pagination is global across the eligible owner bookings before group labels are attached (A-401).
+The list projection contains the booking reference, status, segment flight snapshot, cabin,
+passenger count, amount and first departure date, but does not return the full passenger array.
+
+`GET /api/flight-bookings/:id` applies the owner ID in the database query. A booking owned by
+another user is indistinguishable from a missing booking and returns the standard 404. The
+owner-facing summary includes segments, passengers, extra bags, pricing, status, reference and
+dates. Passenger document numbers and policy/payment internals are omitted under A-402.
+
+Both routes use DTO validation, cookie-auth Swagger documentation, the shared error format, and
+the in-memory replica-set e2e harness. The e2e test also verifies owner isolation, expired
+filtering, malformed IDs and the documented Swagger operation summaries.
+
 ## What is not implemented in this slice
 
 This work does not write `Flight.cabins` counters, reserve or release seats, confirm payment,
-create refunds, send notifications, or expose controllers. Those operations must use the
+create refunds, or send notifications. Those operations must use the
 Member 3 cabin-inventory adapter and Member 6 payment adapter once their code-level contracts
 are available. No payment or inventory behavior is faked.
 
 ## Likely TA questions
 
-### Why is an infant not included in the seat count?
+### How does owner isolation work, and why is the error 404 instead of 403?
 
-The requirements define infants as under two, charge them 10% of the fare, and explicitly say
-they occupy no seat. The seat count is therefore adults plus children only.
+Both list and detail queries include `request.user.id` as the owner. If another user's booking
+is requested, it is indistinguishable from a missing booking and returns 404, so the endpoint
+does not reveal that the resource exists.
 
-### Why is age measured on the outbound departure date?
+### Why is Expired separate from the three groups, and why is the filter `status=EXPIRED`?
 
-That is the agreed A-21 interpretation. It prevents the passenger category from changing
-between booking time and travel time and gives one category for both round-trip segments.
+Upcoming, Past and Cancelled describe the user-facing trip groups. An expired payment hold is
+not a trip and was not cancelled by the user, so it is excluded from the default list. The
+explicit `status=EXPIRED` filter retrieves those records for support and review.
 
-### How is a round-trip fare calculated?
+### Why is pagination global, and what is the in-memory trade-off?
 
-The pricing helper applies every passenger to every segment. Adult and child fares are full
-price on both legs, while the infant pays 10% on both legs. The result is rounded to cents.
+The service selects the owner's eligible bookings, sorts and paginates that complete set, then
+computes each returned item's group. This keeps page counts and group filtering consistent,
+but it means the current read slice loads the eligible owner records in memory instead of
+performing all grouping and pagination in MongoDB.
 
-### How are refund tiers selected?
+### What does the detail view hide, and why?
 
-The helper computes whole days before departure, filters tiers that are applicable, and chooses
-the tier with the greatest threshold that is not greater than the remaining days. No matching
-tier means a 0% refund.
+The owner-facing detail includes segments, passengers, extra bags, pricing, status, reference
+and dates. It omits passenger document numbers, policy snapshots, policy acceptance and payment
+internals because they are sensitive implementation or payment data rather than booking-summary
+data required by FLT-21.
 
-### Why are prices recalculated instead of accepted from the request?
+### How are prices rounded? Give the 2-adult, 2-infant example.
 
-The server must be authoritative. Accepting a client-supplied total would allow a caller to
-change the fare or baggage amount. The booking stores the calculated snapshot instead.
+Each infant fare is rounded per segment with `roundMoney`, then the fare and total are rounded
+to cents. For two adults and two infants at 33.33, the segment total is 66.66 + 3.33 + 3.33 =
+73.32, not a grand-total rounding artifact such as 73.33.
 
-### Why are expired bookings not in the normal list groups?
+### What is still blocked on Members 3 and 6 and Member 2's login?
 
-An expired hold is not an upcoming trip and is not a user cancellation. A-36 therefore excludes
-it from Upcoming, Past, and Cancelled by default, while allowing explicit retrieval.
+This slice does not reserve or release seats, confirm payment, create refunds or send payment
+notifications. Those steps wait for Member 3's cabin-inventory adapter, Member 6's payment
+adapter, and Member 2's login flow so the complete process can be demonstrated in Swagger.
 
-### Why does the helper reject some state transitions?
+### Why can a stale PENDING_PAYMENT hold appear in no group yet?
 
-GEN-11 defines a small state machine. Restricting transitions prevents inconsistent booking
-states and protects later payment and inventory operations from acting on a terminal booking.
+`groupFlightBooking` puts only an unexpired PENDING_PAYMENT hold in Upcoming. Once its
+`expiresAt` has passed, it returns no group; the record is then omitted from the normal list
+while the expiry transition and inventory release are handled by the hold-expiry integration.
 
-### Why does this slice not reserve seats or process payments?
+### Why are infants treated differently from adults and children?
 
-Those operations are owned by other members' contracts. Direct cabin counter updates would
-break the atomic inventory rule, and fake payment behavior would hide the missing integration.
+Infants are under two, pay 10% of the fare, and do not take a seat. Adults and children use
+full fare and count toward the seat total, while the passenger-count and date-of-birth rules
+are checked server-side.

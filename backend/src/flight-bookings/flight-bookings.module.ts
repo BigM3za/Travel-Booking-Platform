@@ -2,14 +2,14 @@
 // Exporting MongooseModule lets other modules inject these models (see docs/data-model.md, section 5).
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { FlightBookingsController } from './flight-bookings.controller';
+import { FlightBookingsService } from './flight-bookings.service';
 import { FlightBooking, FlightBookingSchema } from './schemas/flight-booking.schema';
 
 @Module({
-  imports: [
-    MongooseModule.forFeature([
-      { name: FlightBooking.name, schema: FlightBookingSchema },
-    ]),
-  ],
-  exports: [MongooseModule],
+  imports: [MongooseModule.forFeature([{ name: FlightBooking.name, schema: FlightBookingSchema }])],
+  controllers: [FlightBookingsController],
+  providers: [FlightBookingsService],
+  exports: [MongooseModule, FlightBookingsService],
 })
 export class FlightBookingsModule {}

@@ -14,7 +14,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ListQueryDto } from '../../common/dto/list-query.dto';
-import { CabinClass, PassengerType, TripType } from '../../common/enums';
+import { BookingStatus, CabinClass, PassengerType, TripType } from '../../common/enums';
 
 export class FlightBookingSegmentRequestDto {
   @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
@@ -113,14 +113,125 @@ export class CompleteFlightBookingDto {
 }
 
 export class FlightBookingListQueryDto extends ListQueryDto {
-  @ApiPropertyOptional({ enum: ['UPCOMING', 'PAST', 'CANCELLED', 'EXPIRED'] })
+  @ApiPropertyOptional({ enum: ['UPCOMING', 'PAST', 'CANCELLED'] })
   @IsOptional()
-  @IsIn(['UPCOMING', 'PAST', 'CANCELLED', 'EXPIRED'])
-  group?: 'UPCOMING' | 'PAST' | 'CANCELLED' | 'EXPIRED';
+  @IsIn(['UPCOMING', 'PAST', 'CANCELLED'])
+  group?: 'UPCOMING' | 'PAST' | 'CANCELLED';
+
+  @ApiPropertyOptional({ enum: [BookingStatus.EXPIRED] })
+  @IsOptional()
+  @IsIn([BookingStatus.EXPIRED])
+  status?: BookingStatus.EXPIRED;
 }
 
 export class BookingIdParamDto {
   @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
   @IsMongoId()
   id: string;
+}
+
+export class FlightBookingSegmentSummaryDto {
+  @ApiProperty({ enum: ['OUTBOUND', 'RETURN'] })
+  direction: string;
+
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  flightId: string;
+
+  @ApiProperty({ example: 'SPX101' })
+  flightNumber: string;
+
+  @ApiProperty({ example: 'CAI' })
+  departureAirport: string;
+
+  @ApiProperty({ example: 'LHR' })
+  arrivalAirport: string;
+
+  @ApiProperty()
+  departureAt: Date;
+
+  @ApiProperty()
+  arrivalAt: Date;
+
+  @ApiProperty({ enum: CabinClass })
+  cabinClass: CabinClass;
+}
+
+export class FlightPricingResponseDto {
+  @ApiProperty({ example: 400 })
+  fareTotal: number;
+
+  @ApiProperty({ example: 20 })
+  baggageTotal: number;
+
+  @ApiProperty({ example: 420 })
+  total: number;
+
+  @ApiProperty({ example: 'USD' })
+  currency: string;
+}
+
+export class FlightBookingListItemDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  id: string;
+
+  @ApiPropertyOptional({ example: 'FB-7KQ2MX' })
+  reference?: string;
+
+  @ApiProperty({ enum: ['UPCOMING', 'PAST', 'CANCELLED', 'EXPIRED'] })
+  group: 'UPCOMING' | 'PAST' | 'CANCELLED' | 'EXPIRED';
+
+  @ApiProperty({ enum: ['PENDING_PAYMENT', 'CONFIRMED', 'COMPLETED', 'EXPIRED', 'CANCELLED'] })
+  status: string;
+
+  @ApiProperty({ enum: TripType })
+  tripType: TripType;
+
+  @ApiProperty({ type: FlightBookingSegmentSummaryDto, isArray: true })
+  segments: FlightBookingSegmentSummaryDto[];
+
+  @ApiProperty({ example: 2 })
+  passengerCount: number;
+
+  @ApiProperty({ example: 'USD' })
+  currency: string;
+
+  @ApiProperty({ example: 420 })
+  total: number;
+
+  @ApiProperty()
+  firstDepartureAt: Date;
+}
+
+export class FlightBookingPassengerDto {
+  @ApiProperty({ enum: PassengerType })
+  type: PassengerType;
+
+  @ApiProperty({ example: 'Test Passenger' })
+  fullName: string;
+
+  @ApiProperty({ example: '1998-04-15' })
+  dateOfBirth: Date;
+
+  @ApiProperty({ type: ExtraBagDto, isArray: true })
+  extraBags: ExtraBagDto[];
+}
+
+export class FlightBookingDetailDto extends FlightBookingListItemDto {
+  @ApiProperty({ type: PassengerCountsDto })
+  passengerCounts: PassengerCountsDto;
+
+  @ApiProperty({ type: FlightBookingPassengerDto, isArray: true })
+  passengers: FlightBookingPassengerDto[];
+
+  @ApiProperty()
+  expiresAt: Date;
+
+  @ApiPropertyOptional()
+  confirmedAt?: Date;
+
+  @ApiPropertyOptional()
+  completedAt?: Date;
+
+  @ApiProperty()
+  pricing: FlightPricingResponseDto;
 }

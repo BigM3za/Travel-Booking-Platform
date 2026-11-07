@@ -676,3 +676,15 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** `GET /api/flight-bookings/:id` returns the owner-facing summary containing flight segments, passengers, baggage, pricing, status, reference and relevant dates. Passenger document numbers, policy snapshots, policy acceptance and payment internals are omitted.
 - **Owner:** Member 4
 - **Status:** proposed; confirm before implementation
+
+### A-200: Authentication implementation details
+- **Sources:** ACC-01, ACC-05, ACC-06, ACC-08, ACC-19; A-15 to A-18, A-51, A-53
+- **Interpretation:** access JWTs last 15 minutes; refresh cookies are browser-session cookies, rotated atomically and governed by the server-side sliding 30-minute idle expiry. Concurrent refreshes must be serialized by the client. Signing keys are separate and at least 32 bytes. Logout is idempotent and can revoke with a refresh cookie when the access cookie has expired. Password change/reset revokes all devices. A new password must differ from the old one, and password inputs are capped at 72 UTF-8 bytes because of bcrypt's input boundary. Lockout uses HTTP 423 and includes remaining seconds in its message.
+- **Owner:** Member 2 (Ziad Abdou)
+- **Status:** proposed working interpretation; implementation and tests on member-2, leader review pending
+
+### A-201: Administration and account-deactivation details
+- **Sources:** ACC-07a, ACC-12, ACC-14 to ACC-17, GEN-07; A-18, A-19, A-50
+- **Interpretation:** self-deactivation requires a true confirm boolean. Account suspend/reactivate/reset endpoints manage users/moderators, not seeded admins. ACC-17 from/to filter travel start (flight first departure or hotel check-in), inclusively; both types are combined before pagination. Admin status changes, session revocation, audit and relevant notifications use one transaction. The provider-owned setActive methods accept an optional transaction session without changing the existing two-argument contract. Existing string/ObjectId references are handled when checking bookings and deactivated itinerary authors, without changing Atlas data or moderation flags.
+- **Owner:** Member 2 (Ziad Abdou), with provider/content owners
+- **Status:** proposed working interpretation; Ziad authorized the integration fixes, owner/leader review pending

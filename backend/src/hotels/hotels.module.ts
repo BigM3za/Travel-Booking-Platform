@@ -7,6 +7,8 @@ import { Room, RoomSchema } from './schemas/room.schema';
 import { RoomNight, RoomNightSchema } from './schemas/room-night.schema';
 import { Review, ReviewSchema } from './schemas/review.schema';
 
+import { HotelsService } from './hotels.service';
+
 @Module({
   imports: [
     MongooseModule.forFeature([
@@ -16,6 +18,7 @@ import { Review, ReviewSchema } from './schemas/review.schema';
       { name: Review.name, schema: ReviewSchema },
     ]),
   ],
-  exports: [MongooseModule],
+  providers: [HotelsService],
+  exports: [MongooseModule, HotelsService],
 })
 export class HotelsModule {}

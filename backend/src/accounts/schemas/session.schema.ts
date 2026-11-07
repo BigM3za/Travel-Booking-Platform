@@ -2,11 +2,11 @@
 // One document per login. The refresh token lives only in an httpOnly cookie; only its hash is stored.
 // Its own collection: a user can have several sessions (devices), and logout revokes one of them.
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
 @Schema({ collection: 'sessions', timestamps: true })
 export class Session {
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   userId: Types.ObjectId;
 
   /** SHA-256 of the refresh token. The raw token is never stored. */

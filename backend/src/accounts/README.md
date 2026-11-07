@@ -38,13 +38,13 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Schemas registered. Guards first (due Tue 3 Nov).
+Implemented on `member-2` by Ziad Abdou: all 18 endpoints, global guards, sessions, admin operations and tests. Pending team-leader review/merge. See `docs/explanations/accounts.md`, `docs/contracts/auth.md` and `docs/api/accounts-demo.md` for implementation, integration boundaries and the evaluation walkthrough.
 
 ## Notes
 
 - Guards: honour `@Public()` from `common/decorators/public.decorator.ts`; cookie names are in `common/constants.ts`.
 - Hash and check passwords only with `common/security/password.ts` (the seeded accounts use it, A-51).
-- Needs `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`: make them required in `src/config/env.validation.ts` via a small PR to Member 1.
+- Requires distinct `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` values, each at least 32 bytes. Validation and provider-owned methods are included in the separate integration PR. No `.env` file is committed.
 
 ## Conventions
 

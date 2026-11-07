@@ -37,7 +37,7 @@ describe('Image uploads (GEN-08)', () => {
   let t: TestApp;
 
   beforeAll(async () => {
-    t = await createTestApp({ imports: [TestUploadsModule] });
+    t = await createTestApp({ imports: [TestUploadsModule], fakeAuth: true });
   });
 
   afterAll(async () => {

@@ -1,6 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { CabinClass, PassengerType, TripType } from '../../common/enums';
+import { BookingStatus, CabinClass, PassengerType, TripType } from '../../common/enums';
 import {
   CompleteFlightBookingDto,
   FlightBookingListQueryDto,
@@ -83,12 +83,18 @@ describe('flight booking DTO validation', () => {
   });
 
   it('transforms and validates pagination/group filters (GEN-05, A-36)', async () => {
-    const dto = plainToInstance(FlightBookingListQueryDto, { page: '2', limit: '10', group: 'UPCOMING' });
+    const dto = plainToInstance(FlightBookingListQueryDto, {
+      page: '2',
+      limit: '10',
+      group: 'UPCOMING',
+      status: BookingStatus.EXPIRED,
+    });
     expect(await validationErrors(dto)).toEqual([]);
     expect(dto.page).toBe(2);
     expect(dto.limit).toBe(10);
+    expect(dto.status).toBe(BookingStatus.EXPIRED);
 
-    const invalid = plainToInstance(FlightBookingListQueryDto, { group: 'UNKNOWN' });
+    const invalid = plainToInstance(FlightBookingListQueryDto, { group: 'EXPIRED' });
     expect((await validationErrors(invalid)).map((error) => error.property)).toContain('group');
   });
 });

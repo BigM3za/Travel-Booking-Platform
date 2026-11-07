@@ -590,7 +590,9 @@ export class ItinerariesService {
     // A-50: exclude itineraries whose author is DEACTIVATED
     const deactivatedUsers = await this.userModel.find({ status: AccountStatus.DEACTIVATED }, { _id: 1 }).lean();
     if (deactivatedUsers.length > 0) {
-      filter.ownerId = { $nin: deactivatedUsers.map((u) => u._id) };
+      // Existing itineraries can contain string IDs because the original ownerId schema used
+      // Types.ObjectId (interpreted as Mixed). Exclude both representations without a data migration.
+      filter.ownerId = { $nin: deactivatedUsers.flatMap((u) => [u._id, u._id.toString()]) };
     }
 
     if (query.country) {

@@ -53,6 +53,12 @@ export function validateEnv(raw: Record<string, unknown>): AppEnv {
     .map((o) => o.trim())
     .filter((o) => o.length > 0);
 
+  const accessSecret = optionalString(raw, 'JWT_ACCESS_SECRET');
+  const refreshSecret = optionalString(raw, 'JWT_REFRESH_SECRET');
+  if (!accessSecret || Buffer.byteLength(accessSecret) < 32) problems.push('JWT_ACCESS_SECRET must contain at least 32 bytes');
+  if (!refreshSecret || Buffer.byteLength(refreshSecret) < 32) problems.push('JWT_REFRESH_SECRET must contain at least 32 bytes');
+  if (accessSecret && accessSecret === refreshSecret) problems.push('JWT secrets must be distinct');
+
   if (problems.length > 0) {
     throw new Error(`Invalid environment configuration (backend/.env):\n - ${problems.join('\n - ')}`);
   }

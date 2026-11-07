@@ -62,5 +62,5 @@ export type ModelName = keyof typeof ALL_SCHEMAS;
 
 /** Returns the model on this connection, registering it first if needed. */
 export function getModel(connection: Connection, name: ModelName): Model<any> {
-  return (connection.models[name] as Model<any> | undefined) ?? connection.model(name, ALL_SCHEMAS[name]);
+  return (connection.models[name] as Model<any> | undefined) ?? (connection.model(name, ALL_SCHEMAS[name]) as unknown as Model<any>);
 }

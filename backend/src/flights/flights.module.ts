@@ -5,6 +5,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { Airline, AirlineSchema } from './schemas/airline.schema';
 import { Flight, FlightSchema } from './schemas/flight.schema';
 
+import { AirlinesService } from './airlines.service';
+
 @Module({
   imports: [
     MongooseModule.forFeature([
@@ -12,6 +14,7 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
       { name: Flight.name, schema: FlightSchema },
     ]),
   ],
-  exports: [MongooseModule],
+  providers: [AirlinesService],
+  exports: [MongooseModule, AirlinesService],
 })
 export class FlightsModule {}

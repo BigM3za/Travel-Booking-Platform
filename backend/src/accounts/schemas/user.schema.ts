@@ -2,7 +2,7 @@
 // ACC-18, GEN-13, A-16, A-17, A-18, A-41.
 // One collection for every role. Admins exist only through the seed (ACC-18).
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 import { PLATFORM_CURRENCY, SUPPORTED_CURRENCIES } from '../../common/constants';
 import { AccountStatus, ProviderType, Role } from '../../common/enums';
 
@@ -17,7 +17,7 @@ export class ModeratorAssignment {
   providerType: ProviderType;
 
   /** Airline._id or Hotel._id, depending on providerType. */
-  @Prop({ type: Types.ObjectId, required: true })
+  @Prop({ type: SchemaTypes.ObjectId, required: true })
   providerId: Types.ObjectId;
 }
 const ModeratorAssignmentSchema = SchemaFactory.createForClass(ModeratorAssignment);

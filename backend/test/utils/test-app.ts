@@ -64,7 +64,13 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const { AppModule } = require('../../src/app.module') as typeof AppModuleFile;
   const { configureApp } = require('../../src/app.setup') as typeof AppSetupFile;
 
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule, ...(options.imports ?? [])] }).compile();
+  const builder = Test.createTestingModule({ imports: [AppModule, ...(options.imports ?? [])] });
+  if (options.fakeAuth) {
+    // Test-only bypass for existing module tests. Production never trusts x-test-user.
+    const { JwtAuthGuard } = require('../../src/accounts/guards/jwt-auth.guard');
+    builder.overrideProvider(JwtAuthGuard).useValue({ canActivate: () => true });
+  }
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody: true, logger: ['error', 'warn'] });
   if (options.fakeAuth) {
     app.use((req: Request, _res: Response, next: NextFunction) => {

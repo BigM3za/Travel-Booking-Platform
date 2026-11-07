@@ -35,7 +35,7 @@ npm install
 | `NODE_ENV` | no (default `development`) | `production` makes cookies Secure |
 | `PORT` | no (default `3000`) | |
 | `CORS_ORIGINS` | no (default `http://localhost:3001`) | the Milestone 2 frontend origin(s), comma-separated |
-| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | once auth lands (Member 2) | Team Leader, privately; the same values for everyone |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | yes | Distinct secrets of at least 32 bytes, supplied privately by the Team Leader |
 | `STRIPE_SECRET_KEY` | for payments (Member 6) | Member 6's Stripe **test** account (`sk_test_...`), privately |
 | `STRIPE_WEBHOOK_SECRET` | for payments (Members 4, 6) | printed by **your own** `stripe listen` (`whsec_...`) |
 | `FXRATES_API_KEY`, `FXRATES_API_BASE_URL` | for exchange rates (Member 7's budget summary) | Team Leader, privately |
@@ -63,7 +63,7 @@ npm run typecheck
 ```
 - Tests run on an **in-memory MongoDB replica set** (transactions work) and ignore `backend/.env`.
 - The first run downloads a MongoDB binary.
-- Copy `backend/test/e2e/reference-data.e2e-spec.ts` for your module's tests. `createTestApp({ fakeAuth: true })` lets a test act as a user before Member 2's login exists (`backend/test/e2e/notifications.e2e-spec.ts`).
+- Copy `backend/test/e2e/reference-data.e2e-spec.ts` for your module's tests. `createTestApp({ fakeAuth: true })` overrides authentication only for isolated module tests (`backend/test/e2e/notifications.e2e-spec.ts`).
 - Tests never call FXRatesAPI. The Team Leader can check the real API once with `npm run fx:check` (it prints rates, never the key, and writes nothing).
 
 ## 6. Seeding: Team Leader only
@@ -123,3 +123,7 @@ Each folder has a README naming its owner, requirement IDs and endpoints.
 - Use Conventional Commits with requirement IDs, e.g. `feat(flights): FLT-22 add seat hold with expiry`.
 - Open a PR to `develop`; the Team Leader reviews and merges.
 - Line endings are LF for everyone (`.gitattributes`).
+
+## Member 2 account implementation
+
+Ziad Abdou's `member-2` branch implements the 18 mandatory account/admin endpoints. See [the explanation](docs/explanations/accounts.md), [auth integration contract](docs/contracts/auth.md), and [Swagger walkthrough](docs/api/accounts-demo.md). These documents describe that branch until its implementation PR is merged. All account authentication tests use real cookies and isolated MongoDB replica sets.

@@ -688,3 +688,33 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** self-deactivation requires a true confirm boolean. Account suspend/reactivate/reset endpoints manage users/moderators, not seeded admins. ACC-17 from/to filter travel start (flight first departure or hotel check-in), inclusively; both types are combined before pagination. Admin status changes, session revocation, audit and relevant notifications use one transaction. The provider-owned setActive methods accept an optional transaction session without changing the existing two-argument contract. Existing string/ObjectId references are handled when checking bookings and deactivated itinerary authors, without changing Atlas data or moderation flags.
 - **Owner:** Member 2 (Ziad Abdou), with provider/content owners
 - **Status:** proposed working interpretation; Ziad authorized the integration fixes, owner/leader review pending
+
+### A-300: Airports lock only on active bookings
+- **Sources:** FLT-05, FLT-22, GEN-11
+- **Interpretation:** "Airports are locked once the flight has any booking" is applied to bookings that hold or own seats: PENDING_PAYMENT and CONFIRMED. EXPIRED and CANCELLED bookings released their seats and no passenger depends on the route, so they do not lock. Times can still be edited while locked, and a time change notifies passengers with CONFIRMED bookings only.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented in FlightsService.update with e2e tests, leader review pending
+
+### A-301: A cabin keeps at least one seat
+- **Sources:** FLT-04, FLT-05
+- **Interpretation:** FLT-04 requires a seat count above 0, so FLT-05 may lower seatsTotal only down to max(1, held + booked). Lowering to 0 is refused with 409 SEATS_BELOW_BOOKED. A cabin cannot be removed once added.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented in CabinInventoryService.changeCapacity with tests
+
+### A-302: Empty cancellation tier list means 0% refund
+- **Sources:** FLT-09, FLT-26
+- **Interpretation:** PUT /api/airlines/:id/cancellation-policy accepts an empty tiers list, which means no refund for user cancellations. Tiers are stored with the highest daysBefore first, and each daysBefore must be unique (400 DUPLICATE_TIER_THRESHOLD). A new PUT replaces the whole list.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+
+### A-303: Flight airline comes from the moderator assignment
+- **Sources:** FLT-01, FLT-03, ACC-13
+- **Interpretation:** POST /api/flights does not accept an airlineId. The flight is created for the airline the logged-in moderator is assigned to. A deactivated airline cannot create flights (409 AIRLINE_INACTIVE). Departure and arrival are entered as local airport times (YYYY-MM-DDTHH:mm), stored in UTC, and departureLocalDate is stored for search and the duplicate-flight rule.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+
+### A-304: Booking snapshots are not rewritten on a schedule change
+- **Sources:** FLT-05, FLT-23, FLT-25
+- **Interpretation:** Bookings copy departureAt and arrivalAt into their segments. When a moderator changes times, Member 3 notifies passengers but does not write to the flight_bookings collection. Member 4 decides whether e-tickets read the live flight or the snapshot.
+- **Owner:** Member 3 (Mohamed Sayed), with Member 4
+- **Status:** open question for Member 4

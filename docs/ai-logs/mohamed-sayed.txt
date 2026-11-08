@@ -1,0 +1,65 @@
+================================================
+Date: 2026-11-07
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-04, FLT-22
+Prompt:
+Review the cabin inventory contract (docs/contracts/cabin-inventory.md) and fix anything wrong.
+How the output was used:
+Found that the changeCapacity filter had no $elemMatch on the cabin, which breaks the positional operator, and that hold returned a misleading error. I applied the corrected changeCapacity and hold sections to the contract (PR #13) after checking field names against flight.schema.ts.
+================================================
+
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-01, FLT-08, FLT-09
+Prompt:
+Write the airline create, read and edit endpoints, then the baggage and cancellation policy endpoints, following the project conventions and Member 2's guards.
+How the output was used:
+Created airline DTOs, AirlinesService methods and AirlinesController. I built, ran the app, checked the routes in the Nest startup log, and committed. I reviewed the guard usage (@Roles plus assertModeratorAssignment).
+================================================
+
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-22, FLT-23, FLT-26, FLT-05
+Prompt:
+Implement CabinInventoryService from the confirmed contract, and write a concurrency test with 20 parallel holds on a 5-seat cabin.
+How the output was used:
+Added the service (hold, confirm, release, cancelBooked, changeCapacity as single atomic findOneAndUpdate calls with $inc) and test/schemas/cabin-inventory.spec.ts. The tests pass, including exactly 5 successes out of 20.
+================================================
+
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-02, FLT-03
+Prompt:
+Write GET /api/airports and POST /api/flights with local-time to UTC conversion using common/time.ts, with e2e tests.
+How the output was used:
+Added the airports and flights endpoints and their e2e tests. Tests pass. Reviewed how localToUtc and departureLocalDate work.
+================================================
+
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-04, FLT-05, FLT-30
+Prompt:
+Write cabin create and edit endpoints, the Departed scheduled job, and PATCH /api/flights/:id with an airport lock and schedule-change notifications.
+How the output was used:
+Added the cabin endpoints, FlightStatusJob and FlightsService.update with tests. One generated test was wrong (it assumed an empty database), so I fixed it. Recorded my interpretations as A-300 to A-304.
+================================================
+
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-01, FLT-08, FLT-09
+Prompt:
+Write e2e tests for the airline endpoints to satisfy the team leader's review of PR #14, and draft the explanation document and assumptions.
+How the output was used:
+Added test/e2e/airlines.e2e-spec.ts, updated traceability.md, wrote docs/explanations/flights.md and the assumptions. I fixed a truncated paste of the test file.
+================================================

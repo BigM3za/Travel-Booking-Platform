@@ -1,7 +1,8 @@
-// Owner: Member 3. FLT-01 airline profile + provider-status contract integration for Member 2.
+// Owner: Member 3. FLT-01 airline profile, FLT-08/FLT-09 policies, and provider-status contract integration for Member 2.
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model } from 'mongoose';
+import { SetBaggagePolicyDto, SetCancellationPolicyDto } from './dto/airline-policy.dto';
 import { CreateAirlineDto, UpdateAirlineDto } from './dto/airline.dto';
 import { Airline, AirlineDocument } from './schemas/airline.schema';
 
@@ -32,6 +33,39 @@ export class AirlinesService {
     const airline = await this.providers.findByIdAndUpdate(
       id,
       { $set: changes },
+      { returnDocument: 'after', runValidators: true },
+    );
+    if (!airline) throw new NotFoundException({ code: 'AIRLINE_NOT_FOUND', message: 'Airline not found' });
+    return airline;
+  }
+
+  /** FLT-08: set or replace the airline's baggage policy. */
+  async setBaggagePolicy(id: string, dto: SetBaggagePolicyDto): Promise<AirlineDocument> {
+    const airline = await this.providers.findByIdAndUpdate(
+      id,
+      { $set: { baggagePolicy: { extraBagPrice: dto.extraBagPrice, maxExtraBags: dto.maxExtraBags } } },
+      { returnDocument: 'after', runValidators: true },
+    );
+    if (!airline) throw new NotFoundException({ code: 'AIRLINE_NOT_FOUND', message: 'Airline not found' });
+    return airline;
+  }
+
+  /** FLT-09: replace the refund tiers. Each daysBefore threshold must be unique. */
+  async setCancellationPolicy(id: string, dto: SetCancellationPolicyDto): Promise<AirlineDocument> {
+    const days = dto.tiers.map((t) => t.daysBefore);
+    if (new Set(days).size !== days.length) {
+      throw new BadRequestException({
+        code: 'DUPLICATE_TIER_THRESHOLD',
+        message: 'Each daysBefore threshold must be unique',
+        details: [{ field: 'tiers', messages: ['each daysBefore value can be used only once'] }],
+      });
+    }
+    const tiers = [...dto.tiers]
+      .sort((a, b) => b.daysBefore - a.daysBefore)
+      .map((t) => ({ daysBefore: t.daysBefore, refundPercent: t.refundPercent }));
+    const airline = await this.providers.findByIdAndUpdate(
+      id,
+      { $set: { cancellationPolicy: { tiers, updatedAt: new Date() } } },
       { returnDocument: 'after', runValidators: true },
     );
     if (!airline) throw new NotFoundException({ code: 'AIRLINE_NOT_FOUND', message: 'Airline not found' });

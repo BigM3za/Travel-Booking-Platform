@@ -36,6 +36,12 @@ export class AirlineDto {
   @ApiPropertyOptional({ description: 'Single logo, or null (FLT-01, GEN-08).', nullable: true })
   logo: { _id: string; url: string; mimeType: string; sizeBytes: number; originalName: string } | null;
 
+  @ApiPropertyOptional({ example: { extraBagPrice: 25, maxExtraBags: 2 } })
+  baggagePolicy?: { extraBagPrice: number; maxExtraBags: number };
+
+  @ApiPropertyOptional({ example: { tiers: [{ daysBefore: 7, refundPercent: 50 }] } })
+  cancellationPolicy?: { tiers: { daysBefore: number; refundPercent: number }[] };
+
   @ApiProperty({ example: true, description: 'false = hidden from search (ACC-15).' })
   isActive: boolean;
 

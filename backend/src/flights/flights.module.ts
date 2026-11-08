@@ -13,6 +13,7 @@ import { AirportsController } from './airports.controller';
 import { AirportsService } from './airports.service';
 import { CabinInventoryService } from './cabin-inventory.service';
 import { FlightDetailsService } from './flight-details.service';
+import { FlightSearchService } from './flight-search.service';
 import { FlightStatusJob } from './flight-status.job';
 import { FlightsController } from './flights.controller';
 import { FlightsService } from './flights.service';
@@ -39,8 +40,9 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
     CabinInventoryService,
     FlightsService,
     FlightDetailsService,
+    FlightSearchService,
     FlightStatusJob,
   ],
-  exports: [MongooseModule, AirlinesService, CabinInventoryService, FlightsService],
+  exports: [MongooseModule, AirlinesService, CabinInventoryService, FlightsService, FlightSearchService],
 })
 export class FlightsModule {}

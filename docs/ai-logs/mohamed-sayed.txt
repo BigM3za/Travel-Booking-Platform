@@ -83,3 +83,13 @@ Write POST /api/airlines/:id/logo using the shared UploadsService: one logo, rep
 How the output was used:
 Added AirlineLogoService, the controller route and test/e2e/airlines-logo.e2e-spec.ts. I checked that the old file is deleted on replacement and that rejected uploads keep the old logo. Recorded the replace decision as A-306.
 ================================================
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-11, FLT-12, FLT-15, FLT-30, GEN-06
+Prompt:
+Write GET /api/flights/search: one-way and round trip, passenger counts, cabin filter, inclusive price filter, sorting, pagination, local dates and times, with e2e tests.
+How the output was used:
+Added FlightSearchService, the query and response DTOs, the controller route (declared above GET :id) and test/e2e/flights-search.e2e-spec.ts. Recorded the round-trip response shape and the pricing rules as A-307 and A-308.
+================================================

@@ -1,6 +1,6 @@
-// Owner: Member 3. FLT-03 flights, FLT-05 edit flight, FLT-04/FLT-05 cabins, FLT-17 details.
-// IMPORTANT: when GET /flights/search is added, declare it ABOVE GET /flights/:id.
-import { Body, Controller, ForbiddenException, Get, Param, Patch, Post } from '@nestjs/common';
+// Owner: Member 3. FLT-03 flights, FLT-11/12/15 search, FLT-17 details, FLT-05 edit, FLT-04/FLT-05 cabins.
+// IMPORTANT: GET /flights/search must stay ABOVE GET /flights/:id.
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../accounts/decorators/access.decorators';
 import { COOKIE_AUTH } from '../app.setup';
@@ -10,9 +10,11 @@ import { ProviderType, Role } from '../common/enums';
 import { ApiStandardErrors } from '../common/swagger/decorators';
 import { CabinDto, CreateCabinDto, UpdateCabinDto } from './dto/cabin.dto';
 import { FlightDetailsDto } from './dto/flight-details.dto';
+import { FlightSearchQueryDto, FlightSearchResponseDto } from './dto/flight-search.dto';
 import { CreateFlightDto, FlightDto } from './dto/flight.dto';
 import { UpdateFlightDto } from './dto/update-flight.dto';
 import { FlightDetailsService } from './flight-details.service';
+import { FlightSearchService } from './flight-search.service';
 import { FlightsService } from './flights.service';
 
 @ApiTags('Flights')
@@ -21,6 +23,7 @@ export class FlightsController {
   constructor(
     private readonly flights: FlightsService,
     private readonly details: FlightDetailsService,
+    private readonly searchService: FlightSearchService,
   ) {}
 
   @Post()
@@ -39,6 +42,19 @@ export class FlightsController {
       throw new ForbiddenException({ code: 'PROVIDER_NOT_ASSIGNED', message: 'No airline is assigned to you' });
     }
     return this.flights.create(assignment.providerId, dto);
+  }
+
+  @Get('search')
+  @Public()
+  @ApiOperation({
+    summary: 'FLT-11: Search flights (one-way or round trip, filters and sorting)',
+    description:
+      'Scheduled flights of active airlines with enough seats (adults + children; infants take no seat). departureDate is the local date at the departure airport. Add returnDate for a round trip: the response then has "outbound" and "return" lists (FLT-12a). Optional cabinClass (FLT-12c), inclusive minPrice/maxPrice for the whole party (FLT-15, 400 if min > max) and sort=price|duration|departure with order=asc|desc. An empty result is 200 with items: [].',
+  })
+  @ApiOkResponse({ type: FlightSearchResponseDto })
+  @ApiStandardErrors(400)
+  search(@Query() query: FlightSearchQueryDto) {
+    return this.searchService.search(query);
   }
 
   @Get(':id')

@@ -728,3 +728,14 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** an airline has at most one logo. POST /api/airlines/:id/logo (field "image", JPG or PNG, max 5 MB) replaces the existing logo and deletes the old file from disk, instead of answering 409 IMAGE_LIMIT_REACHED. A rejected upload (wrong type, too large, missing) keeps the previous logo. Only the assigned airline moderator can upload.
 - **Owner:** Member 3 (Mohamed Sayed)
 - **Status:** proposed working interpretation; implemented with e2e tests
+### A-307: Round-trip search returns two lists
+- **Sources:** FLT-11, FLT-12(a)
+- **Interpretation:** GET /api/flights/search with a returnDate answers with `tripType`, an `outbound` page and a `return` page (return flights run to-from on the return date). The traveler picks one flight and one cabin from each list, and Member 4 creates one booking with two segments. Dates are the local date at each leg's departure airport. A return date before the departure date is a 400. A leg with no flights is an empty list.
+- **Owner:** Member 3 (Mohamed Sayed), with Member 4
+- **Status:** proposed working interpretation; implemented with e2e tests
+
+### A-308: Search pricing, seats and filters
+- **Sources:** FLT-11, FLT-12(b)(c), FLT-15, FLT-30
+- **Interpretation:** a flight qualifies when it is SCHEDULED, departs in the future, belongs to an active airline and has a cabin with seatsAvailable >= adults + children (infants take no seat). A cabin's total is (adults + children) x price + infants x 10% of price, rounded to cents once (A-42). minPrice, maxPrice (inclusive, 400 if min > max) and the price sort use that whole-party total. Each flight is listed with its qualifying cabins, cheapest first, and `fromPrice` is the cheapest. Sort is price, duration or departure (default departure) with order asc or desc.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; Member 4 to confirm that the infant rounding matches the booking total

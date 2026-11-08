@@ -8,6 +8,8 @@ import { AirlinesService } from './airlines.service';
 import { AirportsController } from './airports.controller';
 import { AirportsService } from './airports.service';
 import { CabinInventoryService } from './cabin-inventory.service';
+import { FlightsController } from './flights.controller';
+import { FlightsService } from './flights.service';
 import { Airline, AirlineSchema } from './schemas/airline.schema';
 import { Flight, FlightSchema } from './schemas/flight.schema';
 
@@ -19,8 +21,8 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
       { name: Flight.name, schema: FlightSchema },
     ]),
   ],
-  controllers: [AirlinesController, AirportsController],
-  providers: [AirlinesService, AirportsService, CabinInventoryService],
-  exports: [MongooseModule, AirlinesService, CabinInventoryService],
+  controllers: [AirlinesController, AirportsController, FlightsController],
+  providers: [AirlinesService, AirportsService, CabinInventoryService, FlightsService],
+  exports: [MongooseModule, AirlinesService, CabinInventoryService, FlightsService],
 })
 export class FlightsModule {}

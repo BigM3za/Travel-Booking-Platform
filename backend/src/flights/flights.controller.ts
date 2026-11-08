@@ -1,4 +1,5 @@
-// Owner: Member 3. FLT-03 flights, FLT-04/FLT-05 cabins. Later: declare GET /flights/search BEFORE GET /flights/:id.
+// Owner: Member 3. FLT-03 flights, FLT-05 edit flight, FLT-04/FLT-05 cabins.
+// Later: declare GET /flights/search BEFORE GET /flights/:id.
 import { Body, Controller, ForbiddenException, Param, Patch, Post } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../accounts/decorators/access.decorators';
@@ -8,6 +9,7 @@ import { ProviderType, Role } from '../common/enums';
 import { ApiStandardErrors } from '../common/swagger/decorators';
 import { CabinDto, CreateCabinDto, UpdateCabinDto } from './dto/cabin.dto';
 import { CreateFlightDto, FlightDto } from './dto/flight.dto';
+import { UpdateFlightDto } from './dto/update-flight.dto';
 import { FlightsService } from './flights.service';
 
 @ApiTags('Flights')
@@ -31,6 +33,20 @@ export class FlightsController {
       throw new ForbiddenException({ code: 'PROVIDER_NOT_ASSIGNED', message: 'No airline is assigned to you' });
     }
     return this.flights.create(assignment.providerId, dto);
+  }
+
+  @Patch(':id')
+  @Roles(Role.AIRLINE_MODERATOR)
+  @ApiCookieAuth(COOKIE_AUTH)
+  @ApiOperation({
+    summary: 'FLT-05: Edit my flight airports or times (assigned moderator)',
+    description:
+      'Only Scheduled flights of the moderator\'s own airline. Airports are locked once the flight has a booking (409 AIRPORTS_LOCKED). A time change notifies passengers with Confirmed bookings.',
+  })
+  @ApiOkResponse({ type: FlightDto })
+  @ApiStandardErrors(400, 401, 403, 404, 409)
+  update(@Param('id') id: string, @Body() dto: UpdateFlightDto, @CurrentUser() user: AuthUser) {
+    return this.flights.update(id, user, dto);
   }
 
   @Post(':id/cabins')

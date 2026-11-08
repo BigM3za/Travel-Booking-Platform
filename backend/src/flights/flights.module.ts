@@ -2,6 +2,8 @@
 // Exporting MongooseModule lets other modules inject these models (see docs/data-model.md, section 5).
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { FlightBooking, FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { ReferenceDataModule } from '../reference-data/reference-data.module';
 import { AirlinesController } from './airlines.controller';
 import { AirlinesService } from './airlines.service';
@@ -17,9 +19,12 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
 @Module({
   imports: [
     ReferenceDataModule,
+    NotificationsModule,
     MongooseModule.forFeature([
       { name: Airline.name, schema: AirlineSchema },
       { name: Flight.name, schema: FlightSchema },
+      // Read-only here: used to check bookings of our own flights (FLT-05, FLT-06). Member 4 owns writes.
+      { name: FlightBooking.name, schema: FlightBookingSchema },
     ]),
   ],
   controllers: [AirlinesController, AirportsController, FlightsController],

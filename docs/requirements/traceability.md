@@ -44,7 +44,7 @@ Every owner updates their own rows when they open a PR.
 
 | ID | Mandatory/optional | Endpoint(s) | Owner | Acceptance criteria summary | Status |
 |---|---|---|---|---|---|
-| FLT-01 | Mandatory | POST /api/airlines, GET /api/airlines/:id, PATCH /api/airlines/:id; POST /api/airlines/:id/logo (confirmed) | Member 3 | Admin creates an airline. Its assigned airline moderator edits name, code and logo (1 logo, GEN-08). | In progress (logo upload remaining) |
+| FLT-01 | Mandatory | POST /api/airlines, GET /api/airlines/:id, PATCH /api/airlines/:id; POST /api/airlines/:id/logo (confirmed) | Member 3 | Admin creates an airline. Its assigned airline moderator edits name, code and logo (1 logo, GEN-08). | Done |
 | FLT-02 | Mandatory | GET /api/airports | Member 3 (endpoint, confirmed) + Member 1 (seed, confirmed) | Read-only airport list (IATA code, name, city, country, IANA time zone) loaded at setup. Flight creation and search accept only these airports. | Done |
 | FLT-03 | Mandatory | POST /api/flights | Member 3 | Flight number, airports, departure and arrival in each airport's local time, stored in UTC. Reject identical airports, arrival not after departure (UTC), departure in the past, and a duplicate flight number for the same airline on the same departure date. | Done |
 | FLT-04 | Mandatory | POST /api/flights/:id/cabins, PATCH /api/flights/:id/cabins/:cabinId | Member 3 | Cabins from {Economy, Premium Economy, Business, First}, each at most once per flight. Each has a seat count (integer > 0), price (> 0), free bag count and max kg per bag. | Done |

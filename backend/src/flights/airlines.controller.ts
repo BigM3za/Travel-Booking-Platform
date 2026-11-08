@@ -1,5 +1,6 @@
-// Owner: Member 3. FLT-01 airline profile endpoints, FLT-08 and FLT-09 policy endpoints.
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+/// <reference types="multer" />
+// Owner: Member 3. FLT-01 airline profile and logo, FLT-08 and FLT-09 policy endpoints.
+import { Body, Controller, Get, Param, Patch, Post, Put, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { assertModeratorAssignment } from '../accounts/access';
 import { CurrentUser, Roles } from '../accounts/decorators/access.decorators';
@@ -8,6 +9,8 @@ import type { AuthUser } from '../common/auth/auth-user';
 import { Public } from '../common/decorators/public.decorator';
 import { ProviderType, Role } from '../common/enums';
 import { ApiStandardErrors } from '../common/swagger/decorators';
+import { ApiImageUpload, ImageUploadInterceptor } from '../uploads/image-upload';
+import { AirlineLogoService } from './airline-logo.service';
 import { AirlinesService } from './airlines.service';
 import { SetBaggagePolicyDto, SetCancellationPolicyDto } from './dto/airline-policy.dto';
 import { AirlineDto, CreateAirlineDto, UpdateAirlineDto } from './dto/airline.dto';
@@ -15,7 +18,10 @@ import { AirlineDto, CreateAirlineDto, UpdateAirlineDto } from './dto/airline.dt
 @ApiTags('Airlines')
 @Controller('airlines')
 export class AirlinesController {
-  constructor(private readonly airlines: AirlinesService) {}
+  constructor(
+    private readonly airlines: AirlinesService,
+    private readonly logos: AirlineLogoService,
+  ) {}
 
   @Post()
   @Roles(Role.ADMIN)
@@ -45,6 +51,27 @@ export class AirlinesController {
   update(@Param('id') id: string, @Body() dto: UpdateAirlineDto, @CurrentUser() user: AuthUser) {
     assertModeratorAssignment(user, ProviderType.AIRLINE, id);
     return this.airlines.update(id, dto);
+  }
+
+  @Post(':id/logo')
+  @Roles(Role.AIRLINE_MODERATOR)
+  @UseInterceptors(ImageUploadInterceptor)
+  @ApiImageUpload()
+  @ApiCookieAuth(COOKIE_AUTH)
+  @ApiOperation({
+    summary: 'FLT-01: Upload my airline logo (assigned moderator)',
+    description:
+      'One logo per airline (GEN-08): a new upload replaces the previous one and deletes its file. JPG or PNG, at most 5 MB, sent in the "image" form field.',
+  })
+  @ApiCreatedResponse({ type: AirlineDto })
+  @ApiStandardErrors(400, 401, 403, 404, 413)
+  uploadLogo(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    assertModeratorAssignment(user, ProviderType.AIRLINE, id);
+    return this.logos.setLogo(id, file);
   }
 
   @Put(':id/baggage-policy')

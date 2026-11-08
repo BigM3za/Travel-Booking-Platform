@@ -723,3 +723,8 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** GET /api/flights/:id is public and also returns Cancelled and Departed flights, because existing bookings and e-tickets link to them. The response carries `bookable`, which is true only for a Scheduled flight of an active airline whose departure is in the future. Only seatsRemaining and seatsTotal are public; held and booked counters are not exposed. Search (FLT-11) still returns Scheduled flights of active airlines only.
 - **Owner:** Member 3 (Mohamed Sayed)
 - **Status:** proposed working interpretation; implemented with e2e tests
+### A-306: A new airline logo replaces the old one
+- **Sources:** FLT-01, GEN-08
+- **Interpretation:** an airline has at most one logo. POST /api/airlines/:id/logo (field "image", JPG or PNG, max 5 MB) replaces the existing logo and deletes the old file from disk, instead of answering 409 IMAGE_LIMIT_REACHED. A rejected upload (wrong type, too large, missing) keeps the previous logo. Only the assigned airline moderator can upload.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests

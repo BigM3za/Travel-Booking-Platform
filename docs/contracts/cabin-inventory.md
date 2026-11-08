@@ -45,9 +45,23 @@ const flight = await this.flightModel.findOneAndUpdate(
   { $inc: { 'cabins.$.seatsAvailable': -n, 'cabins.$.seatsHeld': n } },
   { returnDocument: 'after', session },
 );
-if (!flight) throw new ConflictException('Not enough seats available'); // 409
+
+if (!flight) {
+  // The atomic update already failed. This extra read only chooses the error message.
+  const current = await this.flightModel
+    .findById(flightId)
+    .session(session ?? null)
+    .lean();
+  if (!current) throw new NotFoundException('Flight not found');                    // 404
+  if (!current.cabins.some((c) => String(c._id) === String(cabinId)))
+    throw new NotFoundException('Cabin not found');                                 // 404
+  if (current.status !== FlightStatus.SCHEDULED || current.departureAt <= new Date())
+    throw new ConflictException('Flight is not bookable');                          // 409
+  throw new ConflictException('Not enough seats available');                        // 409
+}
 ```
 - `$elemMatch` makes the positional `$` point at the matched cabin, so the condition and the decrement apply to the same cabin atomically.
+- The extra read after a `null` result never changes any seats. It only decides between 404 and the two 409 messages, so it cannot cause an oversell.
 - Member 4 checks that the airline is active (A-19) before calling `hold`.
 - **Proven by test:** 20 parallel holds of 1 seat on a 5-seat cabin give exactly 5 successes (`backend/test/schemas/data-model.spec.ts`). Member 4's own e2e test repeats this through the API.
 
@@ -84,8 +98,13 @@ After the booking moves CONFIRMED → CANCELLED (conditional update):
 ```
 
 ### changeCapacity(flightId, cabinId, delta) (FLT-05)
-- **Increase** (`delta > 0`): `{ $inc: { 'cabins.$.seatsTotal': delta, 'cabins.$.seatsAvailable': delta } }`, filtered on the flight being SCHEDULED.
-- **Decrease** (`delta < 0`, so `d = -delta`): filter `cabins: { $elemMatch: { _id: cabinId, seatsAvailable: { $gte: d } } }`, then `{ $inc: { 'cabins.$.seatsTotal': -d, 'cabins.$.seatsAvailable': -d } }`. `null` means 409, "can't go below seats already booked or held".
+- **Increase** (`delta > 0`):
+  filter `{ _id: flightId, status: SCHEDULED, cabins: { $elemMatch: { _id: cabinId } } }`,
+  update `{ $inc: { 'cabins.$.seatsTotal': delta, 'cabins.$.seatsAvailable': delta } }`.
+- **Decrease** (`delta < 0`, so `d = -delta`):
+  filter `{ _id: flightId, status: SCHEDULED, cabins: { $elemMatch: { _id: cabinId, seatsAvailable: { $gte: d }, seatsTotal: { $gt: d } } } }`,
+  update `{ $inc: { 'cabins.$.seatsTotal': -d, 'cabins.$.seatsAvailable': -d } }`.
+  `null` means 409, "can't go below seats already booked or held, and a cabin keeps at least 1 seat".
 
 ### Price and baggage edits (FLT-05)
 `$set` on `cabins.$.price`, `freeBags` or `maxBagKg`. Existing bookings are unaffected, because they store `unitFare` and the baggage values in their segments.
@@ -102,5 +121,5 @@ After the booking moves CONFIRMED → CANCELLED (conditional update):
 4. Notify the passengers and write an audit entry.
 
 ## 6. To confirm
-- [ ] Member 3: field names and `CabinInventoryService` method names
+- [x ] Member 3: field names and `CabinInventoryService` method names
 - [ ] Member 4: transaction boundaries for one-way and round trips, and the expiry job owner (proposed: Member 4)

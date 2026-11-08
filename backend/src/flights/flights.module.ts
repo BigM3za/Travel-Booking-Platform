@@ -4,6 +4,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AirlinesController } from './airlines.controller';
 import { AirlinesService } from './airlines.service';
+import { CabinInventoryService } from './cabin-inventory.service';
 import { Airline, AirlineSchema } from './schemas/airline.schema';
 import { Flight, FlightSchema } from './schemas/flight.schema';
 
@@ -15,7 +16,7 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
     ]),
   ],
   controllers: [AirlinesController],
-  providers: [AirlinesService],
-  exports: [MongooseModule, AirlinesService],
+  providers: [AirlinesService, CabinInventoryService],
+  exports: [MongooseModule, AirlinesService, CabinInventoryService],
 })
 export class FlightsModule {}

@@ -2,9 +2,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { PLATFORM_CURRENCY, LIMITS } from '../common/constants';
+import { LIMITS, PLATFORM_CURRENCY } from '../common/constants';
 import { CabinClass, FlightStatus, TripType } from '../common/enums';
 import { roundMoney } from '../common/money';
+import { parseSort } from '../common/pagination';
 import { dateOnlyToUtc, utcToLocal } from '../common/time';
 import { Airport } from '../reference-data/schemas/airport.schema';
 import {
@@ -23,6 +24,12 @@ const CABIN_ORDER: CabinClass[] = [
   CabinClass.FIRST,
 ];
 
+type SortKey = 'price' | 'duration' | 'departure';
+interface SortSpec {
+  key: SortKey;
+  direction: 1 | -1;
+}
+
 @Injectable()
 export class FlightSearchService {
   constructor(
@@ -33,6 +40,9 @@ export class FlightSearchService {
 
   /** FLT-11 / FLT-12 / FLT-15: one-way or round-trip search. An empty result is 200 with items: []. */
   async search(q: FlightSearchQueryDto): Promise<FlightSearchResponseDto> {
+    // Shared sort syntax (api-conventions section 4): "price", "-price", "duration", "-duration", "departure", "-departure".
+    const sort = this.parseSortParam(q.sort);
+
     if (q.infants > q.adults) {
       throw new BadRequestException({
         code: 'INVALID_PASSENGERS',
@@ -77,10 +87,17 @@ export class FlightSearchService {
       });
     }
 
-    const outbound = this.toPage(await this.findLeg(dep, arr, q.departureDate, q), q);
+    const outbound = this.toPage(await this.findLeg(dep, arr, q.departureDate, q), q, sort);
     if (!q.returnDate) return { tripType: TripType.ONE_WAY, outbound };
-    const back = this.toPage(await this.findLeg(arr, dep, q.returnDate, q), q);
+    const back = this.toPage(await this.findLeg(arr, dep, q.returnDate, q), q, sort);
     return { tripType: TripType.ROUND_TRIP, outbound, return: back };
+  }
+
+  /** Reuses the shared parser so a bad field gives the standard 400 INVALID_SORT. */
+  private parseSortParam(sort: string | undefined): SortSpec {
+    const parsed = parseSort(sort, { allowedSort: ['price', 'duration', 'departure'], defaultSort: 'departure' });
+    const [field, order] = Object.entries(parsed)[0];
+    return { key: field as SortKey, direction: order === -1 ? -1 : 1 };
   }
 
   private assertRealDate(value: string, field: string): void {
@@ -95,9 +112,13 @@ export class FlightSearchService {
     }
   }
 
-  /** Whole-party fare: adults and children pay the fare, infants 10% (FLT-12b). Rounded to cents (A-42). */
+  /**
+   * Whole-party fare, rounded exactly like the booking (A-42, Member 4's calculateFlightPricing):
+   * each infant's 10% fare is rounded first, then the sum is rounded.
+   */
   private totalFare(price: number, q: FlightSearchQueryDto): number {
-    return roundMoney(price * (q.adults + q.children) + (price * q.infants * LIMITS.infantFarePercent) / 100);
+    const infantFare = roundMoney((price * LIMITS.infantFarePercent) / 100);
+    return roundMoney(price * (q.adults + q.children) + q.infants * infantFare);
   }
 
   /** Scheduled flights of active airlines on one route and local date with a qualifying cabin. */
@@ -170,14 +191,13 @@ export class FlightSearchService {
     return results;
   }
 
-  /** Sort (FLT-15) and paginate (GEN-05). Ties are broken by departure time, then flight number. */
-  private toPage(results: FlightSearchResultDto[], q: FlightSearchQueryDto): FlightSearchPageDto {
-    const key = (r: FlightSearchResultDto) =>
-      q.sort === 'price' ? r.fromPrice : q.sort === 'duration' ? r.durationMinutes : r.departure.at.getTime();
-    const direction = q.order === 'desc' ? -1 : 1;
+  /** Sort in memory (the price is computed, so paginate() cannot be used) and paginate (GEN-05). */
+  private toPage(results: FlightSearchResultDto[], q: FlightSearchQueryDto, sort: SortSpec): FlightSearchPageDto {
+    const keyOf = (r: FlightSearchResultDto) =>
+      sort.key === 'price' ? r.fromPrice : sort.key === 'duration' ? r.durationMinutes : r.departure.at.getTime();
     results.sort(
       (a, b) =>
-        (key(a) - key(b)) * direction ||
+        (keyOf(a) - keyOf(b)) * sort.direction ||
         a.departure.at.getTime() - b.departure.at.getTime() ||
         a.flightNumber.localeCompare(b.flightNumber),
     );

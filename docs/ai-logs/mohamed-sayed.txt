@@ -93,3 +93,13 @@ Write GET /api/flights/search: one-way and round trip, passenger counts, cabin f
 How the output was used:
 Added FlightSearchService, the query and response DTOs, the controller route (declared above GET :id) and test/e2e/flights-search.e2e-spec.ts. Recorded the round-trip response shape and the pricing rules as A-307 and A-308.
 ================================================
+================================================
+Date: 2026-11-09
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-11, FLT-12, FLT-15, GEN-06, GEN-08
+Prompt:
+Fix the team leader's second review of PR #14: typecheck error in the airlines test, per-infant rounding in search to match the booking, remove the passenger maximum, make search use ListQueryDto and the shared sort, and update the PR description, explanation, assumptions and traceability.
+How the output was used:
+Replaced the search DTO, service and tests, added tests for the 33.33 rounding example, 10 adults on a 20-seat flight and INVALID_SORT, updated A-307 and A-308, flights.md and the traceability rows. I ran typecheck, build and the tests before pushing.
+================================================

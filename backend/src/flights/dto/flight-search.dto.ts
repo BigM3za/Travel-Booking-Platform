@@ -1,16 +1,17 @@
 // Owner: Member 3. FLT-11, FLT-12 (a, c), FLT-15: query and response DTOs for flight search.
+// The query extends the shared ListQueryDto (page, limit, sort). sort: price, duration or departure, "-" = descending.
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsEnum, IsIn, IsInt, IsNumber, IsOptional, Matches, Max, Min } from 'class-validator';
-import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../common/constants';
+import { IsEnum, IsInt, IsNumber, IsOptional, Matches, Min } from 'class-validator';
 import { CabinClass, TripType } from '../../common/enums';
+import { ListQueryDto } from '../../common/dto/list-query.dto';
 import { FlightAirlineDto, FlightEndpointDto } from './flight-details.dto';
 
 const trimUpper = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value);
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-export class FlightSearchQueryDto {
+export class FlightSearchQueryDto extends ListQueryDto {
   @ApiProperty({ example: 'CAI', description: 'Departure airport (IATA code from GET /api/airports).' })
   @Transform(trimUpper)
   @Matches(/^[A-Z]{3}$/, { message: 'from must be a 3-letter IATA code, e.g. CAI' })
@@ -32,12 +33,11 @@ export class FlightSearchQueryDto {
   @Matches(DATE, { message: 'returnDate must look like 2030-06-17' })
   returnDate?: string;
 
-  @ApiPropertyOptional({ example: 1, default: 1, description: 'Adults (12+). At least 1.' })
+  @ApiPropertyOptional({ example: 1, default: 1, description: 'Adults (12+). At least 1. No maximum.' })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(9)
   adults: number = 1;
 
   @ApiPropertyOptional({ example: 0, default: 0, description: 'Children (2-11). They pay the fare and take a seat.' })
@@ -45,7 +45,6 @@ export class FlightSearchQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @Max(9)
   children: number = 0;
 
   @ApiPropertyOptional({ example: 0, default: 0, description: 'Infants (under 2): 10% of the fare, no seat. Not more than adults.' })
@@ -53,7 +52,6 @@ export class FlightSearchQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @Max(9)
   infants: number = 0;
 
   @ApiPropertyOptional({ enum: CabinClass, description: 'Only this cabin class (FLT-12c).' })
@@ -74,31 +72,6 @@ export class FlightSearchQueryDto {
   @IsNumber()
   @Min(0)
   maxPrice?: number;
-
-  @ApiPropertyOptional({ enum: ['price', 'duration', 'departure'], default: 'departure' })
-  @IsOptional()
-  @IsIn(['price', 'duration', 'departure'])
-  sort: 'price' | 'duration' | 'departure' = 'departure';
-
-  @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'asc' })
-  @IsOptional()
-  @IsIn(['asc', 'desc'])
-  order: 'asc' | 'desc' = 'asc';
-
-  @ApiPropertyOptional({ default: 1, minimum: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page: number = 1;
-
-  @ApiPropertyOptional({ default: DEFAULT_PAGE_SIZE, minimum: 1, maximum: MAX_PAGE_SIZE })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(MAX_PAGE_SIZE)
-  limit: number = DEFAULT_PAGE_SIZE;
 }
 
 export class SearchCabinDto {

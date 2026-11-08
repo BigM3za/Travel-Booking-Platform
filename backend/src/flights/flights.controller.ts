@@ -1,6 +1,7 @@
-// Owner: Member 3. FLT-03 flights, FLT-11/12/15 search, FLT-17 details, FLT-05 edit, FLT-04/FLT-05 cabins.
+// Owner: Member 3. FLT-03 flights, FLT-11/12/15 search, FLT-17 details, FLT-05 edit, FLT-04/FLT-05 cabins,
+// FLT-06 cancel.
 // IMPORTANT: GET /flights/search must stay ABOVE GET /flights/:id.
-import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../accounts/decorators/access.decorators';
 import { COOKIE_AUTH } from '../app.setup';
@@ -49,7 +50,7 @@ export class FlightsController {
   @ApiOperation({
     summary: 'FLT-11: Search flights (one-way or round trip, filters and sorting)',
     description:
-      'Scheduled flights of active airlines with enough seats (adults + children; infants take no seat). departureDate is the local date at the departure airport. Add returnDate for a round trip: the response then has "outbound" and "return" lists (FLT-12a). Optional cabinClass (FLT-12c), inclusive minPrice/maxPrice for the whole party (FLT-15, 400 if min > max) and sort=price|duration|departure with order=asc|desc. An empty result is 200 with items: [].',
+      'Scheduled flights of active airlines with enough seats (adults + children; infants take no seat). departureDate is the local date at the departure airport. Add returnDate for a round trip: the response then has "outbound" and "return" lists (FLT-12a). Optional cabinClass (FLT-12c), inclusive minPrice/maxPrice for the whole party (FLT-15, 400 if min > max) and sort=price|duration|departure (prefix - for descending, e.g. -price; anything else is 400 INVALID_SORT), with page and limit (default 10, max 50). An empty result is 200 with items: [].',
   })
   @ApiOkResponse({ type: FlightSearchResponseDto })
   @ApiStandardErrors(400)
@@ -114,5 +115,20 @@ export class FlightsController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.flights.updateCabin(id, cabinId, user, dto);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @Roles(Role.AIRLINE_MODERATOR)
+  @ApiCookieAuth(COOKIE_AUTH)
+  @ApiOperation({
+    summary: 'FLT-06: Cancel my flight (assigned moderator)',
+    description:
+      "Only Scheduled flights of the moderator's own airline. The flight becomes Cancelled and disappears from search. Confirmed bookings are cancelled with a 100% refund, Pending Payment bookings expire and release their seats, and passengers are notified.",
+  })
+  @ApiOkResponse({ type: FlightDto })
+  @ApiStandardErrors(401, 403, 404, 409)
+  cancel(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.flights.cancel(id, user);
   }
 }

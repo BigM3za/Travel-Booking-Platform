@@ -83,6 +83,9 @@ describe('Flight search (FLT-11, FLT-12, FLT-15, FLT-30)', () => {
     await makeFlight({ number: 'SR7', dep: at('2030-06-10T04:30:00Z'), arr: at('2030-06-10T09:00:00Z'), cabins: [eco(100, 5, 0)] }); // full
     // Late evening UTC: the LOCAL date at Cairo is the next day.
     await makeFlight({ number: 'SR8', dep: at('2030-06-10T22:30:00Z'), arr: at('2030-06-11T03:00:00Z'), cabins: [eco(150)] });
+    // Own dates, so the other tests are not affected:
+    await makeFlight({ number: 'SR9', dep: at('2030-06-12T05:00:00Z'), arr: at('2030-06-12T09:00:00Z'), cabins: [eco(33.33)] }); // rounding example
+    await makeFlight({ number: 'SR10', dep: at('2030-06-13T05:00:00Z'), arr: at('2030-06-13T09:00:00Z'), cabins: [eco(100, 20)] }); // 20 seats
     // Return leg arrCode -> CAI on 2030-06-17.
     await makeFlight({ number: 'RR1', dep: at('2030-06-17T10:00:00Z'), arr: at('2030-06-17T14:00:00Z'), cabins: [eco(350)], from: arrCode, to: 'CAI' });
     // Scheduled but already in the past (2020).
@@ -146,6 +149,24 @@ describe('Flight search (FLT-11, FLT-12, FLT-15, FLT-30)', () => {
     expect(numbers(four.body.outbound)).toEqual(['SR1']);
   });
 
+  it('A-42: each infant fare is rounded first, so search matches the booking (fare 33.33, 2 adults, 2 infants = 73.32)', async () => {
+    const res = await search('departureDate=2030-06-12&adults=2&infants=2').expect(200);
+    expect(numbers(res.body.outbound)).toEqual(['SR9']);
+    // Rounding the whole party once would give 73.33; the booking charges 66.66 + 2 x 3.33 = 73.32.
+    expect(res.body.outbound.items[0].fromPrice).toBe(73.32);
+    expect(res.body.outbound.items[0].cabins[0].totalPrice).toBe(73.32);
+  });
+
+  it('FLT-11: there is no maximum number of passengers (10 adults on a flight with 20 free seats)', async () => {
+    const res = await search('departureDate=2030-06-13&adults=10').expect(200);
+    expect(numbers(res.body.outbound)).toEqual(['SR10']);
+    expect(res.body.outbound.items[0].fromPrice).toBe(1000);
+    const withInfants = await search('departureDate=2030-06-13&adults=10&infants=10').expect(200);
+    expect(withInfants.body.outbound.items[0].fromPrice).toBe(1100); // 10 x 100 + 10 x 10
+    const tooMany = await search('departureDate=2030-06-13&adults=21').expect(200);
+    expect(tooMany.body.outbound.items).toEqual([]);
+  });
+
   it('FLT-12c: filters by cabin class and shows only that cabin', async () => {
     const res = await search('departureDate=2030-06-10&cabinClass=BUSINESS').expect(200);
     expect(numbers(res.body.outbound)).toEqual(['SR1']);
@@ -166,21 +187,36 @@ describe('Flight search (FLT-11, FLT-12, FLT-15, FLT-30)', () => {
     expect(res.body.code).toBe('INVALID_PRICE_RANGE');
   });
 
-  it('FLT-15: sorts by price, duration and departure, ascending and descending', async () => {
+  it('FLT-15 / GEN-05: sorts with the shared sort syntax (price, -price, duration, -duration, departure, -departure)', async () => {
     const price = await search('departureDate=2030-06-10&sort=price').expect(200);
     expect(numbers(price.body.outbound)).toEqual(['SR2', 'SR3', 'SR1']);
-    const priceDesc = await search('departureDate=2030-06-10&sort=price&order=desc').expect(200);
+    const priceDesc = await search('departureDate=2030-06-10&sort=-price').expect(200);
     expect(numbers(priceDesc.body.outbound)).toEqual(['SR1', 'SR3', 'SR2']);
     const duration = await search('departureDate=2030-06-10&sort=duration').expect(200);
     expect(numbers(duration.body.outbound)).toEqual(['SR2', 'SR1', 'SR3']);
-    const departureDesc = await search('departureDate=2030-06-10&sort=departure&order=desc').expect(200);
+    const durationDesc = await search('departureDate=2030-06-10&sort=-duration').expect(200);
+    expect(numbers(durationDesc.body.outbound)).toEqual(['SR3', 'SR1', 'SR2']);
+    const departure = await search('departureDate=2030-06-10&sort=departure').expect(200);
+    expect(numbers(departure.body.outbound)).toEqual(['SR3', 'SR1', 'SR2']);
+    const departureDesc = await search('departureDate=2030-06-10&sort=-departure').expect(200);
     expect(numbers(departureDesc.body.outbound)).toEqual(['SR2', 'SR1', 'SR3']);
   });
 
-  it('GEN-05: paginates', async () => {
+  it('GEN-05: an unknown sort field is a 400 INVALID_SORT, and the old "order" parameter no longer exists', async () => {
+    for (const bad of ['sort=cheapest', 'sort=-cheapest', 'sort=flightNumber']) {
+      const res = await search(`departureDate=2030-06-10&${bad}`).expect(400);
+      expect(res.body.code).toBe('INVALID_SORT');
+    }
+    await search('departureDate=2030-06-10&sort=price&order=desc').expect(400);
+  });
+
+  it('GEN-05: paginates with page and limit (default 10, max 50)', async () => {
     const res = await search('departureDate=2030-06-10&limit=2&page=2').expect(200);
     expect(numbers(res.body.outbound)).toEqual(['SR2']);
     expect(res.body.outbound).toMatchObject({ page: 2, limit: 2, total: 3, totalPages: 2 });
+    const tooBig = await search('departureDate=2030-06-10&limit=51').expect(400);
+    expect(tooBig.body.code).toBe('VALIDATION_FAILED');
+    await search('departureDate=2030-06-10&page=0').expect(400);
   });
 
   it('FLT-12a: a round trip returns outbound and return lists', async () => {
@@ -219,7 +255,6 @@ describe('Flight search (FLT-11, FLT-12, FLT-15, FLT-30)', () => {
     expect(missing.body.code).toBe('VALIDATION_FAILED');
     await search('departureDate=tomorrow').expect(400);
     await search('departureDate=2030-06-10&admin=true').expect(400);
-    await search('departureDate=2030-06-10&sort=cheapest').expect(400);
     await search('departureDate=2030-06-10&cabinClass=LUXURY').expect(400);
     expect((await t.http.get('/api/flights/search?from=CAI&to=ZZZ&departureDate=2030-06-10').expect(400)).body.code).toBe('UNKNOWN_AIRPORT');
     expect((await t.http.get('/api/flights/search?from=CAI&to=CAI&departureDate=2030-06-10').expect(400)).body.code).toBe('SAME_AIRPORTS');

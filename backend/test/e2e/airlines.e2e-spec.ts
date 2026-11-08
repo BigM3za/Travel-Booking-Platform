@@ -22,7 +22,7 @@ describe('Airlines (FLT-01, FLT-08, FLT-09)', () => {
     counter += 1;
     const airline = await t.connection.model('Airline').create({ name: `Test Air ${counter}`, code: `T${counter}` });
     const id = String(airline._id);
-    return { id, moderator: moderatorFor(id) };
+    return { id, code: `T${counter}`, moderator: moderatorFor(id) };
   }
 
   beforeAll(async () => {
@@ -111,7 +111,7 @@ describe('Airlines (FLT-01, FLT-08, FLT-09)', () => {
       expect(empty.body.code).toBe('NOTHING_TO_UPDATE');
       await t.http.patch(`/api/airlines/${id}`).set(...moderator).send({ code: 'TOOLONG' }).expect(400);
       await t.http.patch(`/api/airlines/${id}`).set(...moderator).send({ isActive: false }).expect(400);
-      const takenCode = (await t.connection.model('Airline').findById(taken.id).lean())!.code;
+      const takenCode = taken.code;
       const dup = await t.http.patch(`/api/airlines/${id}`).set(...moderator).send({ code: takenCode }).expect(409);
       expect(dup.body.code).toBe('DUPLICATE');
     });

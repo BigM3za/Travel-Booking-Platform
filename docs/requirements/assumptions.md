@@ -718,3 +718,8 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** Bookings copy departureAt and arrivalAt into their segments. When a moderator changes times, Member 3 notifies passengers but does not write to the flight_bookings collection. Member 4 decides whether e-tickets read the live flight or the snapshot.
 - **Owner:** Member 3 (Mohamed Sayed), with Member 4
 - **Status:** open question for Member 4
+### A-305: Flight details show every status, with a bookable flag
+- **Sources:** FLT-17, FLT-30, ACC-15
+- **Interpretation:** GET /api/flights/:id is public and also returns Cancelled and Departed flights, because existing bookings and e-tickets link to them. The response carries `bookable`, which is true only for a Scheduled flight of an active airline whose departure is in the future. Only seatsRemaining and seatsTotal are public; held and booked counters are not exposed. Search (FLT-11) still returns Scheduled flights of active airlines only.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests

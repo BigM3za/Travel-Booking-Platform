@@ -63,3 +63,13 @@ Write e2e tests for the airline endpoints to satisfy the team leader's review of
 How the output was used:
 Added test/e2e/airlines.e2e-spec.ts, updated traceability.md, wrote docs/explanations/flights.md and the assumptions. I fixed a truncated paste of the test file.
 ================================================
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-17, FLT-30, GEN-06
+Prompt:
+Write GET /api/flights/:id with airline, local and UTC times, duration, cabins with seats remaining and baggage, and the airline policies, with e2e tests.
+How the output was used:
+Added FlightDetailsService, the response DTOs, the controller route and test/e2e/flights-details.e2e-spec.ts. Recorded the decision to show non-bookable flights with a bookable flag as A-305.
+================================================

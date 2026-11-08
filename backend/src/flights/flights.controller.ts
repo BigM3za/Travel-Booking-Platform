@@ -1,21 +1,27 @@
-// Owner: Member 3. FLT-03 flights, FLT-05 edit flight, FLT-04/FLT-05 cabins.
-// Later: declare GET /flights/search BEFORE GET /flights/:id.
-import { Body, Controller, ForbiddenException, Param, Patch, Post } from '@nestjs/common';
+// Owner: Member 3. FLT-03 flights, FLT-05 edit flight, FLT-04/FLT-05 cabins, FLT-17 details.
+// IMPORTANT: when GET /flights/search is added, declare it ABOVE GET /flights/:id.
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../accounts/decorators/access.decorators';
 import { COOKIE_AUTH } from '../app.setup';
 import type { AuthUser } from '../common/auth/auth-user';
+import { Public } from '../common/decorators/public.decorator';
 import { ProviderType, Role } from '../common/enums';
 import { ApiStandardErrors } from '../common/swagger/decorators';
 import { CabinDto, CreateCabinDto, UpdateCabinDto } from './dto/cabin.dto';
+import { FlightDetailsDto } from './dto/flight-details.dto';
 import { CreateFlightDto, FlightDto } from './dto/flight.dto';
 import { UpdateFlightDto } from './dto/update-flight.dto';
+import { FlightDetailsService } from './flight-details.service';
 import { FlightsService } from './flights.service';
 
 @ApiTags('Flights')
 @Controller('flights')
 export class FlightsController {
-  constructor(private readonly flights: FlightsService) {}
+  constructor(
+    private readonly flights: FlightsService,
+    private readonly details: FlightDetailsService,
+  ) {}
 
   @Post()
   @Roles(Role.AIRLINE_MODERATOR)
@@ -35,13 +41,26 @@ export class FlightsController {
     return this.flights.create(assignment.providerId, dto);
   }
 
+  @Get(':id')
+  @Public()
+  @ApiOperation({
+    summary: 'FLT-17: Get flight details',
+    description:
+      'Airline, flight number, airports, UTC and local times, duration, each cabin with price, seats remaining and baggage allowance, and the airline policies. Public. Cancelled and Departed flights are shown with bookable=false (FLT-30).',
+  })
+  @ApiOkResponse({ type: FlightDetailsDto })
+  @ApiStandardErrors(400, 404)
+  findOne(@Param('id') id: string) {
+    return this.details.findOne(id);
+  }
+
   @Patch(':id')
   @Roles(Role.AIRLINE_MODERATOR)
   @ApiCookieAuth(COOKIE_AUTH)
   @ApiOperation({
     summary: 'FLT-05: Edit my flight airports or times (assigned moderator)',
     description:
-      'Only Scheduled flights of the moderator\'s own airline. Airports are locked once the flight has a booking (409 AIRPORTS_LOCKED). A time change notifies passengers with Confirmed bookings.',
+      "Only Scheduled flights of the moderator's own airline. Airports are locked once the flight has a booking (409 AIRPORTS_LOCKED). A time change notifies passengers with Confirmed bookings.",
   })
   @ApiOkResponse({ type: FlightDto })
   @ApiStandardErrors(400, 401, 403, 404, 409)

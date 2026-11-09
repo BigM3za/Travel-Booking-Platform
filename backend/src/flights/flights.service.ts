@@ -1,5 +1,5 @@
-// Owner: Member 3. FLT-03 create flight, FLT-04/FLT-05 cabins, FLT-05 edit flight, FLT-06 cancel flight.
-// Later steps add details, search and the rest of cancel here.
+// Owner: Member 3. FLT-03 create flight, FLT-04/FLT-05 cabins, FLT-05 edit flight.
+// Later steps add details, search and cancel here.
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -328,62 +328,5 @@ export class FlightsService {
           )
         : await this.flightModel.findById(flightId);
     return result?.cabins.find((c) => String(c._id) === cabinId);
-  }
-
-  /**
-   * FLT-06: an airline moderator cancels a flight of their own airline.
-   * Step 4: checks + status change. Later steps add the bookings and the notifications.
-   */
-  async cancel(flightId: string, user: AuthUser) {
-    // 1. Does the flight exist?
-    const flight = await this.flightModel.findById(flightId).lean();
-    if (!flight) throw new NotFoundException({ code: 'FLIGHT_NOT_FOUND', message: 'Flight not found' });
-
-    // 2. Is it the moderator's own airline? (throws 403 if not)
-    assertModeratorAssignment(user, ProviderType.AIRLINE, String(flight.airlineId));
-
-    // 3. Is it still Scheduled? Cancelled and Departed flights can't be cancelled.
-    if (flight.status !== FlightStatus.SCHEDULED) {
-      throw new ConflictException({
-        code: 'FLIGHT_NOT_CANCELLABLE',
-        message: 'Only Scheduled flights can be cancelled',
-      });
-    }
-
-    // 4. Change the status. The condition "status: SCHEDULED" makes this safe: if two requests
-    //    arrive at the same moment, only one of them finds a Scheduled flight and the other gets null.
-    const cancelled = await this.flightModel.findOneAndUpdate(
-      { _id: flightId, status: FlightStatus.SCHEDULED },
-      { $set: { status: FlightStatus.CANCELLED, cancelledAt: new Date() } },
-      { returnDocument: 'after' },
-    );
-    if (!cancelled) {
-      throw new ConflictException({
-        code: 'FLIGHT_NOT_CANCELLABLE',
-        message: 'Only Scheduled flights can be cancelled',
-      });
-    }
-
-    // 5. Build the response (same shape as the other flight endpoints, with local times).
-    const airports = await this.airportModel
-      .find({ _id: { $in: [cancelled.departureAirport, cancelled.arrivalAirport] } })
-      .lean();
-    const dep = airports.find((a) => a._id === cancelled.departureAirport)!;
-    const arr = airports.find((a) => a._id === cancelled.arrivalAirport)!;
-
-    return {
-      _id: cancelled._id,
-      airlineId: cancelled.airlineId,
-      flightNumber: cancelled.flightNumber,
-      departureAirport: cancelled.departureAirport,
-      arrivalAirport: cancelled.arrivalAirport,
-      departureAt: cancelled.departureAt,
-      arrivalAt: cancelled.arrivalAt,
-      departureLocal: utcToLocal(cancelled.departureAt, dep.timezone),
-      arrivalLocal: utcToLocal(cancelled.arrivalAt, arr.timezone),
-      departureTimezone: dep.timezone,
-      arrivalTimezone: arr.timezone,
-      status: cancelled.status,
-    };
   }
 }

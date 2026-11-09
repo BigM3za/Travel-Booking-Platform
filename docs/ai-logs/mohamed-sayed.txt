@@ -103,3 +103,13 @@ Fix the team leader's second review of PR #14: typecheck error in the airlines t
 How the output was used:
 Replaced the search DTO, service and tests, added tests for the 33.33 rounding example, 10 adults on a 20-seat flight and INVALID_SORT, updated A-307 and A-308, flights.md and the traceability rows. I ran typecheck, build and the tests before pushing.
 ================================================
+================================================
+Date: 2026-11-09
+Student: Mohamed Sayed
+Tool: REPLACE WITH THE NAME OF THE OTHER AI TOOL
+Related Requirement: FLT-06
+Prompt:
+Write a first draft of the cancel flight endpoint (checks and status change only).
+How the output was used:
+A draft of FlightsService.cancel and the POST /api/flights/:id/cancel route was accidentally included in PR #14. I removed it from this PR after review. It is incomplete (no booking release, refunds, notifications, audit entry or tests), so FLT-06 will be rewritten and tested in a separate PR.
+================================================

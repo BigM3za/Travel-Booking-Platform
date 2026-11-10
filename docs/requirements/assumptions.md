@@ -739,3 +739,33 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** a flight qualifies when it is SCHEDULED, departs in the future, belongs to an active airline and has a cabin with seatsAvailable >= adults + children (infants take no seat). A cabin's total is (adults + children) x price + infants x roundMoney(10% of price), rounded again at the end (A-42: every percentage result is rounded first, exactly like Member 4's calculateFlightPricing). Example: fare 33.33, 2 adults, 2 infants gives 73.32. There is no maximum number of passengers. minPrice, maxPrice (inclusive, 400 if min > max) and the price sort use that whole-party total. Each flight is listed with its qualifying cabins, cheapest first, and `fromPrice` is the cheapest. Search uses the shared ListQueryDto (page, limit): sort is price, duration or departure with a - prefix for descending (default departure), and anything else is 400 INVALID_SORT. The list is sorted in memory because the price is computed.
 - **Owner:** Member 3 (Mohamed Sayed)
 - **Status:** proposed working interpretation; infant rounding now matches Member 4's booking total (leader review 2)
+
+### A-403: Flight hold request segments
+- **Sources:** FLT-12, FLT-22, `backend/src/flight-bookings/dto/flight-booking.dto.ts:57`, `backend/src/flight-bookings/flight-bookings.service.ts:41`
+- **Interpretation:** the hold request contains exactly one `OUTBOUND` segment for `ONE_WAY`, or exactly two segments in `[OUTBOUND, RETURN]` order for `ROUND_TRIP`. The service enforces the exact count and assigns the stored directions from that order.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-404: Preliminary price at hold time
+- **Sources:** A-20, A-42, `backend/src/flight-bookings/rules.ts:109`, `backend/src/flight-bookings/flight-bookings.service.ts:93`
+- **Interpretation:** because passenger details and baggage are supplied at `POST /api/flight-bookings` (FLT-19), the hold stores a preliminary USD price calculated from the passenger counts and zero extra bags. `baggageTotal: 0` is not final; the details step recomputes pricing from the real passengers and bags.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-405: Flight hold response
+- **Sources:** FLT-22, `backend/src/flight-bookings/dto/flight-booking.dto.ts:216`
+- **Interpretation:** `POST /api/flight-bookings/hold` returns the booking id, `PENDING_PAYMENT` status, trip type, segment snapshots, passenger counts, seat count, preliminary pricing and `expiresAt`. It does not return passenger details, policy acceptance or a payment intent.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-406: Airline validation errors during a hold
+- **Sources:** A-19, FLT-22, `backend/src/flights/flights.service.ts:36`, `backend/src/flight-bookings/flight-bookings.service.ts:58`
+- **Interpretation:** a missing airline returns `404 AIRLINE_NOT_FOUND`; an inactive airline returns `409 AIRLINE_INACTIVE`. Inventory failures continue to expose the exact `CabinInventoryService` status and code.
+- **Owner:** Member 4 (Mohamed Nasr), with Member 3
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-407: Winner-only hold expiry
+- **Sources:** FLT-22, GEN-11, `docs/contracts/cabin-inventory.md`, `backend/src/flight-bookings/flight-bookings.service.ts:154`
+- **Interpretation:** stale expiry uses one conditional update filtered by `PENDING_PAYMENT` and `expiresAt <= now`. Only the caller that changes the booking to `EXPIRED` releases its segments, and the state change plus releases run in one transaction. Concurrent requests and the scheduled job therefore cannot release the same hold twice.
+- **Owner:** Member 4 (Mohamed Nasr), with Member 3
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation

@@ -787,3 +787,9 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** a passenger date of birth is invalid when its UTC calendar date is after today's UTC calendar date. A date of birth equal to today is valid. Passenger type is still validated against the outbound local departure date under A-21.
 - **Owner:** Member 4 (Mohamed Nasr)
 - **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19 implementation
+
+### A-411: Flight booking completion job timing
+- **Sources:** GEN-11, A-08, `backend/src/flight-bookings/flight-booking-completion.job.ts`
+- **Interpretation:** the completion job runs every 10 minutes and uses UTC `lastArrivalAt <= now`. It conditionally transitions only `CONFIRMED` bookings to `COMPLETED`, sets `completedAt`, and never mutates inventory.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for GEN-11 implementation

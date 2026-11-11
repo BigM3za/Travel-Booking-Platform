@@ -130,6 +130,24 @@ reusable payment guard for Member 6: an expired or stale pending hold throws
 states are not payable. The actual payment endpoint test remains deferred until
 Member 6's adapter is merged.
 
+## Confirmed booking completion
+
+`FlightBookingCompletionJob` runs every 10 minutes and calls
+`completeFinishedBookings()`. The service uses the denormalized
+`lastArrivalAt` value from the final segment and performs one conditional
+update for bookings whose status is `CONFIRMED` and whose arrival is at or
+before the current UTC time. It validates the
+`CONFIRMED -> COMPLETED` transition with `assertBookingTransition`, sets
+`completedAt`, and returns the number of modified bookings.
+
+The conditional status filter makes repeated runs and multiple application
+instances idempotent. The completion path never calls
+`CabinInventoryService` and never changes flight cabin counters: seats remain
+booked after the flight. A round trip is completed only after its return
+segment's denormalized arrival time has passed. Completion errors are logged by
+the scheduler without stopping future runs, and successful work is logged only
+when at least one booking was completed.
+
 ## Booking groups
 
 The grouping helper follows A-36:

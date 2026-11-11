@@ -88,6 +88,31 @@ real passengers and bags later. `expiresAt` is `now + HOLD_MINUTES` (10
 minutes), and the airline's cancellation and baggage policies are copied into
 the booking snapshot.
 
+## Passenger details and final pre-payment summary
+
+`POST /api/flight-bookings/:id/passengers` is owner-only and accepts the
+passenger list for an active `PENDING_PAYMENT` hold. The service loads the
+owner-scoped booking and calls `assertPayable()` before validating or writing
+anything, so an expired hold returns `409 HOLD_EXPIRED` and another user's
+booking returns `404 FLIGHT_BOOKING_NOT_FOUND`.
+
+The list length must equal adults plus children plus infants. Passenger type is
+checked against the outbound local departure date, dates of birth after the
+current UTC calendar date are rejected, and today's date is valid. Each
+passenger's extra bags are checked against the airline's per-passenger maximum
+and every segment cabin's `maxBagKg`. Infants remain seat-free.
+
+Passenger details can be submitted again while the hold is payable; a successful
+request replaces the list. Fare totals continue to use the immutable segment
+fare snapshots from the hold. Baggage is charged once per booking, and the
+shared `roundMoney` helper preserves A-42 rounding. The conditional update
+requires the booking to remain `PENDING_PAYMENT` and unexpired, preventing an
+expiry race from saving passenger details after the hold ends.
+
+The response is the owner-facing FLT-21 summary. It includes passengers,
+baggage, pricing, status and flight snapshots, but never returns
+`documentNumber`.
+
 ## Booking hold expiry and payability
 
 `expireIfStale()` conditionally updates only an expired
@@ -173,10 +198,10 @@ filtering, malformed IDs and the documented Swagger operation summaries.
 
 ## What is not implemented in this slice
 
-Payment confirmation, refunds, notifications, and the FLT-19 details endpoint
-remain outside this slice. Member 6 must call `assertPayable()` before payment,
-and must use the payment contract for confirmation. No payment behavior is
-faked.
+Payment confirmation, refunds and notifications remain outside this slice.
+Member 6 must call `assertPayable()` before payment and use the payment
+contract for confirmation. Login integration remains pending; no payment
+behavior is faked.
 
 ## Likely TA questions
 

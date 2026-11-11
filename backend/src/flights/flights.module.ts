@@ -1,20 +1,48 @@
-// Owner: Member 3. Registers this module's schemas; add controllers and services here.
+// Owner: Member 3. Registers this module's schemas, controllers and services.
 // Exporting MongooseModule lets other modules inject these models (see docs/data-model.md, section 5).
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { FlightBooking, FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { ReferenceDataModule } from '../reference-data/reference-data.module';
+import { UploadsModule } from '../uploads/uploads.module';
+import { AirlineLogoService } from './airline-logo.service';
+import { AirlinesController } from './airlines.controller';
+import { AirlinesService } from './airlines.service';
+import { AirportsController } from './airports.controller';
+import { AirportsService } from './airports.service';
+import { CabinInventoryService } from './cabin-inventory.service';
+import { FlightDetailsService } from './flight-details.service';
+import { FlightSearchService } from './flight-search.service';
+import { FlightStatusJob } from './flight-status.job';
+import { FlightsController } from './flights.controller';
+import { FlightsService } from './flights.service';
 import { Airline, AirlineSchema } from './schemas/airline.schema';
 import { Flight, FlightSchema } from './schemas/flight.schema';
 
-import { AirlinesService } from './airlines.service';
-
 @Module({
   imports: [
+    ReferenceDataModule,
+    NotificationsModule,
+    UploadsModule,
     MongooseModule.forFeature([
       { name: Airline.name, schema: AirlineSchema },
       { name: Flight.name, schema: FlightSchema },
+      // Read-only here: used to check bookings of our own flights (FLT-05, FLT-06). Member 4 owns writes.
+      { name: FlightBooking.name, schema: FlightBookingSchema },
     ]),
   ],
-  providers: [AirlinesService],
-  exports: [MongooseModule, AirlinesService],
+  controllers: [AirlinesController, AirportsController, FlightsController],
+  providers: [
+    AirlinesService,
+    AirlineLogoService,
+    AirportsService,
+    CabinInventoryService,
+    FlightsService,
+    FlightDetailsService,
+    FlightSearchService,
+    FlightStatusJob,
+  ],
+  exports: [MongooseModule, AirlinesService, CabinInventoryService, FlightsService, FlightSearchService],
 })
 export class FlightsModule {}

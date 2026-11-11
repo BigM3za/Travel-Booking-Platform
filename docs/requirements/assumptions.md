@@ -688,3 +688,54 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** self-deactivation requires a true confirm boolean. Account suspend/reactivate/reset endpoints manage users/moderators, not seeded admins. ACC-17 from/to filter travel start (flight first departure or hotel check-in), inclusively; both types are combined before pagination. Admin status changes, session revocation, audit and relevant notifications use one transaction. The provider-owned setActive methods accept an optional transaction session without changing the existing two-argument contract. Existing string/ObjectId references are handled when checking bookings and deactivated itinerary authors, without changing Atlas data or moderation flags.
 - **Owner:** Member 2 (Ziad Abdou), with provider/content owners
 - **Status:** proposed working interpretation; Ziad authorized the integration fixes, owner/leader review pending
+
+### A-300: Airports lock only on active bookings
+- **Sources:** FLT-05, FLT-22, GEN-11
+- **Interpretation:** "Airports are locked once the flight has any booking" is applied to bookings that hold or own seats: PENDING_PAYMENT and CONFIRMED. EXPIRED and CANCELLED bookings released their seats and no passenger depends on the route, so they do not lock. Times can still be edited while locked, and a time change notifies passengers with CONFIRMED bookings only.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented in FlightsService.update with e2e tests, leader review pending
+
+### A-301: A cabin keeps at least one seat
+- **Sources:** FLT-04, FLT-05
+- **Interpretation:** FLT-04 requires a seat count above 0, so FLT-05 may lower seatsTotal only down to max(1, held + booked). Lowering to 0 is refused with 409 SEATS_BELOW_BOOKED. A cabin cannot be removed once added.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented in CabinInventoryService.changeCapacity with tests
+
+### A-302: Empty cancellation tier list means 0% refund
+- **Sources:** FLT-09, FLT-26
+- **Interpretation:** PUT /api/airlines/:id/cancellation-policy accepts an empty tiers list, which means no refund for user cancellations. Tiers are stored with the highest daysBefore first, and each daysBefore must be unique (400 DUPLICATE_TIER_THRESHOLD). A new PUT replaces the whole list.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+
+### A-303: Flight airline comes from the moderator assignment
+- **Sources:** FLT-01, FLT-03, ACC-13
+- **Interpretation:** POST /api/flights does not accept an airlineId. The flight is created for the airline the logged-in moderator is assigned to. A deactivated airline cannot create flights (409 AIRLINE_INACTIVE). Departure and arrival are entered as local airport times (YYYY-MM-DDTHH:mm), stored in UTC, and departureLocalDate is stored for search and the duplicate-flight rule.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+
+### A-304: Booking snapshots are not rewritten on a schedule change
+- **Sources:** FLT-05, FLT-23, FLT-25
+- **Interpretation:** Bookings copy departureAt and arrivalAt into their segments. When a moderator changes times, Member 3 notifies passengers but does not write to the flight_bookings collection. Member 4 decides whether e-tickets read the live flight or the snapshot.
+- **Owner:** Member 3 (Mohamed Sayed), with Member 4
+- **Status:** open question for Member 4
+### A-305: Flight details show every status, with a bookable flag
+- **Sources:** FLT-17, FLT-30, ACC-15
+- **Interpretation:** GET /api/flights/:id is public and also returns Cancelled and Departed flights, because existing bookings and e-tickets link to them. The response carries `bookable`, which is true only for a Scheduled flight of an active airline whose departure is in the future. Only seatsRemaining and seatsTotal are public; held and booked counters are not exposed. Search (FLT-11) still returns Scheduled flights of active airlines only.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+### A-306: A new airline logo replaces the old one
+- **Sources:** FLT-01, GEN-08
+- **Interpretation:** an airline has at most one logo. POST /api/airlines/:id/logo (field "image", JPG or PNG, max 5 MB) replaces the existing logo and deletes the old file from disk, instead of answering 409 IMAGE_LIMIT_REACHED. A rejected upload (wrong type, too large, missing) keeps the previous logo. Only the assigned airline moderator can upload.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+### A-307: Round-trip search returns two lists
+- **Sources:** FLT-11, FLT-12(a)
+- **Interpretation:** GET /api/flights/search with a returnDate answers with `tripType`, an `outbound` page and a `return` page (return flights run to-from on the return date). The traveler picks one flight and one cabin from each list, and Member 4 creates one booking with two segments. Dates are the local date at each leg's departure airport. A return date before the departure date is a 400. A leg with no flights is an empty list. The two lists are independent: with the same departure and return date, a listed return flight may leave before the outbound one lands, so the pair must be sensible when Member 4 books it.
+- **Owner:** Member 3 (Mohamed Sayed), with Member 4
+- **Status:** proposed working interpretation; implemented with e2e tests
+
+### A-308: Search pricing, seats and filters
+- **Sources:** FLT-11, FLT-12(b)(c), FLT-15, FLT-30
+- **Interpretation:** a flight qualifies when it is SCHEDULED, departs in the future, belongs to an active airline and has a cabin with seatsAvailable >= adults + children (infants take no seat). A cabin's total is (adults + children) x price + infants x roundMoney(10% of price), rounded again at the end (A-42: every percentage result is rounded first, exactly like Member 4's calculateFlightPricing). Example: fare 33.33, 2 adults, 2 infants gives 73.32. There is no maximum number of passengers. minPrice, maxPrice (inclusive, 400 if min > max) and the price sort use that whole-party total. Each flight is listed with its qualifying cabins, cheapest first, and `fromPrice` is the cheapest. Search uses the shared ListQueryDto (page, limit): sort is price, duration or departure with a - prefix for descending (default departure), and anything else is 400 INVALID_SORT. The list is sorted in memory because the price is computed.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; infant rounding now matches Member 4's booking total (leader review 2)

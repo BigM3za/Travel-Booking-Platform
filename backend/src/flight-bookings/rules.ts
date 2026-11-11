@@ -16,6 +16,10 @@ export interface PassengerRuleCounts {
   infants: number;
 }
 
+export interface PassengerDetailsRuleInput extends PassengerRuleInput {
+  extraBags: Array<{ weightKg: number }>;
+}
+
 export interface PricingSegment {
   unitFare: number;
 }
@@ -106,6 +110,60 @@ export function validatePassengerRules(
   }
 }
 
+export function validatePassengerDetails(
+  passengers: PassengerDetailsRuleInput[],
+  counts: PassengerRuleCounts,
+  outboundLocalDate: string,
+  cabinMaxBagKg: number[],
+  maxExtraBags: number,
+  now = new Date(),
+): void {
+  validatePassengerCounts(counts);
+
+  const expectedTotal = counts.adults + counts.children + counts.infants;
+  if (passengers.length !== expectedTotal) {
+    throw new BadRequestException({
+      code: 'PASSENGER_COUNT_MISMATCH',
+      message: 'Passenger count does not match the hold',
+    });
+  }
+
+  const todayUtc = DateTime.fromJSDate(now, { zone: 'utc' }).toISODate();
+  for (const passenger of passengers) {
+    const dateOfBirth = DateTime.fromJSDate(passenger.dateOfBirth, { zone: 'utc' });
+    if (!dateOfBirth.isValid || dateOfBirth.toISODate()! > todayUtc!) {
+      throw new BadRequestException({
+        code: 'DOB_IN_FUTURE',
+        message: 'Date of birth cannot be in the future',
+      });
+    }
+
+    const expected = expectedPassengerType(passenger.dateOfBirth, outboundLocalDate);
+    if (passenger.type !== expected) {
+      throw new BadRequestException({
+        code: 'PASSENGER_TYPE_MISMATCH',
+        message: `Passenger type must be ${expected} for the supplied date of birth`,
+      });
+    }
+
+    if (passenger.extraBags.length > maxExtraBags) {
+      throw new BadRequestException({
+        code: 'TOO_MANY_BAGS',
+        message: 'Passenger has more extra bags than the airline allows',
+      });
+    }
+
+    for (const bag of passenger.extraBags) {
+      if (cabinMaxBagKg.some((maxBagKg) => bag.weightKg > maxBagKg)) {
+        throw new BadRequestException({
+          code: 'BAG_WEIGHT_EXCEEDED',
+          message: 'Extra bag exceeds a cabin weight limit',
+        });
+      }
+    }
+  }
+}
+
 export function calculateFlightPricing(
   segments: PricingSegment[],
   passengers: PricingPassenger[],
@@ -121,9 +179,7 @@ export function calculateFlightPricing(
         passengers.reduce(
           (segmentTotal, passenger) =>
             segmentTotal +
-            (passenger.type === PassengerType.INFANT
-              ? roundMoney(segment.unitFare * 0.1)
-              : segment.unitFare),
+            (passenger.type === PassengerType.INFANT ? roundMoney(segment.unitFare * 0.1) : segment.unitFare),
           0,
         ),
       0,
@@ -140,8 +196,10 @@ export function groupFlightBooking(
   now = new Date(),
 ): BookingGroup | null {
   if (booking.status === BookingStatus.CANCELLED) return 'CANCELLED';
-  if (booking.status === BookingStatus.PENDING_PAYMENT && booking.expiresAt.getTime() > now.getTime()) return 'UPCOMING';
-  if (booking.status === BookingStatus.CONFIRMED && booking.firstDepartureAt.getTime() > now.getTime()) return 'UPCOMING';
+  if (booking.status === BookingStatus.PENDING_PAYMENT && booking.expiresAt.getTime() > now.getTime())
+    return 'UPCOMING';
+  if (booking.status === BookingStatus.CONFIRMED && booking.firstDepartureAt.getTime() > now.getTime())
+    return 'UPCOMING';
   if (booking.status === BookingStatus.COMPLETED || booking.status === BookingStatus.CONFIRMED) return 'PAST';
   return null;
 }

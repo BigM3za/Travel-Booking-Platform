@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { COOKIE_AUTH } from '../app.setup';
 import { ApiPaginatedResponse, ApiStandardErrors } from '../common/swagger/decorators';
 import {
   BookingIdParamDto,
+  CompleteFlightBookingDto,
   FlightBookingDetailDto,
   FlightBookingHoldResponseDto,
   FlightBookingListItemDto,
@@ -29,6 +30,18 @@ export class FlightBookingsController {
   @ApiStandardErrors(400, 401, 404, 409)
   hold(@Req() request: Request, @Body() dto: HoldFlightBookingDto) {
     return this.flightBookings.hold(requireAuthUser(request).id, dto);
+  }
+
+  @Post(':id/passengers')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'FLT-19: Add passenger details',
+    description: 'Stores or replaces passenger details and recalculates baggage pricing for an active hold.',
+  })
+  @ApiOkResponse({ type: FlightBookingDetailDto })
+  @ApiStandardErrors(400, 401, 404, 409)
+  addPassengers(@Req() request: Request, @Param() params: BookingIdParamDto, @Body() dto: CompleteFlightBookingDto) {
+    return this.flightBookings.addPassengers(requireAuthUser(request).id, params.id, dto);
   }
 
   @Get()

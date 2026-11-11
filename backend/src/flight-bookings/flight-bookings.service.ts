@@ -13,10 +13,12 @@ import {
   FlightBookingHoldResponseDto,
   FlightBookingListItemDto,
   FlightBookingListQueryDto,
+  CompleteFlightBookingDto,
   HoldFlightBookingDto,
 } from './dto/flight-booking.dto';
 import {
   BookingGroup,
+  validatePassengerDetails,
   assertBookingTransition,
   calculateFlightPricing,
   groupFlightBooking,
@@ -137,6 +139,65 @@ export class FlightBookingsService {
     });
 
     return this.toHoldResponse(booking);
+  }
+
+  async addPassengers(
+    userId: string,
+    bookingId: string,
+    dto: CompleteFlightBookingDto,
+  ): Promise<FlightBookingDetailDto> {
+    const booking = await this.bookingModel
+      .findOne({ _id: new Types.ObjectId(bookingId), userId: new Types.ObjectId(userId) })
+      .exec();
+    if (!booking) {
+      throw new NotFoundException({ code: 'FLIGHT_BOOKING_NOT_FOUND', message: 'Flight booking not found' });
+    }
+
+    const now = new Date();
+    this.assertPayable(booking, now);
+
+    const outbound = booking.segments[0];
+    const flight = await this.flightModel.findById(outbound.flightId).lean();
+    if (!flight) {
+      throw new NotFoundException({ code: 'FLIGHT_NOT_FOUND', message: 'Flight not found' });
+    }
+
+    const passengers = dto.passengers.map((passenger) => ({
+      type: passenger.type,
+      fullName: passenger.fullName,
+      dateOfBirth: new Date(passenger.dateOfBirth),
+      documentNumber: passenger.documentNumber,
+      extraBags: passenger.extraBags ?? [],
+    }));
+    validatePassengerDetails(
+      passengers,
+      booking.passengerCounts,
+      flight.departureLocalDate,
+      booking.segments.map((segment) => segment.maxBagKg),
+      booking.policySnapshot.baggagePolicy?.maxExtraBags ?? 0,
+      now,
+    );
+
+    const pricing = calculateFlightPricing(
+      booking.segments.map((segment) => ({ unitFare: segment.unitFare })),
+      passengers.map((passenger) => ({ type: passenger.type, extraBags: passenger.extraBags.length })),
+      booking.policySnapshot.baggagePolicy?.extraBagPrice ?? 0,
+    );
+
+    const updated = await this.bookingModel.updateOne(
+      {
+        _id: new Types.ObjectId(bookingId),
+        userId: new Types.ObjectId(userId),
+        status: BookingStatus.PENDING_PAYMENT,
+        expiresAt: { $gt: now },
+      },
+      { $set: { passengers, pricing } },
+    );
+    if (updated.matchedCount !== 1) {
+      throw new ConflictException({ code: 'HOLD_EXPIRED', message: 'The payment hold has expired' });
+    }
+
+    return this.getForUser(userId, bookingId);
   }
 
   assertPayable(booking: PayableBooking, now = new Date()): void {

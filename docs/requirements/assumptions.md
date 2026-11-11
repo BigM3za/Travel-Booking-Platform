@@ -769,3 +769,21 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** stale expiry uses one conditional update filtered by `PENDING_PAYMENT` and `expiresAt <= now`. Only the caller that changes the booking to `EXPIRED` releases its segments, and the state change plus releases run in one transaction. Concurrent requests and the scheduled job therefore cannot release the same hold twice.
 - **Owner:** Member 4 (Mohamed Nasr), with Member 3
 - **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-408: Passenger-details replacement
+- **Sources:** FLT-19, FLT-21, A-20, `backend/src/flight-bookings/flight-bookings.controller.ts`
+- **Interpretation:** while a flight booking remains payable, `POST /api/flight-bookings/:id/passengers` may be called again. Each successful request replaces the stored passenger list and recalculates baggage and total from the immutable hold fare snapshot.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19 implementation
+
+### A-409: Round-trip baggage limits
+- **Sources:** FLT-08, FLT-19, A-60, `backend/src/flight-bookings/schemas/flight-booking.schema.ts`
+- **Interpretation:** for a round trip, every extra bag must be at or below every segment cabin's stored `maxBagKg`. The airline's stored `maxExtraBags` applies per passenger across the whole booking. Extra-bag charges are applied once per booking, not once per segment.
+- **Owner:** Member 4 (Mohamed Nasr), with Member 3
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19 implementation
+
+### A-410: Future passenger date of birth
+- **Sources:** FLT-19, FLT-12(b), A-21, `backend/src/flight-bookings/rules.ts`
+- **Interpretation:** a passenger date of birth is invalid when its UTC calendar date is after today's UTC calendar date. A date of birth equal to today is valid. Passenger type is still validated against the outbound local departure date under A-21.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19 implementation

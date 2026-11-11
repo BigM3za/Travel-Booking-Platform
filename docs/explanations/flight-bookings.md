@@ -2,9 +2,9 @@
 
 **Owner:** Mohamed Nasr, Member 4
 
-This document explains the independent flight-booking rules currently implemented in
-`backend/src/flight-bookings/`. The actual seat reservation and payment integrations are not included yet because they depend
-on contracts owned by Members 3 and 6.
+This document explains the flight-booking rules implemented in
+`backend/src/flight-bookings/`. Seat reservation uses Member 3's atomic
+`CabinInventoryService`; payment confirmation remains Member 6's integration.
 
 ## Passenger types and age
 
@@ -64,6 +64,46 @@ With one `$30` extra-bag fee, the booking total is `$975`.
 
 The current `calculateFlightPricing` helper calculates baggage outside the per-segment fare
 loop, so the same extra bag is not charged again for the return segment.
+
+## Seat holds and preliminary pricing
+
+`POST /api/flight-bookings/hold` is owner-only and accepts the trip type, one or
+two flight/cabin selections, and passenger counts. A one-way request has one
+outbound segment; a round trip has outbound then return. The service reads the
+flight and airline snapshots, requires an active airline and a future Scheduled
+flight, and never writes `Flight.cabins` directly.
+
+The service starts one MongoDB transaction for every hold. It calls
+`CabinInventoryService.hold(flightId, cabinId, adults + children, session)` for
+each segment and creates the `PENDING_PAYMENT` booking with the same session.
+Therefore a failed return-leg hold aborts the outbound hold and the booking
+insert as one operation. Transient transaction conflicts are retried in a
+bounded whole-transaction retry; inventory conflicts remain `409
+NOT_ENOUGH_SEATS`.
+
+The stored price is preliminary because passenger details and baggage arrive at
+the later FLT-19 details step. Hold-time pricing uses the passenger counts and
+zero extra bags, stores USD and `baggageTotal: 0`, and is recomputed from the
+real passengers and bags later. `expiresAt` is `now + HOLD_MINUTES` (10
+minutes), and the airline's cancellation and baggage policies are copied into
+the booking snapshot.
+
+## Booking hold expiry and payability
+
+`expireIfStale()` conditionally updates only an expired
+`PENDING_PAYMENT` booking (`status` plus `expiresAt <= now`) to `EXPIRED`.
+Only the caller that wins that update releases every segment through
+`CabinInventoryService.release(..., session)`, in the same transaction. This
+prevents the scheduled job and an access check from releasing the same seats
+twice. `FlightBookingExpiryJob` scans the indexed stale holds every minute and
+reuses this method.
+
+List and detail access expire stale owner holds before returning them, so an
+expired hold is never presented as live. `assertPayable(booking)` is the
+reusable payment guard for Member 6: an expired or stale pending hold throws
+`409 HOLD_EXPIRED`; an unexpired pending hold is accepted, while other booking
+states are not payable. The actual payment endpoint test remains deferred until
+Member 6's adapter is merged.
 
 ## Booking groups
 
@@ -133,10 +173,10 @@ filtering, malformed IDs and the documented Swagger operation summaries.
 
 ## What is not implemented in this slice
 
-This work does not write `Flight.cabins` counters, reserve or release seats, confirm payment,
-create refunds, or send notifications. Those operations must use the
-Member 3 cabin-inventory adapter and Member 6 payment adapter once their code-level contracts
-are available. No payment or inventory behavior is faked.
+Payment confirmation, refunds, notifications, and the FLT-19 details endpoint
+remain outside this slice. Member 6 must call `assertPayable()` before payment,
+and must use the payment contract for confirmation. No payment behavior is
+faked.
 
 ## Likely TA questions
 
@@ -189,3 +229,37 @@ while the expiry transition and inventory release are handled by the hold-expiry
 Infants are under two, pay 10% of the fare, and do not take a seat. Adults and children use
 full fare and count toward the seat total, while the passenger-count and date-of-birth rules
 are checked server-side.
+
+### How can a round trip avoid a partial hold?
+
+Both segment holds and the booking insert share one MongoDB transaction and
+session. If either leg fails, MongoDB aborts the transaction, restoring the
+outbound inventory and leaving no booking.
+
+### How do concurrent holds avoid overselling?
+
+The inventory service places the availability condition and `$inc` in one
+atomic update. The booking service also retries transient transaction conflicts
+around the entire transaction. The concurrency test keeps the strict result:
+five successes for five seats, all other requests return
+`NOT_ENOUGH_SEATS`, and `seatsAvailable` never becomes negative.
+
+### Why is the hold price called preliminary?
+
+The hold request contains counts but not passenger dates, names or baggage.
+The server can calculate the fare and infant component immediately, but the
+final baggage amount is only known at FLT-19. The details step therefore
+recomputes the snapshot from the real passengers and bags.
+
+### How do expiry races avoid double release?
+
+Expiry filters on both `status: PENDING_PAYMENT` and `expiresAt <= now`.
+Only the caller whose conditional update returns a booking proceeds to release
+its segments. The update and releases are in one transaction, so a failed
+release rolls back the state change.
+
+### What happens when payment is attempted after expiry?
+
+Member 6 calls `assertPayable()`. A stale pending hold or an already expired
+booking produces `409 HOLD_EXPIRED`; the guard does not release inventory itself.
+The expiry operation owns the transactional release.

@@ -7,6 +7,7 @@ import {
   calculateRefund,
   expectedPassengerType,
   groupFlightBooking,
+  validatePassengerCounts,
   validatePassengerRules,
 } from './rules';
 
@@ -42,6 +43,14 @@ describe('flight booking rules', () => {
     expect(() => validatePassengerRules([], { adults: 1, children: 0, infants: 2 }, outboundDate)).toThrow(
       BadRequestException,
     );
+  });
+
+  it('validates passenger counts directly (FLT-12)', () => {
+    expect(() => validatePassengerCounts({ adults: 0, children: 0, infants: 0 })).toThrow(BadRequestException);
+    expect(() => validatePassengerCounts({ adults: 1, children: 0, infants: 2 })).toThrow(BadRequestException);
+    expect(() => validatePassengerCounts({ adults: 1, children: -1, infants: 0 })).toThrow(BadRequestException);
+    expect(() => validatePassengerCounts({ adults: 1.5, children: 0, infants: 0 })).toThrow(BadRequestException);
+    expect(() => validatePassengerCounts({ adults: 2, children: 1, infants: 2 })).not.toThrow();
   });
 
   it('rejects a passenger whose declared type does not match DOB (A-21)', () => {

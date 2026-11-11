@@ -40,6 +40,21 @@ export interface RefundResult {
 
 export type BookingGroup = 'UPCOMING' | 'PAST' | 'CANCELLED';
 
+export function validatePassengerCounts(counts: PassengerRuleCounts): void {
+  if (!Number.isInteger(counts.adults) || counts.adults < 1) {
+    throw new BadRequestException('At least one adult is required (FLT-12).');
+  }
+  if (!Number.isInteger(counts.children) || counts.children < 0) {
+    throw new BadRequestException('Children count must be a non-negative integer (FLT-12).');
+  }
+  if (!Number.isInteger(counts.infants) || counts.infants < 0) {
+    throw new BadRequestException('Infants count must be a non-negative integer (FLT-12).');
+  }
+  if (counts.infants > counts.adults) {
+    throw new BadRequestException('Infants cannot exceed adults (FLT-12).');
+  }
+}
+
 export function ageOnLocalDate(dateOfBirth: Date, localDate: string): number {
   const birth = DateTime.fromJSDate(dateOfBirth, { zone: 'utc' });
   const date = DateTime.fromISO(localDate, { zone: 'utc' });
@@ -62,8 +77,7 @@ export function validatePassengerRules(
   counts: PassengerRuleCounts,
   outboundLocalDate: string,
 ): void {
-  if (counts.adults < 1) throw new BadRequestException('At least one adult is required (FLT-12).');
-  if (counts.infants > counts.adults) throw new BadRequestException('Infants cannot exceed adults (FLT-12).');
+  validatePassengerCounts(counts);
 
   const expectedTotal = counts.adults + counts.children + counts.infants;
   if (passengers.length !== expectedTotal) {

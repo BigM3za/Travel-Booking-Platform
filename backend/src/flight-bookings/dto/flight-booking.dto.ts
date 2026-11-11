@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
+  ArrayMaxSize,
   IsArray,
   IsDateString,
   IsEnum,
@@ -61,6 +62,7 @@ export class HoldFlightBookingDto {
   @ApiProperty({ type: FlightBookingSegmentRequestDto, isArray: true })
   @IsArray()
   @ArrayMinSize(1)
+  @ArrayMaxSize(2)
   @ValidateNested({ each: true })
   @Type(() => FlightBookingSegmentRequestDto)
   segments: FlightBookingSegmentRequestDto[];
@@ -83,7 +85,7 @@ export class PassengerDetailsDto {
   @IsEnum(PassengerType)
   type: PassengerType;
 
-  @ApiProperty({ example: 'Mohamed Nasr' })
+  @ApiProperty({ example: 'Test Passenger' })
   @IsString()
   fullName: string;
 
@@ -168,6 +170,73 @@ export class FlightPricingResponseDto {
 
   @ApiProperty({ example: 'USD' })
   currency: string;
+}
+
+export class FlightBookingHoldSegmentResponseDto {
+  @ApiProperty({ enum: ['OUTBOUND', 'RETURN'] })
+  direction: string;
+
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  flightId: string;
+
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345679' })
+  cabinId: string;
+
+  @ApiProperty({ enum: CabinClass })
+  cabinClass: CabinClass;
+
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345680' })
+  airlineId: string;
+
+  @ApiProperty({ example: 'SPX101' })
+  flightNumber: string;
+
+  @ApiProperty({ example: 'CAI' })
+  departureAirport: string;
+
+  @ApiProperty({ example: 'LHR' })
+  arrivalAirport: string;
+
+  @ApiProperty()
+  departureAt: Date;
+
+  @ApiProperty()
+  arrivalAt: Date;
+
+  @ApiProperty({ example: 200 })
+  unitFare: number;
+
+  @ApiProperty({ example: 1 })
+  freeBags: number;
+
+  @ApiProperty({ example: 23 })
+  maxBagKg: number;
+}
+
+export class FlightBookingHoldResponseDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345681' })
+  id: string;
+
+  @ApiProperty({ enum: BookingStatus, example: BookingStatus.PENDING_PAYMENT })
+  status: BookingStatus;
+
+  @ApiProperty({ enum: TripType })
+  tripType: TripType;
+
+  @ApiProperty({ type: FlightBookingHoldSegmentResponseDto, isArray: true })
+  segments: FlightBookingHoldSegmentResponseDto[];
+
+  @ApiProperty({ type: PassengerCountsDto })
+  passengerCounts: PassengerCountsDto;
+
+  @ApiProperty({ example: 2 })
+  seatCount: number;
+
+  @ApiProperty({ type: FlightPricingResponseDto })
+  pricing: FlightPricingResponseDto;
+
+  @ApiProperty()
+  expiresAt: Date;
 }
 
 export class FlightBookingListItemDto {

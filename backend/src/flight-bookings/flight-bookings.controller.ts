@@ -1,13 +1,15 @@
-import { Controller, Get, Param, Query, Req } from '@nestjs/common';
-import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { COOKIE_AUTH } from '../app.setup';
 import { ApiPaginatedResponse, ApiStandardErrors } from '../common/swagger/decorators';
 import {
   BookingIdParamDto,
   FlightBookingDetailDto,
+  FlightBookingHoldResponseDto,
   FlightBookingListItemDto,
   FlightBookingListQueryDto,
+  HoldFlightBookingDto,
 } from './dto/flight-booking.dto';
 import { FlightBookingsService } from './flight-bookings.service';
 import { requireAuthUser } from './require-auth-user';
@@ -17,6 +19,17 @@ import { requireAuthUser } from './require-auth-user';
 @Controller('flight-bookings')
 export class FlightBookingsController {
   constructor(private readonly flightBookings: FlightBookingsService) {}
+
+  @Post('hold')
+  @ApiOperation({
+    summary: 'FLT-22: Hold seats',
+    description: 'Atomically holds every requested segment and creates a ten-minute pending-payment booking.',
+  })
+  @ApiCreatedResponse({ type: FlightBookingHoldResponseDto })
+  @ApiStandardErrors(400, 401, 404, 409)
+  hold(@Req() request: Request, @Body() dto: HoldFlightBookingDto) {
+    return this.flightBookings.hold(requireAuthUser(request).id, dto);
+  }
 
   @Get()
   @ApiOperation({

@@ -252,6 +252,15 @@ export class FlightBookingsService {
     return expired;
   }
 
+  async completeFinishedBookings(now = new Date()): Promise<number> {
+    assertBookingTransition(BookingStatus.CONFIRMED, BookingStatus.COMPLETED);
+    const update = await this.bookingModel.updateMany(
+      { status: BookingStatus.CONFIRMED, lastArrivalAt: { $lte: now } },
+      { $set: { status: BookingStatus.COMPLETED, completedAt: now } },
+    );
+    return update.modifiedCount;
+  }
+
   async listForUser(userId: string, query: FlightBookingListQueryDto): Promise<Paginated<FlightBookingListItemDto>> {
     await this.expireStaleForUser(userId);
     const sort = parseSort(query.sort, {

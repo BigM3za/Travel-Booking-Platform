@@ -10,6 +10,7 @@ import {
   validatePassengerDetails,
   validatePassengerCounts,
   validatePassengerRules,
+  validateRoundTripSegments,
 } from './rules';
 
 describe('flight booking rules', () => {
@@ -52,6 +53,32 @@ describe('flight booking rules', () => {
     expect(() => validatePassengerCounts({ adults: 1, children: -1, infants: 0 })).toThrow(BadRequestException);
     expect(() => validatePassengerCounts({ adults: 1.5, children: 0, infants: 0 })).toThrow(BadRequestException);
     expect(() => validatePassengerCounts({ adults: 2, children: 1, infants: 2 })).not.toThrow();
+  });
+
+  it.each([
+    ['RETURN_BEFORE_OUTBOUND', { departureAt: new Date('2026-12-01T10:00:00Z') }],
+    ['RETURN_NOT_REVERSE_ROUTE', { departureAirport: 'JFK' }],
+    ['RETURN_SAME_FLIGHT', { flightId: 'outbound' }],
+  ])('rejects invalid round-trip segments with %s', (code, returningOverrides) => {
+    const outbound = {
+      flightId: 'outbound',
+      departureAirport: 'CAI',
+      arrivalAirport: 'LHR',
+      departureAt: new Date('2026-12-01T08:00:00Z'),
+      arrivalAt: new Date('2026-12-01T12:00:00Z'),
+    };
+    const returning = {
+      flightId: 'returning',
+      departureAirport: 'LHR',
+      arrivalAirport: 'CAI',
+      departureAt: new Date('2026-12-01T14:00:00Z'),
+      arrivalAt: new Date('2026-12-01T18:00:00Z'),
+      ...returningOverrides,
+    };
+
+    expect(() => validateRoundTripSegments(outbound, returning)).toThrow(
+      expect.objectContaining({ response: expect.objectContaining({ code }) }),
+    );
   });
 
   it('rejects a passenger type that does not match the date of birth (A-21)', () => {

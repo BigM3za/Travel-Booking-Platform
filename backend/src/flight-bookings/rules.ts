@@ -44,6 +44,41 @@ export interface RefundResult {
 
 export type BookingGroup = 'UPCOMING' | 'PAST' | 'CANCELLED';
 
+export interface RoundTripSegmentRuleInput {
+  flightId: string;
+  departureAirport: string;
+  arrivalAirport: string;
+  departureAt: Date;
+  arrivalAt: Date;
+}
+
+export function validateRoundTripSegments(
+  outbound: RoundTripSegmentRuleInput,
+  returning: RoundTripSegmentRuleInput,
+): void {
+  if (outbound.flightId === returning.flightId) {
+    throw new BadRequestException({
+      code: 'RETURN_SAME_FLIGHT',
+      message: 'A round trip must use different outbound and return flights',
+    });
+  }
+  if (returning.departureAt < outbound.arrivalAt) {
+    throw new BadRequestException({
+      code: 'RETURN_BEFORE_OUTBOUND',
+      message: 'The return flight must depart after the outbound flight arrives',
+    });
+  }
+  if (
+    outbound.departureAirport !== returning.arrivalAirport ||
+    outbound.arrivalAirport !== returning.departureAirport
+  ) {
+    throw new BadRequestException({
+      code: 'RETURN_NOT_REVERSE_ROUTE',
+      message: 'The return flight route must reverse the outbound route',
+    });
+  }
+}
+
 export function validatePassengerCounts(counts: PassengerRuleCounts): void {
   if (!Number.isInteger(counts.adults) || counts.adults < 1) {
     throw new BadRequestException('At least one adult is required (FLT-12).');

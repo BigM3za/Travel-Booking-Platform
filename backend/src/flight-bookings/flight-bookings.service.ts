@@ -23,6 +23,7 @@ import {
   calculateFlightPricing,
   groupFlightBooking,
   validatePassengerCounts,
+  validateRoundTripSegments,
 } from './rules';
 import { FlightBooking, FlightBookingDocument, SegmentDirection } from './schemas/flight-booking.schema';
 
@@ -84,6 +85,25 @@ export class FlightBookingsService {
         airline,
         cabin,
       });
+    }
+
+    if (dto.tripType === TripType.ROUND_TRIP) {
+      validateRoundTripSegments(
+        {
+          flightId: String(prepared[0].flight._id),
+          departureAirport: prepared[0].flight.departureAirport,
+          arrivalAirport: prepared[0].flight.arrivalAirport,
+          departureAt: prepared[0].flight.departureAt,
+          arrivalAt: prepared[0].flight.arrivalAt,
+        },
+        {
+          flightId: String(prepared[1].flight._id),
+          departureAirport: prepared[1].flight.departureAirport,
+          arrivalAirport: prepared[1].flight.arrivalAirport,
+          departureAt: prepared[1].flight.departureAt,
+          arrivalAt: prepared[1].flight.arrivalAt,
+        },
+      );
     }
 
     const seatCount = dto.passengerCounts.adults + dto.passengerCounts.children;

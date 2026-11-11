@@ -237,6 +237,7 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     const user = makeUser();
     const outbound = await createFlight(23);
     const inbound = await createFlight(15);
+    await makeValidReturn(outbound.flight, inbound.flight);
     const hold = await t.http
       .post('/api/flight-bookings/hold')
       .set(...asUser(user))
@@ -259,6 +260,33 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     expect(response.body.code).toBe('BAG_WEIGHT_EXCEEDED');
   });
 
+  it('uses the outbound airline bag price on a two-airline round trip', async () => {
+    const user = makeUser();
+    const outbound = await createFlight(23, 20);
+    const inbound = await createFlight(15, 50);
+    await makeValidReturn(outbound.flight, inbound.flight);
+    const hold = await t.http
+      .post('/api/flight-bookings/hold')
+      .set(...asUser(user))
+      .send({
+        tripType: TripType.ROUND_TRIP,
+        segments: [
+          { flightId: String(outbound.flight._id), cabinId: String(outbound.flight.cabins[0]._id) },
+          { flightId: String(inbound.flight._id), cabinId: String(inbound.flight.cabins[0]._id) },
+        ],
+        passengerCounts: { adults: 1, children: 0, infants: 0 },
+      })
+      .expect(201);
+
+    const response = await t.http
+      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .set(...asUser(user))
+      .send({ passengers: [{ ...adultPassenger(), extraBags: [{ weightKg: 10 }] }] })
+      .expect(200);
+
+    expect(response.body.pricing).toMatchObject({ baggageTotal: 20, total: 420 });
+  });
+
   async function createHold(user: AuthUser, flight: FlightDocument) {
     return t.http
       .post('/api/flight-bookings/hold')
@@ -271,11 +299,11 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
       .expect(201);
   }
 
-  async function createFlight(maxBagKg = 23) {
+  async function createFlight(maxBagKg = 23, extraBagPrice = 20) {
     const airline = await airlines.create({
       name: `Passenger Air ${counter}`,
       code: `P${String(counter++).padStart(2, '0')}`,
-      baggagePolicy: { extraBagPrice: 20, maxExtraBags: 2 },
+      baggagePolicy: { extraBagPrice, maxExtraBags: 2 },
       cancellationPolicy: { tiers: [] },
       isActive: true,
     });
@@ -303,6 +331,32 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
       ],
     });
     return { airline, flight };
+  }
+
+  async function makeValidReturn(outbound: FlightDocument, inbound: FlightDocument) {
+    const now = Date.now();
+    await flights.updateOne(
+      { _id: outbound._id },
+      {
+        $set: {
+          departureAirport: 'CAI',
+          arrivalAirport: 'LHR',
+          departureAt: new Date(now + 24 * 60 * 60_000),
+          arrivalAt: new Date(now + 25 * 60 * 60_000),
+        },
+      },
+    );
+    await flights.updateOne(
+      { _id: inbound._id },
+      {
+        $set: {
+          departureAirport: 'LHR',
+          arrivalAirport: 'CAI',
+          departureAt: new Date(now + 26 * 60 * 60_000),
+          arrivalAt: new Date(now + 27 * 60 * 60_000),
+        },
+      },
+    );
   }
 });
 

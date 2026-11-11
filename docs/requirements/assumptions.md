@@ -793,3 +793,15 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** the completion job runs every 10 minutes and uses UTC `lastArrivalAt <= now`. It conditionally transitions only `CONFIRMED` bookings to `COMPLETED`, sets `completedAt`, and never mutates inventory.
 - **Owner:** Member 4 (Mohamed Nasr)
 - **Status:** proposed working interpretation; confirmed by Member 4 for GEN-11 implementation
+
+### A-412: Round-trip segment sanity checks
+- **Sources:** FLT-12(a), FLT-22, `backend/src/flight-bookings/rules.ts`
+- **Interpretation:** before any seat hold, a round trip must use different flights, the return must depart at or after outbound arrival, and its route must reverse the outbound route. Violations return `400` with `RETURN_SAME_FLIGHT`, `RETURN_BEFORE_OUTBOUND`, or `RETURN_NOT_REVERSE_ROUTE`.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-413: Mixed-airline round-trip policy source
+- **Sources:** FLT-08, FLT-12(a), FLT-19, A-60, `backend/src/flight-bookings/flight-bookings.service.ts`
+- **Interpretation:** when round-trip segments use different airlines, the outbound airline supplies the extra-bag price, per-passenger maximum extra bags, and cancellation tiers. Each segment cabin's stored `maxBagKg` still applies to every extra bag.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19/FLT-22 implementation

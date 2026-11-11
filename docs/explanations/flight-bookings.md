@@ -88,6 +88,16 @@ real passengers and bags later. `expiresAt` is `now + HOLD_MINUTES` (10
 minutes), and the airline's cancellation and baggage policies are copied into
 the booking snapshot.
 
+Round-trip holds also validate the segment relationship before starting the
+transaction: the return flight must be different, depart no earlier than the
+outbound arrival, and reverse the outbound route. These checks happen before
+either cabin is held, so invalid round trips leave both inventories unchanged.
+
+If the two legs use different airlines, the outbound airline's snapshot supplies
+the extra-bag price, per-passenger bag-count limit, and cancellation tiers
+(FLT-12(a)). Baggage weight is still checked against every segment cabin's
+stored `maxBagKg`.
+
 ## Passenger details and final pre-payment summary
 
 `POST /api/flight-bookings/:id/passengers` is owner-only and accepts the
@@ -127,8 +137,9 @@ List and detail access expire stale owner holds before returning them, so an
 expired hold is never presented as live. `assertPayable(booking)` is the
 reusable payment guard for Member 6: an expired or stale pending hold throws
 `409 HOLD_EXPIRED`; an unexpired pending hold is accepted, while other booking
-states are not payable. The actual payment endpoint test remains deferred until
-Member 6's adapter is merged.
+states are not payable. Cancelling the associated Stripe PaymentIntent on hold
+expiry is waiting on Member 6's payment adapter. The actual payment endpoint
+test remains deferred until that adapter is merged.
 
 ## Confirmed booking completion
 

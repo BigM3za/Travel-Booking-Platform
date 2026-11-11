@@ -25,11 +25,12 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Schema registered. Multi-room booking with the transaction and overlap tests (due Tue 10 Nov).
+Controllers and services are implemented for holds, owner views, moderator reservation views, expiry/completion jobs, cancellation and policy-based refunds. E2E and concurrency tests are still required before these requirements are Done.
 
 ## Notes
 
 - Hold all rooms in one transaction by inserting RoomNight documents (the unique index is the guard).
+- Room rates and policies are snapshots on HotelBooking; the separate `payments/` module handles policy acceptance, payment confirmation and refund requests.
 
 ## Conventions
 

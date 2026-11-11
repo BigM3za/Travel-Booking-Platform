@@ -81,4 +81,14 @@ Prompt:
 I asked Copilot to implement passenger details for a held flight booking, including validation, baggage pricing, ownership, expiry handling, tests, and documentation. I told it not to commit, not to edit the AI log, and to stay within my module scope.
 How the output was used:
 Copilot added the passenger-details endpoint, DTO validation, rules, pricing updates, tests, and documentation. I asked Claude (the chat) to review each Copilot approval prompt. I caught the missing fullName/documentNumber in addPassengers, the race with the expiry job, the 201 versus 200 response status, and the misplaced validatePassengerDetails function in rules.ts. The unit tests, e2e tests, full test suite, typecheck, build, formatting, and scope checks passed. The prompts and review notes were drafted with help from Claude (claude.ai) and I pasted them into Copilot.
+================================
+Date: 2026-11-11
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (interactive mode)
+Related Requirement: GEN-11, FLT-19, A-411
+Prompt:
+I asked Copilot to finish the confirmed-to-completed flight-booking job, add the tests and documentation, add payability tests for confirmed and cancelled bookings, and run a break-it check without committing. I told it to preserve the uncommitted service file with an external backup, restore it from that backup, and run the full validation checks.
+How the output was used:
+Copilot added the completion service method, ten-minute job, e2e tests, A-411, and traceability/explanation updates. The break-it check removed the CONFIRMED filter temporarily; the non-confirmed-state and idempotence tests failed as expected, then the original file was restored with the same SHA256 and all completion tests passed. It also added the two BOOKING_NOT_PAYABLE unit cases. The full suite passed with 27 suites and 308 tests, along with typecheck, build, forbidden-write and duplicate-assumption checks. No commit or push was made.
+================================
 ================================================

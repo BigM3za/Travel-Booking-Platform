@@ -73,3 +73,12 @@ I asked Copilot to plan the seat hold endpoint (POST /api/flight-bookings/hold) 
 How the output was used:
 I read the plan and answered its assumption questions (A-403 to A-407). I added two things to the answers: the expiry has to be one atomic update so only one caller releases the seats, and the hold price is only preliminary because bags come later. Things I sent back: the first test file (the helper read models from globalThis and used random airline codes), the DTO file twice (a class was used before it was defined), the plan to delete and recreate the service file, and the assertPayable test (it only checked the expired case). The tests were written first and failed first. After the implementation the unit tests, the hold e2e tests, typecheck and build passed. The payment endpoint test waits for Member 6's adapter. The prompts were drafted with help from Claude (claude.ai) and I pasted them into Copilot.
 ================================================
+Date: 2026-11-11
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (interactive mode)
+Related Requirement: FLT-19, FLT-21, A-408 to A-410
+Prompt:
+I asked Copilot to implement passenger details for a held flight booking, including validation, baggage pricing, ownership, expiry handling, tests, and documentation. I told it not to commit, not to edit the AI log, and to stay within my module scope.
+How the output was used:
+Copilot added the passenger-details endpoint, DTO validation, rules, pricing updates, tests, and documentation. I asked Claude (the chat) to review each Copilot approval prompt. I caught the missing fullName/documentNumber in addPassengers, the race with the expiry job, the 201 versus 200 response status, and the misplaced validatePassengerDetails function in rules.ts. The unit tests, e2e tests, full test suite, typecheck, build, formatting, and scope checks passed. The prompts and review notes were drafted with help from Claude (claude.ai) and I pasted them into Copilot.
+================================================

@@ -37,6 +37,26 @@ describe('Flight booking hold (FLT-22)', () => {
     expect(docs.body.paths['/api/flight-bookings/hold'].post.security).toEqual([{ cookie: [] }]);
   });
 
+  it('rejects moderators from holding flight bookings', async () => {
+    const { flight } = await createFlight(2);
+    const response = await t.http
+      .post('/api/flight-bookings/hold')
+      .set(
+        ...asUser({
+          id: new Types.ObjectId().toString(),
+          email: 'moderator@travel.test',
+          role: Role.AIRLINE_MODERATOR,
+        }),
+      )
+      .send(validHold(String(flight._id), String(flight.cabins[0]._id)))
+      .expect(403);
+
+    expect(response.body.code).toBe('ROLE_NOT_ALLOWED');
+    const storedFlight = await flights.findById(flight._id).lean();
+    expect(storedFlight?.cabins[0]).toMatchObject({ seatsAvailable: 2, seatsHeld: 0 });
+    expect(await bookings.countDocuments({ 'segments.flightId': flight._id })).toBe(0);
+  });
+
   it('holds a one-way booking and stores a preliminary USD snapshot', async () => {
     const user = makeUser();
     const { flight } = await createFlight(4);

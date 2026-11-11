@@ -154,6 +154,10 @@ export class FlightBookingsService {
     }
 
     const now = new Date();
+    if (booking.status === BookingStatus.PENDING_PAYMENT && booking.expiresAt.getTime() <= now.getTime()) {
+      await this.expireIfStale(bookingId, now);
+      throw new ConflictException({ code: 'HOLD_EXPIRED', message: 'The payment hold has expired' });
+    }
     this.assertPayable(booking, now);
 
     const outbound = booking.segments[0];

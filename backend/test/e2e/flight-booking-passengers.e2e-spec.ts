@@ -115,6 +115,7 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     const user = makeUser();
     const { flight } = await createFlight();
     const hold = await createHold(user, flight);
+    const originalSeatsAvailable = (await flights.findById(flight._id).lean())?.cabins[0].seatsTotal;
     await bookings.updateOne({ _id: hold.body.id }, { $set: { expiresAt: new Date(Date.now() - 1) } });
 
     const response = await t.http
@@ -124,6 +125,28 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
       .expect(409);
 
     expect(response.body.code).toBe('HOLD_EXPIRED');
+    expect((await bookings.findById(hold.body.id).lean())?.status).toBe(BookingStatus.EXPIRED);
+    expect((await flights.findById(flight._id).lean())?.cabins[0].seatsAvailable).toBe(originalSeatsAvailable);
+  });
+
+  it('rejects admins from adding passenger details', async () => {
+    const user = makeUser();
+    const { flight } = await createFlight();
+    const hold = await createHold(user, flight);
+
+    const response = await t.http
+      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .set(
+        ...asUser({
+          id: new Types.ObjectId().toString(),
+          email: 'admin@travel.test',
+          role: Role.ADMIN,
+        }),
+      )
+      .send({ passengers: [adultPassenger()] })
+      .expect(403);
+
+    expect(response.body.code).toBe('ROLE_NOT_ALLOWED');
   });
 
   it('returns the standard 404 for another user', async () => {

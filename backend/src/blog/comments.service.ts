@@ -5,6 +5,8 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import type { AuthUser } from '../common/auth/auth-user';
+import { ContentType, ReportStatus } from '../common/enums';
+import { ReportsService } from '../moderation/reports.service';
 import { CommentDto } from './dto/comment.dto';
 import { authorOf, PostsService } from './posts.service';
 import { Comment, CommentDocument } from './schemas/comment.schema';
@@ -16,6 +18,7 @@ export class CommentsService {
     @InjectModel(Comment.name) private readonly commentModel: Model<Comment>,
     @InjectModel(Post.name) private readonly postModel: Model<Post>,
     private readonly posts: PostsService,
+    private readonly reports: ReportsService,
   ) {}
 
   /** BLG-05: only on a published, visible post. */
@@ -44,6 +47,25 @@ export class CommentsService {
   async remove(id: string, user: AuthUser): Promise<void> {
     const comment = await this.findOwnComment(id, user);
     await this.deleteWithCounters(comment);
+    // A-806: reports about a comment that no longer exists are closed.
+    await this.reports.closeOpenReports(ContentType.COMMENT, [comment._id], ReportStatus.CONTENT_DELETED);
+  }
+
+  /**
+   * GEN-10: hide or unhide a comment. Only an actual change touches the counters, so hiding twice can't
+   * lower commentCount twice (A-803).
+   */
+  async setHidden(id: string, hidden: boolean): Promise<void> {
+    await this.inTransaction(async (session) => {
+      const changed = await this.commentModel
+        .findOneAndUpdate({ _id: id, isHidden: !hidden }, { $set: { isHidden: hidden } }, { session })
+        .exec();
+      if (changed) {
+        await this.changePostCounters(changed.postId, hidden ? -1 : 1, session);
+        return;
+      }
+      if (!(await this.commentModel.exists({ _id: id }).session(session))) throw commentNotFound();
+    });
   }
 
   /** Deletes a comment and, if it was counted (not hidden), lowers the post's counters. Used by moderation too. */

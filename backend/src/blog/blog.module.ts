@@ -4,7 +4,9 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AccountsModule } from '../accounts/accounts.module';
 import { Itinerary, ItinerarySchema } from '../itineraries/schemas/itinerary.schema';
+import { ModerationModule } from '../moderation/moderation.module';
 import { UploadsModule } from '../uploads/uploads.module';
+import { CommentModeration, PostModeration } from './blog-moderation';
 import { AuthorsService } from './authors.service';
 import { AuthorsController, TagsController } from './discovery.controller';
 import { CommentsController, LikesController } from './comments.controller';
@@ -27,9 +29,10 @@ import { Like, LikeSchema } from './schemas/like.schema';
     ]),
     AccountsModule, // the User model: author names and deactivated accounts (A-50)
     UploadsModule,
+    ModerationModule, // registers the POST and COMMENT moderation handlers; closes reports on delete
   ],
   controllers: [PostsController, CommentsController, LikesController, TagsController, AuthorsController],
-  providers: [PostsService, CommentsService, LikesService, AuthorsService],
+  providers: [PostsService, CommentsService, LikesService, AuthorsService, PostModeration, CommentModeration],
   exports: [MongooseModule, PostsService, CommentsService],
 })
 export class BlogModule {}

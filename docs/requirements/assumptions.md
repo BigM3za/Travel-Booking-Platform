@@ -769,6 +769,43 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** stale expiry uses one conditional update filtered by `PENDING_PAYMENT` and `expiresAt <= now`. Only the caller that changes the booking to `EXPIRED` releases its segments, and the state change plus releases run in one transaction. Concurrent requests and the scheduled job therefore cannot release the same hold twice.
 - **Owner:** Member 4 (Mohamed Nasr), with Member 3
 - **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-408: Passenger-details replacement
+- **Sources:** FLT-19, FLT-21, A-20, `backend/src/flight-bookings/flight-bookings.controller.ts`
+- **Interpretation:** while a flight booking remains payable, `POST /api/flight-bookings` may be called again with the booking ID in the body. Each successful request replaces the stored passenger list and recalculates baggage and total from the immutable hold fare snapshot.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19 implementation
+
+### A-409: Round-trip baggage limits
+- **Sources:** FLT-08, FLT-19, A-60, `backend/src/flight-bookings/schemas/flight-booking.schema.ts`
+- **Interpretation:** for a round trip, every extra bag must be at or below every segment cabin's stored `maxBagKg`. The airline's stored `maxExtraBags` applies per passenger across the whole booking. Extra-bag charges are applied once per booking, not once per segment.
+- **Owner:** Member 4 (Mohamed Nasr), with Member 3
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19 implementation
+
+### A-410: Future passenger date of birth
+- **Sources:** FLT-19, FLT-12(b), A-21, `backend/src/flight-bookings/rules.ts`
+- **Interpretation:** a passenger date of birth is invalid when its UTC calendar date is after today's UTC calendar date. A date of birth equal to today is valid. Passenger type is still validated against the outbound local departure date under A-21.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19 implementation
+
+### A-411: Flight booking completion job timing
+- **Sources:** GEN-11, A-08, `backend/src/flight-bookings/flight-booking-completion.job.ts`
+- **Interpretation:** the completion job runs every 10 minutes and uses UTC `lastArrivalAt <= now`. It conditionally transitions only `CONFIRMED` bookings to `COMPLETED`, sets `completedAt`, and never mutates inventory.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for GEN-11 implementation
+
+### A-412: Round-trip segment sanity checks
+- **Sources:** FLT-12(a), FLT-22, `backend/src/flight-bookings/rules.ts`
+- **Interpretation:** before any seat hold, a round trip must use different flights, the return must depart at or after outbound arrival, and its route must reverse the outbound route. Violations return `400` with `RETURN_SAME_FLIGHT`, `RETURN_BEFORE_OUTBOUND`, or `RETURN_NOT_REVERSE_ROUTE`.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-413: Mixed-airline round-trip policy source
+- **Sources:** FLT-08, FLT-12(a), FLT-19, A-60, `backend/src/flight-bookings/flight-bookings.service.ts`
+- **Interpretation:** when round-trip segments use different airlines, the outbound airline supplies the extra-bag price, per-passenger maximum extra bags, and cancellation tiers. Each segment cabin's stored `maxBagKg` still applies to every extra bag.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19/FLT-22 implementation
+
 ### A-800: Who writes blog posts, and how images are attached
 - **Sources:** BLG-01 (actor "Registered User"), BLG-10, GEN-08, A-56
 - **Interpretation:** creating, editing and deleting posts and listing "my posts" is for accounts with role `USER`. Admins and moderators get `403 ROLE_NOT_ALLOWED`; admins act on posts only through the moderation endpoints (GEN-10). `POST /api/posts` takes JSON only; the optional images of BLG-01 are added afterwards with `POST /api/posts/:id/images` (BLG-10), because one request can't be both JSON with validation and a multipart upload.

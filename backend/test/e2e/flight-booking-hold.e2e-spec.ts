@@ -37,6 +37,26 @@ describe('Flight booking hold (FLT-22)', () => {
     expect(docs.body.paths['/api/flight-bookings/hold'].post.security).toEqual([{ cookie: [] }]);
   });
 
+  it('rejects moderators from holding flight bookings', async () => {
+    const { flight } = await createFlight(2);
+    const response = await t.http
+      .post('/api/flight-bookings/hold')
+      .set(
+        ...asUser({
+          id: new Types.ObjectId().toString(),
+          email: 'moderator@travel.test',
+          role: Role.AIRLINE_MODERATOR,
+        }),
+      )
+      .send(validHold(String(flight._id), String(flight.cabins[0]._id)))
+      .expect(403);
+
+    expect(response.body.code).toBe('ROLE_NOT_ALLOWED');
+    const storedFlight = await flights.findById(flight._id).lean();
+    expect(storedFlight?.cabins[0]).toMatchObject({ seatsAvailable: 2, seatsHeld: 0 });
+    expect(await bookings.countDocuments({ 'segments.flightId': flight._id })).toBe(0);
+  });
+
   it('holds a one-way booking and stores a preliminary USD snapshot', async () => {
     const user = makeUser();
     const { flight } = await createFlight(4);
@@ -103,6 +123,17 @@ describe('Flight booking hold (FLT-22)', () => {
   it('rolls back both legs when the return leg has no seats', async () => {
     const outbound = await createFlight(5);
     const inbound = await createFlight(0);
+    await flights.updateOne(
+      { _id: inbound.flight._id },
+      {
+        $set: {
+          departureAirport: 'LHR',
+          arrivalAirport: 'CAI',
+          departureAt: new Date(Date.now() + 26 * 60 * 60_000),
+          arrivalAt: new Date(Date.now() + 27 * 60 * 60_000),
+        },
+      },
+    );
     const response = await t.http
       .post('/api/flight-bookings/hold')
       .set(...asUser(makeUser()))
@@ -189,6 +220,84 @@ describe('Flight booking hold (FLT-22)', () => {
     expect(response.body.code).toBe('INVALID_SEGMENTS');
   });
 
+  it('rejects a return flight before outbound arrival without holding seats', async () => {
+    const outbound = await createFlight(2);
+    const returning = await createFlight(2);
+    const now = Date.now();
+    await flights.updateOne({ _id: outbound.flight._id }, { $set: { arrivalAt: new Date(now + 26 * 60 * 60_000) } });
+    await flights.updateOne(
+      { _id: returning.flight._id },
+      {
+        $set: {
+          departureAirport: 'LHR',
+          arrivalAirport: 'CAI',
+          departureAt: new Date(now + 24 * 60 * 60_000),
+          arrivalAt: new Date(now + 25 * 60 * 60_000),
+        },
+      },
+    );
+
+    const response = await t.http
+      .post('/api/flight-bookings/hold')
+      .set(...asUser(makeUser()))
+      .send(roundTripHold(outbound.flight, returning.flight))
+      .expect(400);
+
+    expect(response.body.code).toBe('RETURN_BEFORE_OUTBOUND');
+    expect((await flights.findById(outbound.flight._id).lean())?.cabins[0]).toMatchObject({
+      seatsAvailable: 2,
+      seatsHeld: 0,
+    });
+    expect((await flights.findById(returning.flight._id).lean())?.cabins[0]).toMatchObject({
+      seatsAvailable: 2,
+      seatsHeld: 0,
+    });
+  });
+
+  it('rejects a non-reverse return route without holding seats', async () => {
+    const outbound = await createFlight(2);
+    const returning = await createFlight(2);
+    await flights.updateOne(
+      { _id: returning.flight._id },
+      {
+        $set: {
+          departureAt: new Date(Date.now() + 26 * 60 * 60_000),
+          arrivalAt: new Date(Date.now() + 27 * 60 * 60_000),
+        },
+      },
+    );
+    const response = await t.http
+      .post('/api/flight-bookings/hold')
+      .set(...asUser(makeUser()))
+      .send(roundTripHold(outbound.flight, returning.flight))
+      .expect(400);
+
+    expect(response.body.code).toBe('RETURN_NOT_REVERSE_ROUTE');
+    expect((await flights.findById(outbound.flight._id).lean())?.cabins[0]).toMatchObject({
+      seatsAvailable: 2,
+      seatsHeld: 0,
+    });
+    expect((await flights.findById(returning.flight._id).lean())?.cabins[0]).toMatchObject({
+      seatsAvailable: 2,
+      seatsHeld: 0,
+    });
+  });
+
+  it('rejects the same flight for both round-trip legs without holding seats', async () => {
+    const { flight } = await createFlight(2);
+    const response = await t.http
+      .post('/api/flight-bookings/hold')
+      .set(...asUser(makeUser()))
+      .send(roundTripHold(flight, flight))
+      .expect(400);
+
+    expect(response.body.code).toBe('RETURN_SAME_FLIGHT');
+    expect((await flights.findById(flight._id).lean())?.cabins[0]).toMatchObject({
+      seatsAvailable: 2,
+      seatsHeld: 0,
+    });
+  });
+
   it('rejects more infants than adults', async () => {
     const { flight } = await createFlight(2);
     const response = await t.http
@@ -272,5 +381,16 @@ function validHold(
     tripType: TripType.ONE_WAY,
     segments: [{ flightId, cabinId }],
     passengerCounts,
+  };
+}
+
+function roundTripHold(outbound: FlightDocument, returning: FlightDocument) {
+  return {
+    tripType: TripType.ROUND_TRIP,
+    segments: [
+      { flightId: String(outbound._id), cabinId: String(outbound.cabins[0]._id) },
+      { flightId: String(returning._id), cabinId: String(returning.cabins[0]._id) },
+    ],
+    passengerCounts: { adults: 1, children: 0, infants: 0 },
   };
 }

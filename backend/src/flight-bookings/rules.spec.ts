@@ -7,8 +7,10 @@ import {
   calculateRefund,
   expectedPassengerType,
   groupFlightBooking,
+  validatePassengerDetails,
   validatePassengerCounts,
   validatePassengerRules,
+  validateRoundTripSegments,
 } from './rules';
 
 describe('flight booking rules', () => {
@@ -51,6 +53,131 @@ describe('flight booking rules', () => {
     expect(() => validatePassengerCounts({ adults: 1, children: -1, infants: 0 })).toThrow(BadRequestException);
     expect(() => validatePassengerCounts({ adults: 1.5, children: 0, infants: 0 })).toThrow(BadRequestException);
     expect(() => validatePassengerCounts({ adults: 2, children: 1, infants: 2 })).not.toThrow();
+  });
+
+  it.each([
+    ['RETURN_BEFORE_OUTBOUND', { departureAt: new Date('2026-12-01T10:00:00Z') }],
+    ['RETURN_NOT_REVERSE_ROUTE', { departureAirport: 'JFK' }],
+    ['RETURN_SAME_FLIGHT', { flightId: 'outbound' }],
+  ])('rejects invalid round-trip segments with %s', (code, returningOverrides) => {
+    const outbound = {
+      flightId: 'outbound',
+      departureAirport: 'CAI',
+      arrivalAirport: 'LHR',
+      departureAt: new Date('2026-12-01T08:00:00Z'),
+      arrivalAt: new Date('2026-12-01T12:00:00Z'),
+    };
+    const returning = {
+      flightId: 'returning',
+      departureAirport: 'LHR',
+      arrivalAirport: 'CAI',
+      departureAt: new Date('2026-12-01T14:00:00Z'),
+      arrivalAt: new Date('2026-12-01T18:00:00Z'),
+      ...returningOverrides,
+    };
+
+    expect(() => validateRoundTripSegments(outbound, returning)).toThrow(
+      expect.objectContaining({ response: expect.objectContaining({ code }) }),
+    );
+  });
+
+  it('rejects a passenger type that does not match the date of birth (A-21)', () => {
+    expect(() =>
+      validatePassengerDetails(
+        [
+          {
+            type: PassengerType.ADULT,
+            dateOfBirth: new Date('2020-01-01T00:00:00.000Z'),
+            extraBags: [{ weightKg: 20 }],
+          },
+        ],
+        { adults: 1, children: 0, infants: 0 },
+        '2026-12-01',
+        [23],
+        2,
+        new Date('2026-11-11T00:00:00.000Z'),
+      ),
+    ).toThrow(expect.objectContaining({ response: expect.objectContaining({ code: 'PASSENGER_TYPE_MISMATCH' }) }));
+  });
+
+  it('rejects passenger details when the count differs from the hold (FLT-19)', () => {
+    expect(() =>
+      validatePassengerDetails(
+        [{ type: PassengerType.ADULT, dateOfBirth: new Date('1998-04-15T00:00:00.000Z'), extraBags: [] }],
+        { adults: 2, children: 0, infants: 0 },
+        '2026-12-01',
+        [23],
+        2,
+        new Date('2026-11-11T00:00:00.000Z'),
+      ),
+    ).toThrow(expect.objectContaining({ response: expect.objectContaining({ code: 'PASSENGER_COUNT_MISMATCH' }) }));
+  });
+
+  it('rejects a bag heavier than a cabin limit (FLT-19)', () => {
+    expect(() =>
+      validatePassengerDetails(
+        [
+          {
+            type: PassengerType.ADULT,
+            dateOfBirth: new Date('1998-04-15T00:00:00.000Z'),
+            extraBags: [{ weightKg: 24 }],
+          },
+        ],
+        { adults: 1, children: 0, infants: 0 },
+        '2026-12-01',
+        [23],
+        2,
+        new Date('2026-11-11T00:00:00.000Z'),
+      ),
+    ).toThrow(expect.objectContaining({ response: expect.objectContaining({ code: 'BAG_WEIGHT_EXCEEDED' }) }));
+  });
+
+  it('rejects more bags than the airline allows (FLT-19, A-409)', () => {
+    expect(() =>
+      validatePassengerDetails(
+        [
+          {
+            type: PassengerType.ADULT,
+            dateOfBirth: new Date('1998-04-15T00:00:00.000Z'),
+            extraBags: [{ weightKg: 20 }, { weightKg: 20 }, { weightKg: 20 }],
+          },
+        ],
+        { adults: 1, children: 0, infants: 0 },
+        '2026-12-01',
+        [23],
+        2,
+        new Date('2026-11-11T00:00:00.000Z'),
+      ),
+    ).toThrow(expect.objectContaining({ response: expect.objectContaining({ code: 'TOO_MANY_BAGS' }) }));
+  });
+
+  it('rejects a future date of birth using the UTC calendar date (A-410)', () => {
+    expect(() =>
+      validatePassengerDetails(
+        [{ type: PassengerType.ADULT, dateOfBirth: new Date('2026-11-12T00:00:00.000Z'), extraBags: [] }],
+        { adults: 1, children: 0, infants: 0 },
+        '2026-12-01',
+        [23],
+        2,
+        new Date('2026-11-11T12:00:00.000Z'),
+      ),
+    ).toThrow(expect.objectContaining({ response: expect.objectContaining({ code: 'DOB_IN_FUTURE' }) }));
+  });
+
+  it('accepts a date of birth equal to today in UTC (A-410)', () => {
+    expect(() =>
+      validatePassengerDetails(
+        [
+          { type: PassengerType.ADULT, dateOfBirth: new Date('1998-04-15T00:00:00.000Z'), extraBags: [] },
+          { type: PassengerType.INFANT, dateOfBirth: new Date('2026-11-11T00:00:00.000Z'), extraBags: [] },
+        ],
+        { adults: 1, children: 0, infants: 1 },
+        '2026-11-12',
+        [23],
+        2,
+        new Date('2026-11-11T12:00:00.000Z'),
+      ),
+    ).not.toThrow();
   });
 
   it('rejects a passenger whose declared type does not match DOB (A-21)', () => {

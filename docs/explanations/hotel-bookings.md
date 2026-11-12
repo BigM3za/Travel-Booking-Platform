@@ -4,9 +4,7 @@
 
 `POST /api/hotel-bookings` validates the stay dates, active hotel and rooms, room occupancy, and the hotel's bookable ranges. It snapshots the room names, types, occupancies, USD prices and hotel policies. A MongoDB transaction creates one Pending Payment booking and claims every requested room-night as `HELD`. The unique `{ roomId, date }` index on `room_nights` is the final concurrency guard: if any room-night is already claimed, the whole transaction rolls back.
 
-The pending booking expires after the shared ten-minute hold period. A scheduled job and owner reads expire stale holds and delete their held room-night claims. A second scheduled job moves confirmed stays to Completed after the hotel's local checkout date. Owner list/detail routes hide bookings from other users. The hotel moderator reservation route checks the moderator's hotel assignment before returning guest and stay details.
-
-Payment confirmation is handled by the payments module after it verifies a Stripe webhook. It changes the booking to Confirmed, moves all held room-nights to Booked, creates a reference, and sends a confirmation notification in the same transaction. Cancellation is handled by the payments module: it checks that the owner cancels before check-in, calculates a refund from the policy snapshot, changes the whole reservation to Cancelled, removes its booked room-nights, and requests a Stripe refund when the amount is positive.
+The pending booking expires after the shared ten-minute hold period. A scheduled job and owner reads expire stale holds and delete their held room-night claims. A second scheduled job moves confirmed stays to Completed after the hotel's local checkout date. Owner list/detail routes hide bookings from other users. The hotel moderator reservation route checks the moderator's hotel assignment before returning reservation and stay fields.
 
 ## Design decisions
 
@@ -23,10 +21,9 @@ Payment confirmation is handled by the payments module after it verifies a Strip
 2. **How are multi-room bookings made atomic?** The booking and all `HELD` room-night documents are created inside one MongoDB transaction.
 3. **Why copy prices and policies into the booking?** The reservation must preserve what the guest agreed to even if the hotel later edits its prices or cancellation policy.
 4. **When does a hold expire?** Ten minutes after creation. The scheduled expiry job and owner reads transition it to Expired and release its held room-nights.
-5. **What happens after payment succeeds?** A signature-verified webhook transitions the booking to Confirmed, moves each held room-night to Booked, assigns a reference and sends a notification.
-6. **How is a hotel cancellation refund calculated?** The service uses the hotel-local days before check-in and the highest matching tier copied onto the reservation. If no tier matches, the refund is zero.
-7. **Can one guest cancel only one room from a multi-room reservation?** No. The booking is cancelled as one unit and all its booked nights are released together.
+5. **Does each room need an adult?** No. The reservation needs at least one adult overall and each room needs at least one guest; the room's maximum occupancy still applies.
+6. **What does the hotel moderator reservation endpoint protect?** The role guard limits it to hotel moderators, and the moderator can access only the hotel assigned to their account.
 
 ## Verification status
 
-The Member 6 changes typecheck. The full 282-test run reported by the user was completed before the newest booking lifecycle and payment additions. E2E and concurrency tests for this module still need to be added and run.
+The Member 6 hotel-booking e2e tests cover atomic multi-room holds, rollback on conflicts, concurrent holds, owner access, moderator access, occupancy rules, and expiry with inventory release. Run the backend typecheck and test suite after changes.

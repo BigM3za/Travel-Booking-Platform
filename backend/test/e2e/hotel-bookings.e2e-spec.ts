@@ -3,13 +3,14 @@ import { Model, Types } from 'mongoose';
 import { AuthUser } from '../../src/common/auth/auth-user';
 import { BookingStatus, ProviderType, Role, RoomNightKind } from '../../src/common/enums';
 import { HotelBooking, HotelBookingDocument } from '../../src/hotel-bookings/schemas/hotel-booking.schema';
+import { HotelBookingsService } from '../../src/hotel-bookings/hotel-bookings.service';
 import { Hotel, HotelDocument } from '../../src/hotels/schemas/hotel.schema';
 import { Room, RoomDocument } from '../../src/hotels/schemas/room.schema';
 import { RoomNight, RoomNightDocument } from '../../src/hotels/schemas/room-night.schema';
 import { City } from '../../src/reference-data/schemas/city.schema';
 import { asUser, createTestApp, TestApp } from '../utils/test-app';
 
-describe('Hotel bookings (HTL-16, HTL-17, HTL-18, HTL-20, HTL-22)', () => {
+describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
   let t: TestApp;
   let hotels: Model<HotelDocument>;
   let rooms: Model<RoomDocument>;
@@ -76,6 +77,42 @@ describe('Hotel bookings (HTL-16, HTL-17, HTL-18, HTL-20, HTL-22)', () => {
     expect(await roomNights.countDocuments({ kind: RoomNightKind.HELD })).toBe(2);
   });
 
+  it('allows a children-only room when the reservation has an adult in another room', async () => {
+    const { hotel, roomA, roomB } = await createHotelWithRooms();
+    const body = holdBody(hotel, [roomA, roomB]);
+    body.rooms[0] = { roomId: roomA._id.toString(), adults: 2, childrenAges: [] };
+    body.rooms[1] = { roomId: roomB._id.toString(), adults: 0, childrenAges: [8, 10] };
+
+    const response = await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(body).expect(201);
+
+    expect(response.body.rooms.map((room: { adults: number; childrenAges: number[] }) => [room.adults, room.childrenAges.length])).toEqual([[2, 0], [0, 2]]);
+  });
+
+  it('rejects a reservation when all rooms have zero adults', async () => {
+    const { hotel, roomA, roomB } = await createHotelWithRooms();
+    const body = holdBody(hotel, [roomA, roomB]);
+    body.rooms = [
+      { roomId: roomA._id.toString(), adults: 0, childrenAges: [8] },
+      { roomId: roomB._id.toString(), adults: 0, childrenAges: [10] },
+    ];
+
+    await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(body).expect(400);
+  });
+
+  it('expires an elapsed hold, releases its nights, and allows a new hold', async () => {
+    const { hotel, roomA } = await createHotelWithRooms();
+    const created = await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(holdBody(hotel, [roomA])).expect(201);
+    const bookingId = created.body._id ?? created.body.id;
+    await bookings.updateOne({ _id: bookingId }, { $set: { expiresAt: new Date(Date.now() - 1) } });
+
+    await t.app.get(HotelBookingsService).expireExpiredHolds();
+
+    const expired = await bookings.findById(bookingId).lean();
+    expect(expired?.status).toBe(BookingStatus.EXPIRED);
+    expect(await roomNights.countDocuments({ bookingId: expired!._id })).toBe(0);
+    await t.http.post('/api/hotel-bookings').set(...asUser(bob)).send(holdBody(hotel, [roomA])).expect(201);
+  });
+
   it('lists only an owner’s bookings and returns the same 404 for another user', async () => {
     const { hotel, roomA } = await createHotelWithRooms();
     const created = await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(holdBody(hotel, [roomA])).expect(201);
@@ -88,12 +125,13 @@ describe('Hotel bookings (HTL-16, HTL-17, HTL-18, HTL-20, HTL-22)', () => {
   });
 
   it('restricts the hotel reservations view to its assigned moderator', async () => {
-    const { hotel, roomA } = await createHotelWithRooms();
+    const { hotel, roomA, roomB } = await createHotelWithRooms();
     const moderator: AuthUser = { id: new Types.ObjectId().toString(), email: 'mod@travel.test', role: Role.HOTEL_MODERATOR, moderatorAssignment: { providerType: ProviderType.HOTEL, providerId: hotel._id.toString() } };
     await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(holdBody(hotel, [roomA])).expect(201);
 
     await t.http.get(`/api/hotels/${hotel._id}/reservations`).set(...asUser(moderator)).expect(200);
     await t.http.get(`/api/hotels/${hotel._id}/reservations`).set(...asUser(bob)).expect(403);
+    await t.http.post('/api/hotel-bookings').set(...asUser(moderator)).send(holdBody(hotel, [roomB])).expect(403);
   });
 
   async function createHotelWithRooms() {
@@ -105,7 +143,7 @@ describe('Hotel bookings (HTL-16, HTL-17, HTL-18, HTL-20, HTL-22)', () => {
     return { hotel, roomA, roomB };
   }
 
-  function holdBody(hotel: HotelDocument, selectedRooms: RoomDocument[]) {
+  function holdBody(hotel: HotelDocument, selectedRooms: RoomDocument[]): { hotelId: string; checkIn: string; checkOut: string; rooms: { roomId: string; adults: number; childrenAges: number[] }[] } {
     return {
       hotelId: hotel._id.toString(), checkIn: '2030-01-01', checkOut: '2030-01-03',
       rooms: selectedRooms.map((room) => ({ roomId: room._id.toString(), adults: 1, childrenAges: [] })),

@@ -41,12 +41,15 @@ export class HotelBookingsService {
     const reserved = dto.rooms.map((requested) => {
       const room = byId.get(requested.roomId)!;
       const guests = requested.adults + (requested.childrenAges?.length ?? 0);
-      if (requested.adults < 1 || guests > room.maxOccupancy) throw new BadRequestException({ code: 'INVALID_OCCUPANCY', message: `Room ${room.name} requires at least one adult and cannot exceed ${room.maxOccupancy} guests.` });
+      if (guests < 1 || guests > room.maxOccupancy) throw new BadRequestException({ code: 'INVALID_OCCUPANCY', message: `Room ${room.name} requires at least one guest and cannot exceed ${room.maxOccupancy} guests.` });
       const open = room.availabilityRanges.some((range) => range.startDate <= checkIn && range.endDate >= checkOut);
       if (!open) throw new ConflictException({ code: 'ROOM_NOT_AVAILABLE', message: `Room ${room.name} is not available for the full stay.` });
       const subtotal = Math.round(room.pricePerNight * nightsCount * 100) / 100;
       return { roomId: room._id, roomName: room.name, roomType: room.type, maxOccupancy: room.maxOccupancy, pricePerNight: room.pricePerNight, adults: requested.adults, childrenAges: requested.childrenAges ?? [], subtotal };
     });
+    if (reserved.reduce((total, room) => total + room.adults, 0) < 1) {
+      throw new BadRequestException({ code: 'INVALID_OCCUPANCY', message: 'A reservation needs at least one adult.' });
+    }
     const now = new Date();
     const expiresAt = new Date(now.getTime() + HOLD_MINUTES * 60_000);
     const bookingId = new Types.ObjectId();
@@ -122,7 +125,8 @@ export class HotelBookingsService {
   }
 
   async completePastBookings(): Promise<number> {
-    const confirmed = await this.bookings.find({ status: BookingStatus.CONFIRMED }).lean();
+    const today = new Date();
+    const confirmed = await this.bookings.find({ status: BookingStatus.CONFIRMED, checkOut: { $lt: today } }).lean();
     let completed = 0;
     for (const booking of confirmed) {
       if (await this.completeBookingIfPast(booking)) completed += 1;

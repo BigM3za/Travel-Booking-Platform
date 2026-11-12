@@ -823,3 +823,9 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** the author can publish a draft and can also move a published post back to `DRAFT` (it then disappears from public lists and its page answers 404 to others). `publishedAt` is set the first time a post is published and kept on later republishing; it is the date shown on the post. Other users who can see a post but try to edit or delete it get `403 NOT_POST_AUTHOR`; for a post they can't see (a draft or hidden post), they get `404 POST_NOT_FOUND`, so drafts stay invisible (ACC-11).
 - **Owner:** Member 8
 - **Status:** proposed working interpretation
+
+### A-803: Comments, likes and their counters
+- **Sources:** BLG-05, BLG-06, BLG-07, BLG-09, GEN-10
+- **Interpretation:** commenting and liking are for role `USER` (as A-800). Both need a published, visible post: a post the user can't see is `404`, the author's own draft or hidden post is `409 POST_NOT_PUBLISHED`. A second like is `409 ALREADY_LIKED`; removing a like you don't have is `404 LIKE_NOT_FOUND`. A post's `commentCount` counts its visible comments, so hiding a comment lowers it and unhiding raises it again; `interactionScore` is always `likeCount + commentCount`. The post author can't edit or delete other people's comments on their post (BLG-07 says "their own"); admins remove comments through moderation (GEN-10).
+- **Owner:** Member 8
+- **Status:** proposed working interpretation

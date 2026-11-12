@@ -64,6 +64,7 @@ describe('FlightBookingsService completion', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     await expect(service.completeFinishedBookings(now)).resolves.toBe(1);
@@ -74,8 +75,49 @@ describe('FlightBookingsService completion', () => {
   });
 });
 
+describe('FlightBookingsService moderator CSV', () => {
+  it.each(['=SUM(A1:A2)', '+formula', '-formula', '@formula', '\tformula', '\rformula'])(
+    'protects formula-like CSV cells beginning with %j',
+    (value) => {
+      const service = makeService();
+      const csvCell = (service as unknown as { csvCell: (input: string) => string }).csvCell;
+      expect(csvCell(value)).toBe(`"'${value.replace(/"/g, '""')}"`);
+    },
+  );
+
+  it('escapes quotes, commas and newlines in CSV cells', () => {
+    const service = makeService();
+    const csvCell = (service as unknown as { csvCell: (input: string) => string }).csvCell;
+    expect(csvCell('A "quoted", passenger\nname')).toBe('"A ""quoted"", passenger\nname"');
+  });
+});
+
+describe('FlightBookingsService local booking times (GEN-06)', () => {
+  it('formats local times in different airport zones, including daylight saving time', () => {
+    const service = makeService();
+    const localTime = (service as unknown as {
+      localTime: (date: Date, airportCode: string, timezones: Map<string, string>) => string | null;
+    }).localTime;
+    const timezones = new Map([
+      ['CAI', 'Africa/Cairo'],
+      ['JFK', 'America/New_York'],
+    ]);
+
+    expect(localTime(new Date('2026-07-01T12:00:00.000Z'), 'CAI', timezones)).toBe('2026-07-01T15:00');
+    expect(localTime(new Date('2026-07-01T12:00:00.000Z'), 'JFK', timezones)).toBe('2026-07-01T08:00');
+    expect(localTime(new Date('2026-01-01T12:00:00.000Z'), 'JFK', timezones)).toBe('2026-01-01T07:00');
+    expect(localTime(new Date('2026-07-01T12:00:00.000Z'), 'UNKNOWN', timezones)).toBeNull();
+  });
+});
+
 function makeService(): FlightBookingsService {
-  return new FlightBookingsService({} as Model<FlightBookingDocument>, {} as never, {} as never, {} as never);
+  return new FlightBookingsService(
+    {} as Model<FlightBookingDocument>,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
 }
 
 function capture(action: () => void): unknown {

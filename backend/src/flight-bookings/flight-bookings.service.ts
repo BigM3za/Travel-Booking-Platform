@@ -1,13 +1,15 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { HOLD_MINUTES, DEFAULT_PAGE_SIZE } from '../common/constants';
 import { Paginated } from '../common/dto/paginated.dto';
-import { BookingStatus, ExpiryReason, FlightStatus, PassengerType, TripType } from '../common/enums';
+import { BookingStatus, ExpiryReason, FlightStatus, PassengerType, ProviderType, TripType } from '../common/enums';
 import { parseSort } from '../common/pagination';
+import { isValidTimeZone, utcToLocal } from '../common/time';
 import { CabinInventoryService } from '../flights/cabin-inventory.service';
 import { Airline } from '../flights/schemas/airline.schema';
 import { Flight } from '../flights/schemas/flight.schema';
+import { Airport } from '../reference-data/schemas/airport.schema';
 import {
   FlightBookingDetailDto,
   FlightBookingHoldResponseDto,
@@ -16,6 +18,11 @@ import {
   CompleteFlightBookingDto,
   HoldFlightBookingDto,
 } from './dto/flight-booking.dto';
+import {
+  FlightModeratorBookingItemDto,
+  FlightModeratorBookingListQueryDto,
+  FlightModeratorBookingsResponseDto,
+} from './dto/flight-moderator-booking.dto';
 import {
   BookingGroup,
   validatePassengerDetails,
@@ -29,15 +36,19 @@ import { FlightBooking, FlightBookingDocument, SegmentDirection } from './schema
 
 type BookingRead = FlightBooking & { _id: Types.ObjectId };
 type PayableBooking = Pick<FlightBooking, 'status' | 'expiresAt'>;
+type AirportTimezones = Map<string, string>;
 
 const MAX_TRANSACTION_ATTEMPTS = 3;
 
 @Injectable()
 export class FlightBookingsService {
+  private readonly logger = new Logger(FlightBookingsService.name);
+
   constructor(
     @InjectModel(FlightBooking.name) private readonly bookingModel: Model<FlightBookingDocument>,
     @InjectModel(Flight.name) private readonly flightModel: Model<Flight>,
     @InjectModel(Airline.name) private readonly airlineModel: Model<Airline>,
+    @InjectModel(Airport.name) private readonly airportModel: Model<Airport>,
     private readonly inventory: CabinInventoryService,
   ) {}
 
@@ -149,6 +160,7 @@ export class FlightBookingsService {
       firstDepartureAt: prepared[0].flight.departureAt,
       lastArrivalAt: prepared[prepared.length - 1].flight.arrivalAt,
     };
+    const timezones = await this.getAirportTimezones(bookingData.segments);
 
     const booking = await this.withTransaction(async (session) => {
       for (const segment of prepared) {
@@ -158,7 +170,7 @@ export class FlightBookingsService {
       return created;
     });
 
-    return this.toHoldResponse(booking);
+    return this.toHoldResponse(booking, timezones);
   }
 
   async addPassengers(
@@ -315,6 +327,7 @@ export class FlightBookingsService {
       .sort(sort)
       .lean<BookingRead[]>()
       .exec()) as BookingRead[];
+    const timezones = await this.getAirportTimezones(bookings.flatMap((booking) => booking.segments));
 
     const now = new Date();
     const eligible = bookings
@@ -325,7 +338,7 @@ export class FlightBookingsService {
     const start = (page - 1) * limit;
 
     return {
-      items: eligible.slice(start, start + limit).map(({ booking, group }) => this.toListItem(booking, group)),
+      items: eligible.slice(start, start + limit).map(({ booking, group }) => this.toListItem(booking, group, timezones)),
       page,
       limit,
       total: eligible.length,
@@ -356,8 +369,9 @@ export class FlightBookingsService {
     }
 
     const group = this.resolveGroup(booking, undefined, undefined, new Date()) ?? 'EXPIRED';
+    const timezones = await this.getAirportTimezones(booking.segments);
     return {
-      ...this.toListItem(booking, group),
+      ...this.toListItem(booking, group, timezones),
       passengerCounts: booking.passengerCounts,
       passengers: booking.passengers.map((passenger) => ({
         type: passenger.type,
@@ -399,7 +413,167 @@ export class FlightBookingsService {
     return requested ? (group === requested ? group : null) : group;
   }
 
-  private toListItem(booking: BookingRead, group: BookingGroup | 'EXPIRED'): FlightBookingListItemDto {
+  async listForFlight(
+    user: { role: string; moderatorAssignment?: { providerType: ProviderType; providerId: string } },
+    flightId: string,
+    query: FlightModeratorBookingListQueryDto,
+  ): Promise<FlightModeratorBookingsResponseDto> {
+    const flight = await this.getModeratorFlight(user, flightId);
+    const filter = {
+      segments: { $elemMatch: { flightId: new Types.ObjectId(flightId) } },
+      status: { $in: [BookingStatus.CONFIRMED, BookingStatus.COMPLETED, BookingStatus.CANCELLED] },
+    };
+    const page = query.page ?? 1;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
+    const sort = parseSort(query.sort, {
+      allowedSort: ['createdAt', 'status', 'reference'],
+      defaultSort: '-createdAt',
+    });
+    const [bookings, total] = await Promise.all([
+      this.bookingModel
+        .find(filter, {
+          reference: 1,
+          'passengers.fullName': 1,
+          'passengers.type': 1,
+          segments: 1,
+          seatCount: 1,
+          status: 1,
+          createdAt: 1,
+        })
+        .sort(sort)
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean<BookingRead[]>()
+        .exec(),
+      this.bookingModel.countDocuments(filter).exec(),
+    ]);
+
+    return {
+      items: bookings.map((booking) => this.toModeratorBookingItem(booking, flightId)),
+      seatsRemaining: flight.cabins.map((cabin) => ({
+        cabinClass: cabin.cabinClass,
+        seatsRemaining: cabin.seatsAvailable,
+      })),
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  async exportPassengers(
+    user: { role: string; moderatorAssignment?: { providerType: ProviderType; providerId: string } },
+    flightId: string,
+  ): Promise<string> {
+    await this.getModeratorFlight(user, flightId);
+    const bookings = await this.bookingModel
+      .find(
+        {
+          segments: { $elemMatch: { flightId: new Types.ObjectId(flightId) } },
+          status: { $in: [BookingStatus.CONFIRMED, BookingStatus.COMPLETED, BookingStatus.CANCELLED] },
+        },
+        {
+          reference: 1,
+          'passengers.fullName': 1,
+          'passengers.type': 1,
+          segments: 1,
+          seatCount: 1,
+          status: 1,
+          createdAt: 1,
+        },
+      )
+      .sort({ createdAt: -1, _id: 1 })
+      .lean<BookingRead[]>()
+      .exec();
+
+    const rows = ['reference,passengerName,cabin,seats,status'];
+    for (const booking of bookings) {
+      const item = this.toModeratorBookingItem(booking, flightId);
+      for (const passenger of item.passengers) {
+        rows.push(
+          [
+            item.reference ?? '',
+            passenger.fullName,
+            item.cabins.join('; '),
+            item.seats,
+            item.status,
+          ]
+            .map((cell) => this.csvCell(cell))
+            .join(','),
+        );
+      }
+    }
+    return `${rows.join('\r\n')}\r\n`;
+  }
+
+  private async getModeratorFlight(
+    user: { role: string; moderatorAssignment?: { providerType: ProviderType; providerId: string } },
+    flightId: string,
+  ): Promise<Flight & { _id: Types.ObjectId }> {
+    const flight = await this.flightModel.findById(flightId).lean();
+    if (!flight) {
+      throw new NotFoundException({ code: 'FLIGHT_NOT_FOUND', message: 'Flight not found' });
+    }
+    if (
+      user.moderatorAssignment?.providerType !== ProviderType.AIRLINE ||
+      user.moderatorAssignment.providerId !== String(flight.airlineId)
+    ) {
+      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'You can only view bookings for your assigned airline.' });
+    }
+    return flight as Flight & { _id: Types.ObjectId };
+  }
+
+  private toModeratorBookingItem(booking: BookingRead, flightId: string): FlightModeratorBookingItemDto {
+    const cabins = booking.segments
+      .filter((segment) => String(segment.flightId) === flightId)
+      .map((segment) => segment.cabinClass);
+    return {
+      reference: booking.reference,
+      passengers: booking.passengers.map((passenger) => ({
+        fullName: passenger.fullName,
+        type: passenger.type,
+      })),
+      cabins,
+      seats: booking.seatCount,
+      status: booking.status as BookingStatus.CONFIRMED | BookingStatus.COMPLETED | BookingStatus.CANCELLED,
+    };
+  }
+
+  private csvCell(value: string | number): string {
+    let text = String(value);
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+
+  private async getAirportTimezones(segments: Array<{ departureAirport: string; arrivalAirport: string }>): Promise<AirportTimezones> {
+    const codes = [...new Set(segments.flatMap((segment) => [segment.departureAirport, segment.arrivalAirport]))];
+    const airports = await this.airportModel.find({ _id: { $in: codes } }, { _id: 1, timezone: 1 }).lean().exec();
+    const timezones = new Map<string, string>();
+    for (const airport of airports) {
+      if (typeof airport.timezone === 'string' && isValidTimeZone(airport.timezone)) {
+        timezones.set(String(airport._id), airport.timezone);
+      } else {
+        this.logger.warn(`Airport ${String(airport._id)} has no valid IANA timezone; local times will be null.`);
+      }
+    }
+    for (const code of codes) {
+      if (!timezones.has(code) && !airports.some((airport) => String(airport._id) === code)) {
+        this.logger.warn(`Airport ${code} was not found; local times will be null.`);
+      }
+    }
+    return timezones;
+  }
+
+  private localTime(date: Date, airportCode: string, timezones: AirportTimezones): string | null {
+    const timezone = timezones.get(airportCode);
+    return timezone ? utcToLocal(date, timezone) : null;
+  }
+
+  private toListItem(
+    booking: BookingRead,
+    group: BookingGroup | 'EXPIRED',
+    timezones: AirportTimezones,
+  ): FlightBookingListItemDto {
     return {
       id: booking._id.toString(),
       reference: booking.reference,
@@ -414,6 +588,8 @@ export class FlightBookingsService {
         arrivalAirport: segment.arrivalAirport,
         departureAt: segment.departureAt,
         arrivalAt: segment.arrivalAt,
+        departureLocalTime: this.localTime(segment.departureAt, segment.departureAirport, timezones),
+        arrivalLocalTime: this.localTime(segment.arrivalAt, segment.arrivalAirport, timezones),
         cabinClass: segment.cabinClass,
       })),
       passengerCount:
@@ -424,7 +600,7 @@ export class FlightBookingsService {
     };
   }
 
-  private toHoldResponse(booking: FlightBookingDocument): FlightBookingHoldResponseDto {
+  private toHoldResponse(booking: FlightBookingDocument, timezones: AirportTimezones): FlightBookingHoldResponseDto {
     return {
       id: booking._id.toString(),
       status: booking.status,
@@ -440,6 +616,8 @@ export class FlightBookingsService {
         arrivalAirport: segment.arrivalAirport,
         departureAt: segment.departureAt,
         arrivalAt: segment.arrivalAt,
+        departureLocalTime: this.localTime(segment.departureAt, segment.departureAirport, timezones),
+        arrivalLocalTime: this.localTime(segment.arrivalAt, segment.arrivalAirport, timezones),
         unitFare: segment.unitFare,
         freeBags: segment.freeBags,
         maxBagKg: segment.maxBagKg,

@@ -1,10 +1,13 @@
+/// <reference types="multer" />
 // Owner: Member 8. Posts: BLG-01 create, BLG-02 list and view, BLG-03 my posts, BLG-04 edit and delete,
 // BLG-08 tags. Visibility rules: GEN-10 (isHidden) and A-50 (deactivated authors).
 import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, QueryFilter, Types } from 'mongoose';
+import { Model, QueryFilter, SortOrder, Types } from 'mongoose';
 import { User } from '../accounts/schemas/user.schema';
 import type { AuthUser } from '../common/auth/auth-user';
+import { MAX_IMAGES_PER_ENTITY } from '../common/constants';
+import { ListQueryDto } from '../common/dto/list-query.dto';
 import { Paginated } from '../common/dto/paginated.dto';
 import { AccountStatus, PostStatus, Role } from '../common/enums';
 import { paginate } from '../common/pagination';
@@ -28,6 +31,14 @@ import { normalizeTags, Post, PostDocument } from './schemas/post.schema';
 export const DELETED_USER_NAME = 'Deleted user';
 
 type LeanPost = Post & { _id: Types.ObjectId };
+
+/** BLG-09: interaction score (likes + comments) descending, newest first on ties. */
+const SEARCH_SORT: Record<string, SortOrder> = { interactionScore: -1, publishedAt: -1, _id: 1 };
+
+/** A keyword is matched literally: "c++" or "(cairo)" must not be read as a regular expression. */
+export function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 type LeanComment = Comment & { _id: Types.ObjectId };
 
 @Injectable()
@@ -59,23 +70,79 @@ export class PostsService {
 
   // ---------- BLG-02 ----------
 
-  /** Public list: published, not hidden (GEN-10), author not deactivated (A-50). Newest first by default. */
+  /**
+   * Public list (BLG-02) and keyword search (BLG-09): published, not hidden (GEN-10), author not deactivated
+   * (A-50). Newest first by default; with a keyword, interaction score first and newest on ties.
+   */
   async listPublic(query: PostsQueryDto): Promise<Paginated<PostSummaryDto>> {
-    const filter: QueryFilter<Post> = {
-      status: PostStatus.PUBLISHED,
-      isHidden: false,
-      authorId: { $nin: await this.deactivatedUserIds() },
-    };
-    if (query.tag) {
-      const [tag] = normalizeTags([query.tag]);
-      filter.tags = tag;
+    const conditions: QueryFilter<Post>[] = [await this.publicFilter()];
+    if (query.tag) conditions.push({ tags: normalizeTags([query.tag])[0] });
+    if (query.q) {
+      const keyword = new RegExp(escapeRegex(query.q), 'i');
+      const matchingAuthors = await this.userModel
+        .find({ name: keyword, status: { $ne: AccountStatus.DEACTIVATED } }, { _id: 1 })
+        .lean()
+        .exec();
+      conditions.push({
+        $or: [{ title: keyword }, { tags: keyword }, { authorId: { $in: matchingAuthors.map((u) => u._id) } }],
+      });
     }
-    const page = await paginate(this.postModel, filter, query, {
+    const sort = query.q && !query.sort ? SEARCH_SORT : undefined;
+    return this.publishedPage({ $and: conditions }, query, sort);
+  }
+
+  /** BLG-08: the published posts with one tag (tags are clickable). */
+  async listByTag(tag: string, query: ListQueryDto): Promise<Paginated<PostSummaryDto>> {
+    const filter = { $and: [await this.publicFilter(), { tags: normalizeTags([tag])[0] }] };
+    return this.publishedPage(filter, query);
+  }
+
+  /** BLG-12: one author's published posts, newest first. */
+  async listByAuthor(authorId: Types.ObjectId, query: ListQueryDto): Promise<Paginated<PostSummaryDto>> {
+    return this.publishedPage({ authorId, status: PostStatus.PUBLISHED, isHidden: false }, query);
+  }
+
+  /** Everything the public may see: published, not hidden (GEN-10), author not deactivated (A-50). */
+  private async publicFilter(): Promise<QueryFilter<Post>> {
+    return { status: PostStatus.PUBLISHED, isHidden: false, authorId: { $nin: await this.deactivatedUserIds() } };
+  }
+
+  private async publishedPage(
+    filter: QueryFilter<Post>,
+    query: ListQueryDto,
+    fixedSort?: Record<string, SortOrder>,
+  ): Promise<Paginated<PostSummaryDto>> {
+    const options = {
       allowedSort: ['publishedAt', 'likeCount', 'commentCount', 'interactionScore'],
       defaultSort: '-publishedAt',
-    });
-    const authors = await this.authorsById(page.items.map((p) => p.authorId));
-    return { ...page, items: (page.items as LeanPost[]).map((p) => this.toSummary(p, authors)) };
+    };
+    const page = fixedSort
+      ? await this.pageWithSort(filter, query, fixedSort)
+      : await paginate(this.postModel, filter, query, options);
+    const items = page.items as LeanPost[];
+    const authors = await this.authorsById(items.map((p) => p.authorId));
+    return { ...page, items: items.map((p) => this.toSummary(p, authors)) };
+  }
+
+  /** Same envelope as paginate(), for the two-field search order that parseSort() can't express. */
+  private async pageWithSort(
+    filter: QueryFilter<Post>,
+    query: ListQueryDto,
+    sort: Record<string, SortOrder>,
+  ): Promise<Paginated<LeanPost>> {
+    const page = query.page ?? 1;
+    const limit = query.limit;
+    const [items, total] = await Promise.all([
+      this.postModel
+        .find(filter, { __v: 0 })
+        .sort(sort)
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean<LeanPost[]>()
+        .exec(),
+      this.postModel.countDocuments(filter).exec(),
+    ]);
+    return { items, page, limit, total, totalPages: Math.ceil(total / limit) };
   }
 
   /**
@@ -162,6 +229,44 @@ export class PostsService {
         .deleteImageFile(image.url)
         .catch((error: Error) => this.logger.warn(`Could not delete ${image.url}: ${error.message}`));
     }
+  }
+
+  // ---------- BLG-10 ----------
+
+  /**
+   * Adds an image to the author's post (GEN-08: JPG or PNG, at most 5 MB, at most 5 per post). The push is
+   * conditional on the post still having fewer than 5 images, so two uploads at once can't make a sixth.
+   */
+  async addImage(id: string, user: AuthUser, file: Express.Multer.File | undefined): Promise<PostDocument> {
+    const post = await this.findOwnPost(id, user);
+    this.uploads.assertImageCapacity(post.images.length, MAX_IMAGES_PER_ENTITY, 'post');
+    const image = await this.uploads.saveImage(file);
+    const updated = await this.postModel
+      .findOneAndUpdate(
+        { _id: post._id, authorId: post.authorId, [`images.${MAX_IMAGES_PER_ENTITY - 1}`]: { $exists: false } },
+        { $push: { images: image } },
+        { new: true },
+      )
+      .exec();
+    if (!updated) {
+      await this.uploads.deleteImageFile(image.url);
+      this.uploads.assertImageCapacity(MAX_IMAGES_PER_ENTITY, MAX_IMAGES_PER_ENTITY, 'post');
+    }
+    return updated as PostDocument;
+  }
+
+  /** Removes one image from the author's post and deletes its file. */
+  async removeImage(id: string, imageId: string, user: AuthUser): Promise<PostDocument> {
+    const post = await this.findOwnPost(id, user);
+    const image = post.images.find((i) => i._id.toString() === imageId);
+    if (!image) throw new NotFoundException({ code: 'IMAGE_NOT_FOUND', message: 'Image not found on this post' });
+    const updated = await this.postModel
+      .findOneAndUpdate({ _id: post._id }, { $pull: { images: { _id: image._id } } }, { new: true })
+      .exec();
+    await this.uploads
+      .deleteImageFile(image.url)
+      .catch((error: Error) => this.logger.warn(`Could not delete ${image.url}: ${error.message}`));
+    return updated as PostDocument;
   }
 
   // ---------- Helpers ----------

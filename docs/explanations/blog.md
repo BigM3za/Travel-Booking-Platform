@@ -1,9 +1,9 @@
 # Blog, Community & Moderation (Member 8)
 
 **Module:** `backend/src/blog/` (posts, comments, likes) and `backend/src/moderation/` (reports)
-**Requirements so far:** BLG-01 to BLG-07, BLG-08 (tags on posts)
-**Assumptions:** A-50, A-800 to A-803
-**Status:** posts, comments and likes are done. Tag pages, search, images, the author page, reports and moderation come next. This file grows with each step.
+**Requirements so far:** BLG-01 to BLG-10, BLG-12
+**Assumptions:** A-50, A-800 to A-805
+**Status:** the whole blog is done. Reports and admin moderation (GEN-09, GEN-10) come next.
 
 ---
 
@@ -21,6 +21,13 @@ A registered traveller writes a **post**: a title, a body and up to 5 tags. They
 - `POST /api/posts/:id/comments` adds a comment (1 to 500 characters) to a published post. The post page lists comments oldest first.
 - `PATCH` and `DELETE /api/comments/:id`: only the person who wrote the comment, not even the post's author.
 - `POST /api/posts/:id/like` likes a post; a second like is refused with 409. `DELETE /api/posts/:id/like` removes it. Both return the new like count.
+
+**Finding posts** (BLG-08, BLG-09, BLG-12):
+- `GET /api/tags/:tag/posts` lists the published posts with a tag, which is what a click on a tag shows.
+- `GET /api/posts?q=luxor` searches the title, the tags and the author's name. The most liked and commented posts come first; on a tie, the newest.
+- `GET /api/authors/:id` is an author's public page: name, join date, published posts and public itineraries.
+
+**Images** (BLG-10): `POST /api/posts/:id/images` uploads one JPG or PNG (max 5 MB) to your post, up to 5 per post. `DELETE /api/posts/:id/images/:imageId` removes it and deletes the file.
 
 **Who sees what:**
 
@@ -41,7 +48,10 @@ A registered traveller writes a **post**: a title, a body and up to 5 tags. They
 6. **Only travellers write posts (A-800).** The Excel lists "Registered User" as the actor. Admins manage content through the moderation endpoints instead, the same rule Member 7 uses for itineraries (A-56).
 7. **Likes can't be double-counted, even under load (BLG-06).** The `likes` collection has a unique index on `{ postId, userId }`. Inserting the like and adding 1 to the post's `likeCount` happen in one transaction, so if the insert fails (a duplicate), the count doesn't change. Ten parallel likes by the same user give exactly one like.
 8. **Counters live on the post.** `likeCount`, `commentCount` and `interactionScore` (likes + comments) are stored on the post and changed with `$inc` in the same transaction as the like or comment. Lists and search can then sort by popularity without counting anything (A-803).
-9. **Shared building blocks.** Lists use the team's `ListQueryDto` and `paginate()` (the `{ items, page, limit, total, totalPages }` envelope). Errors use the global error shape. Login and roles come from Member 2's `@Roles()` and `@CurrentUser()`.
+9. **Search uses an escaped regular expression, not the text index.** The Excel asks for keyword matching in the title, tags *or author name*. Author names live in the users collection, so we find the matching authors first and then search posts by title, tag or author. A regex also finds parts of words ("karn" finds "Karnak"), which a text index does not. The keyword is escaped, so typing `.*` searches for those characters instead of matching everything (A-804).
+10. **The 5-image limit holds even for two uploads at once.** The image is added with one conditional update, "push only if there is no 5th image yet", so two parallel uploads can't create a sixth. If the update fails, the file just saved is deleted again.
+11. **The author page only reads Member 7's itineraries.** It uses the same rules as their public search (PUBLIC, not hidden), and never writes to that collection.
+12. **Shared building blocks.** Lists use the team's `ListQueryDto` and `paginate()` (the `{ items, page, limit, total, totalPages }` envelope). Errors use the global error shape. Login and roles come from Member 2's `@Roles()` and `@CurrentUser()`.
 
 ## 3. Questions a TA is likely to ask
 
@@ -72,5 +82,11 @@ The unique index `{ postId, userId }` in MongoDB. Even if 10 requests arrive at 
 **Q9. Can the post's author delete rude comments on their post?**
 No. BLG-07 lets users edit and delete only their own comments. The post author can report the comment, and an admin can hide or delete it (GEN-10).
 
-**Q10. How did you test it?**
-`backend/test/e2e/blog-posts.e2e-spec.ts` (posts) and `blog-comments-likes.e2e-spec.ts` (comments and likes) have 43 end-to-end tests. They run against an in-memory MongoDB replica set (never Atlas) and cover every acceptance criterion plus the failures: 401 for guests, 403 for the wrong role or user, 404 for drafts, 400 for bad input and unknown sort fields.
+**Q10. How is search ordered?**
+By interaction score (likes + comments) from high to low; posts with the same score are ordered newest first. The score is stored on the post and updated with every like and comment, so the database can sort on it with an index.
+
+**Q11. What happens if I search for something that matches nothing?**
+You get a normal `200` response with `items: []` and `total: 0`. An empty result isn't an error (GEN-04); the frontend shows "no results".
+
+**Q12. How did you test it?**
+`backend/test/e2e/blog-posts.e2e-spec.ts` (posts) and `blog-comments-likes.e2e-spec.ts` (comments and likes) and `blog-discovery.e2e-spec.ts` (tags, search, images, author page) have 55 end-to-end tests. They run against an in-memory MongoDB replica set (never Atlas) and cover every acceptance criterion plus the failures: 401 for guests, 403 for the wrong role or user, 404 for drafts, 400 for bad input and unknown sort fields.

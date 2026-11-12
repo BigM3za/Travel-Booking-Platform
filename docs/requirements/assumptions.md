@@ -772,7 +772,7 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 
 ### A-408: Passenger-details replacement
 - **Sources:** FLT-19, FLT-21, A-20, `backend/src/flight-bookings/flight-bookings.controller.ts`
-- **Interpretation:** while a flight booking remains payable, `POST /api/flight-bookings/:id/passengers` may be called again. Each successful request replaces the stored passenger list and recalculates baggage and total from the immutable hold fare snapshot.
+- **Interpretation:** while a flight booking remains payable, `POST /api/flight-bookings` may be called again with the booking ID in the body. Each successful request replaces the stored passenger list and recalculates baggage and total from the immutable hold fare snapshot.
 - **Owner:** Member 4 (Mohamed Nasr)
 - **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19 implementation
 

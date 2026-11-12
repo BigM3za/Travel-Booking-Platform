@@ -100,7 +100,7 @@ stored `maxBagKg`.
 
 ## Passenger details and final pre-payment summary
 
-`POST /api/flight-bookings/:id/passengers` is owner-only and accepts the
+`POST /api/flight-bookings` is owner-only and accepts the booking ID and
 passenger list for an active `PENDING_PAYMENT` hold. The service loads the
 owner-scoped booking and calls `assertPayable()` before validating or writing
 anything, so an expired hold returns `409 HOLD_EXPIRED` and another user's
@@ -229,8 +229,7 @@ filtering, malformed IDs and the documented Swagger operation summaries.
 
 Payment confirmation, refunds and notifications remain outside this slice.
 Member 6 must call `assertPayable()` before payment and use the payment
-contract for confirmation. Login integration remains pending; no payment
-behavior is faked.
+contract for confirmation. No payment behavior is faked.
 
 ## Likely TA questions
 
@@ -266,11 +265,11 @@ Each infant fare is rounded per segment with `roundMoney`, then the fare and tot
 to cents. For two adults and two infants at 33.33, the segment total is 66.66 + 3.33 + 3.33 =
 73.32, not a grand-total rounding artifact such as 73.33.
 
-### What is still blocked on Members 3 and 6 and Member 2's login?
+### What is still blocked on Members 3 and 6?
 
 This slice does not reserve or release seats, confirm payment, create refunds or send payment
-notifications. Those steps wait for Member 3's cabin-inventory adapter, Member 6's payment
-adapter, and Member 2's login flow so the complete process can be demonstrated in Swagger.
+notifications. Those steps wait for Member 3's cabin-inventory adapter and Member 6's payment
+adapter so the complete process can be demonstrated in Swagger.
 
 ### Why can a stale PENDING_PAYMENT hold appear in no group yet?
 

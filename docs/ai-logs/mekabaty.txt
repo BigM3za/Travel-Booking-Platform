@@ -8,7 +8,6 @@ I am Member 8 (Blog, Community & Moderation). After a summary of my mandatory re
 How the output was used:
 Claude Code created branch feature/BLG-01-posts from develop and implemented POST /api/posts, GET /api/posts (with tag filter), GET /api/posts/mine, and GET, PATCH and DELETE /api/posts/:id in backend/src/blog/ (DTOs, PostsService, PostsController with Swagger docs). Drafts, admin-hidden posts (GEN-10) and posts of deactivated authors (A-50) are excluded from public views; tag limits and normalization follow BLG-08; deleting a post removes its comments and likes in one transaction. It wrote 30 e2e tests (backend/test/e2e/blog-posts.e2e-spec.ts) on the in-memory replica set; the full suite (229 tests) passed and the six endpoints were confirmed in the generated Swagger JSON. It recorded assumptions A-800 to A-802, updated traceability.md and wrote docs/explanations/blog.md. It did not read or edit .env and did not touch Atlas. I reviewed the plan, the assumptions and the Swagger test script, and will test the endpoints in Swagger at the checkpoint.
 ================================================
-================================================
 Date: 2026-11-12
 Student: mekabaty
 Tool: Claude Code

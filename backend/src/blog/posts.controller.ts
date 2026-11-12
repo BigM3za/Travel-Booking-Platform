@@ -1,6 +1,20 @@
-// Owner: Member 8. BLG-01, BLG-02, BLG-03, BLG-04, BLG-08.
+/// <reference types="multer" />
+// Owner: Member 8. BLG-01, BLG-02, BLG-03, BLG-04, BLG-08, BLG-09, BLG-10.
 // Route order: /posts/mine is declared before /posts/:id (api-conventions.md §1).
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiCreatedResponse,
@@ -17,6 +31,7 @@ import { Role } from '../common/enums';
 import { ApiPaginatedResponse, ApiStandardErrors } from '../common/swagger/decorators';
 import {
   CreatePostDto,
+  ImageParamsDto,
   MyPostDto,
   MyPostsQueryDto,
   PostDetailDto,
@@ -26,6 +41,7 @@ import {
   UpdatePostDto,
 } from './dto/post.dto';
 import { PostsService } from './posts.service';
+import { ApiImageUpload, ImageUploadInterceptor } from '../uploads/image-upload';
 
 @ApiTags('Blog: Posts')
 @Controller('posts')
@@ -50,7 +66,7 @@ export class PostsController {
   @Get()
   @Public()
   @ApiOperation({
-    summary: 'BLG-02: List published posts',
+    summary: 'BLG-02, BLG-09: List or search published posts',
     description:
       'Paginated, newest first by default, optionally filtered by tag. Drafts, hidden posts (GEN-10) and posts of deactivated accounts (A-50) are never listed.',
   })
@@ -114,5 +130,38 @@ export class PostsController {
   @ApiStandardErrors(400, 401, 403, 404)
   remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.posts.remove(id, user);
+  }
+
+  @Post(':id/images')
+  @Roles(Role.USER)
+  @UseInterceptors(ImageUploadInterceptor)
+  @ApiImageUpload()
+  @ApiCookieAuth(COOKIE_AUTH)
+  @ApiOperation({
+    summary: 'BLG-10: Add an image to my post',
+    description:
+      'Only the author. JPG or PNG, at most 5 MB, in the "image" form field; at most 5 images per post (GEN-08).',
+  })
+  @ApiCreatedResponse({ type: PostDto })
+  @ApiStandardErrors(400, 401, 403, 404, 409, 413)
+  addImage(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.posts.addImage(id, user, file);
+  }
+
+  @Delete(':id/images/:imageId')
+  @Roles(Role.USER)
+  @ApiCookieAuth(COOKIE_AUTH)
+  @ApiOperation({
+    summary: 'BLG-10: Remove an image from my post',
+    description: 'Only the author. The file is deleted too.',
+  })
+  @ApiOkResponse({ type: PostDto })
+  @ApiStandardErrors(400, 401, 403, 404)
+  removeImage(@Param() { id, imageId }: ImageParamsDto, @CurrentUser() user: AuthUser) {
+    return this.posts.removeImage(id, imageId, user);
   }
 }

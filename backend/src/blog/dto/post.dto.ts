@@ -1,7 +1,7 @@
 // Owner: Member 8. Request and response shapes for posts: BLG-01, BLG-02, BLG-03, BLG-04, BLG-08.
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsEnum, IsMongoId, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { ListQueryDto } from '../../common/dto/list-query.dto';
 import { LIMITS } from '../../common/constants';
 import { PostStatus } from '../../common/enums';
@@ -109,10 +109,52 @@ export class PostsQueryDto extends ListQueryDto {
 
   @ApiPropertyOptional({
     description:
-      'Sort: publishedAt (default "-publishedAt", newest first), likeCount, commentCount or interactionScore.',
+      'BLG-09: keyword searched in title, tags and author name (case-insensitive, part of a word is enough). ' +
+      'Results are ordered by interaction score (likes + comments), newest first on ties. No match gives items: [].',
+    example: 'luxor',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  q?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Sort: publishedAt, likeCount, commentCount or interactionScore. Default "-publishedAt" (newest first), ' +
+      'or interaction score then newest when q is given.',
     example: '-publishedAt',
   })
   declare sort?: string;
+}
+
+/** BLG-08: the posts of a tag. Pagination and sort as GET /api/posts. */
+export class TagPostsQueryDto extends ListQueryDto {
+  @ApiPropertyOptional({
+    description: 'Sort: publishedAt (default "-publishedAt"), likeCount, commentCount or interactionScore.',
+    example: '-publishedAt',
+  })
+  declare sort?: string;
+}
+
+export class TagParamDto {
+  @ApiProperty({ example: 'egypt', maxLength: LIMITS.tagLengthMax })
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(LIMITS.tagLengthMax)
+  tag: string;
+}
+
+export class ImageParamsDto {
+  @ApiProperty({ example: '6720f1c2a1b2c3d4e5f60123' })
+  @IsMongoId()
+  id: string;
+
+  @ApiProperty({ example: '6720f1c2a1b2c3d4e5f60111' })
+  @IsMongoId()
+  imageId: string;
 }
 
 export class MyPostsQueryDto extends ListQueryDto {
@@ -303,4 +345,56 @@ export class PostDetailDto extends PostDto {
     description: 'Whether the logged-in user likes this post (false for guests).',
   })
   likedByMe: boolean;
+}
+
+export class AuthorItineraryDto {
+  @ApiProperty({ example: '6720f1c2a1b2c3d4e5f60999' })
+  _id: string;
+
+  @ApiProperty({ example: 'Winter in Egypt' })
+  title: string;
+
+  @ApiProperty({ example: ['EG'], type: [String] })
+  countries: string[];
+
+  @ApiProperty({ example: '2026-12-10T00:00:00.000Z' })
+  startDate: Date;
+
+  @ApiProperty({ example: 7 })
+  dayCount: number;
+}
+
+export class AuthorPostsPageDto {
+  @ApiProperty({ type: [PostSummaryDto] })
+  items: PostSummaryDto[];
+
+  @ApiProperty({ example: 1 })
+  page: number;
+
+  @ApiProperty({ example: 10 })
+  limit: number;
+
+  @ApiProperty({ example: 3 })
+  total: number;
+
+  @ApiProperty({ example: 1 })
+  totalPages: number;
+}
+
+/** BLG-12: the public author page. */
+export class AuthorPageDto {
+  @ApiProperty({ example: '6720f1c2a1b2c3d4e5f60789' })
+  id: string;
+
+  @ApiProperty({ example: 'Sara Ali' })
+  name: string;
+
+  @ApiProperty({ example: '2026-10-01T09:00:00.000Z', description: 'When the account was created.' })
+  joinedAt: Date;
+
+  @ApiProperty({ type: AuthorPostsPageDto, description: 'Published posts, newest first (page and limit apply here).' })
+  posts: AuthorPostsPageDto;
+
+  @ApiProperty({ type: [AuthorItineraryDto], description: 'Public itineraries (ITN-20), newest first, at most 50.' })
+  itineraries: AuthorItineraryDto[];
 }

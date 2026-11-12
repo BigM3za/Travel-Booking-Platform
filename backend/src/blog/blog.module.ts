@@ -3,7 +3,10 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AccountsModule } from '../accounts/accounts.module';
+import { Itinerary, ItinerarySchema } from '../itineraries/schemas/itinerary.schema';
 import { UploadsModule } from '../uploads/uploads.module';
+import { AuthorsService } from './authors.service';
+import { AuthorsController, TagsController } from './discovery.controller';
 import { CommentsController, LikesController } from './comments.controller';
 import { CommentsService } from './comments.service';
 import { LikesService } from './likes.service';
@@ -19,12 +22,14 @@ import { Like, LikeSchema } from './schemas/like.schema';
       { name: Post.name, schema: PostSchema },
       { name: Comment.name, schema: CommentSchema },
       { name: Like.name, schema: LikeSchema },
+      // Read-only: public itineraries on the author page (BLG-12). Member 7 owns this collection.
+      { name: Itinerary.name, schema: ItinerarySchema },
     ]),
     AccountsModule, // the User model: author names and deactivated accounts (A-50)
     UploadsModule,
   ],
-  controllers: [PostsController, CommentsController, LikesController],
-  providers: [PostsService, CommentsService, LikesService],
+  controllers: [PostsController, CommentsController, LikesController, TagsController, AuthorsController],
+  providers: [PostsService, CommentsService, LikesService, AuthorsService],
   exports: [MongooseModule, PostsService, CommentsService],
 })
 export class BlogModule {}

@@ -829,3 +829,15 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** commenting and liking are for role `USER` (as A-800). Both need a published, visible post: a post the user can't see is `404`, the author's own draft or hidden post is `409 POST_NOT_PUBLISHED`. A second like is `409 ALREADY_LIKED`; removing a like you don't have is `404 LIKE_NOT_FOUND`. A post's `commentCount` counts its visible comments, so hiding a comment lowers it and unhiding raises it again; `interactionScore` is always `likeCount + commentCount`. The post author can't edit or delete other people's comments on their post (BLG-07 says "their own"); admins remove comments through moderation (GEN-10).
 - **Owner:** Member 8
 - **Status:** proposed working interpretation
+
+### A-804: Keyword search
+- **Sources:** BLG-09, GEN-04
+- **Interpretation:** search is `GET /api/posts?q=<keyword>` (the endpoint list puts BLG-09 on `GET /api/posts`). The keyword is matched literally, case-insensitively and as part of a word in the title, any tag, or the author's name (active authors only). It can be combined with `tag`. Without an explicit `sort`, results are ordered by `interactionScore` (likes + comments) descending, then `publishedAt` descending. "No results" is a normal `200` page with `items: []` and `total: 0` (GEN-04); the client shows the message.
+- **Owner:** Member 8
+- **Status:** proposed working interpretation
+
+### A-805: Author page contents
+- **Sources:** BLG-12, ITN-20, A-50
+- **Interpretation:** `GET /api/authors/:id` exists for active and suspended travellers (role `USER`); deactivated accounts, admins and moderators get `404 AUTHOR_NOT_FOUND`. The join date is the account's `createdAt`. Published posts are paginated with `page` and `limit`; public itineraries (PUBLIC and not hidden, read-only from Member 7's collection) are listed newest first, at most 50.
+- **Owner:** Member 8
+- **Status:** proposed working interpretation

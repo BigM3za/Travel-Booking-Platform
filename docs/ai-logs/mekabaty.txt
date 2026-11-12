@@ -17,3 +17,12 @@ Prompt:
 How the output was used:
 Claude Code implemented POST /api/posts/:id/comments, PATCH and DELETE /api/comments/:id, and POST and DELETE /api/posts/:id/like (CommentsService, LikesService, controllers with Swagger docs). Likes rely on the unique { postId, userId } index; the like or comment and the post's likeCount/commentCount/interactionScore change in one transaction. It wrote 13 e2e tests, including two concurrency tests (10 parallel likes by one user give exactly one like; 8 users at once give a count of 8); all blog tests passed. It recorded A-803, updated traceability.md and docs/explanations/blog.md. No .env or Atlas access in tests. I will review the code and test it in Swagger at the checkpoint.
 ================================================
+Date: 2026-11-12
+Student: mekabaty
+Tool: Claude Code
+Related Requirement: BLG-02, BLG-08, BLG-09, BLG-10, BLG-12
+Prompt:
+"yes finish all the work please". This step: tag pages, keyword search, post images and the author page.
+How the output was used:
+Claude Code added GET /api/tags/:tag/posts, keyword search on GET /api/posts?q= (title, tags and author name, ordered by interaction score then newest, keyword escaped), POST and DELETE /api/posts/:id/images using the shared UploadsService with a conditional push for the 5-image limit, and GET /api/authors/:id with published posts and public itineraries read from Member 7's collection. It wrote 12 e2e tests (blog-discovery.e2e-spec.ts); all 55 blog tests passed. It recorded A-804 and A-805, updated traceability.md and docs/explanations/blog.md. I will review the code and test it in Swagger at the checkpoint.
+================================================

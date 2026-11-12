@@ -124,16 +124,16 @@ Every owner updates their own rows when they open a PR.
 | ID | Mandatory/optional | Endpoint(s) | Owner | Acceptance criteria summary | Status |
 |---|---|---|---|---|---|
 | BLG-01 | Mandatory | POST /api/posts | Member 8 | Required title and body, optional tags and images, saved as Draft or Published. Published posts appear in the author's blog and in search. | Done: implemented and e2e-tested (`test/e2e/blog-posts.e2e-spec.ts`); images are added via BLG-10 (A-800) |
-| BLG-02 | Mandatory | GET /api/posts, GET /api/posts/:id | Member 8 | Paginated list of published posts, filterable by tag. Post page with title, author, date, body, tags, images, like count and comments. Like, comment and report require login. | In progress: list, tag filter, post page with like count, likedByMe and comments done; report endpoint comes with GEN-09 |
+| BLG-02 | Mandatory | GET /api/posts, GET /api/posts/:id | Member 8 | Paginated list of published posts, filterable by tag. Post page with title, author, date, body, tags, images, like count and comments. Like, comment and report require login. | Done: list, tag filter and post page with like count and comments; reporting is GEN-09 |
 | BLG-03 | Mandatory | GET /api/posts/mine | Member 8 | Own posts including drafts, with title, status, date, like count and comment count. | Done: implemented and e2e-tested |
 | BLG-04 | Mandatory | PATCH /api/posts/:id, DELETE /api/posts/:id | Member 8 | Only the author edits or deletes. | Done: implemented and e2e-tested (A-802) |
 | BLG-05 | Mandatory | POST /api/posts/:id/comments | Member 8 | Comments on published posts only, non-empty and ≤ 500 chars, in chronological order. | Done: implemented and e2e-tested (`test/e2e/blog-comments-likes.e2e-spec.ts`) |
 | BLG-06 | Mandatory | POST /api/posts/:id/like, DELETE /api/posts/:id/like | Member 8 | At most one like per user per post (unique index). Unlike allowed. The count stays consistent. | Done: unique index + transaction; e2e and concurrency tests |
 | BLG-07 | Mandatory | PATCH /api/comments/:id, DELETE /api/comments/:id | Member 8 | Users edit and delete only their own comments. | Done: implemented and e2e-tested |
-| BLG-08 | Mandatory | POST /api/posts, PATCH /api/posts/:id, GET /api/tags/:tag/posts | Member 8 | ≤ 5 tags of ≤ 30 chars each, editable later. Tags are searchable and list the matching posts. | In progress: tag limits and edit done on posts; `GET /api/tags/:tag/posts` pending |
-| BLG-09 | Mandatory | GET /api/posts (search) | Member 8 | Keyword in title, tags or author name. Returns title, author, date and excerpt, or "no results". Ordered by likes + comments descending, then newest first. | Not started |
-| BLG-10 | Mandatory | POST /api/posts/:id/images, DELETE /api/posts/:id/images/:imageId | Member 8 (+ Member 1 upload validation) | Attach and remove post images under GEN-08 (≤ 5 per post). | Not started |
-| BLG-12 | Mandatory | GET /api/authors/:id | Member 8 | Public author page: name, join date, published posts and public itineraries (from Member 7's data). | Not started |
+| BLG-08 | Mandatory | POST /api/posts, PATCH /api/posts/:id, GET /api/tags/:tag/posts | Member 8 | ≤ 5 tags of ≤ 30 chars each, editable later. Tags are searchable and list the matching posts. | Done: tag limits, editing and `GET /api/tags/:tag/posts`; e2e-tested |
+| BLG-09 | Mandatory | GET /api/posts (search) | Member 8 | Keyword in title, tags or author name. Returns title, author, date and excerpt, or "no results". Ordered by likes + comments descending, then newest first. | Done: `GET /api/posts?q=` on title, tags and author name, interaction score then newest (A-804); e2e-tested |
+| BLG-10 | Mandatory | POST /api/posts/:id/images, DELETE /api/posts/:id/images/:imageId | Member 8 (+ Member 1 upload validation) | Attach and remove post images under GEN-08 (≤ 5 per post). | Done: add and remove images via the shared UploadsService, max 5 (GEN-08); e2e-tested |
+| BLG-12 | Mandatory | GET /api/authors/:id | Member 8 | Public author page: name, join date, published posts and public itineraries (from Member 7's data). | Done: name, join date, published posts and public itineraries (A-805); e2e-tested (`test/e2e/blog-discovery.e2e-spec.ts`) |
 
 ## Cross-cutting
 

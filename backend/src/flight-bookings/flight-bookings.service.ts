@@ -163,9 +163,9 @@ export class FlightBookingsService {
 
   async addPassengers(
     userId: string,
-    bookingId: string,
     dto: CompleteFlightBookingDto,
   ): Promise<FlightBookingDetailDto> {
+    const bookingId = dto.bookingId;
     const booking = await this.bookingModel
       .findOne({ _id: new Types.ObjectId(bookingId), userId: new Types.ObjectId(userId) })
       .exec();

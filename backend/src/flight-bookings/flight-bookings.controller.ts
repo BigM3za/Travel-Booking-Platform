@@ -34,7 +34,7 @@ export class FlightBookingsController {
     return this.flightBookings.hold(user.id, dto);
   }
 
-  @Post(':id/passengers')
+  @Post()
   @HttpCode(HttpStatus.OK)
   @Roles(Role.USER)
   @ApiOperation({
@@ -45,10 +45,9 @@ export class FlightBookingsController {
   @ApiStandardErrors(400, 401, 403, 404, 409)
   addPassengers(
     @CurrentUser() user: AuthUser,
-    @Param() params: BookingIdParamDto,
     @Body() dto: CompleteFlightBookingDto,
   ) {
-    return this.flightBookings.addPassengers(user.id, params.id, dto);
+    return this.flightBookings.addPassengers(user.id, dto);
   }
 
   @Get()

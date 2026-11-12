@@ -112,6 +112,10 @@ export class PassengerDetailsDto {
 }
 
 export class CompleteFlightBookingDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  @IsMongoId()
+  bookingId: string;
+
   @ApiProperty({ type: PassengerDetailsDto, isArray: true })
   @IsArray()
   @ArrayMinSize(1)

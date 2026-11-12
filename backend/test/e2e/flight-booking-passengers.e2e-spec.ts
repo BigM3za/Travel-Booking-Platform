@@ -31,9 +31,10 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     const hold = await createHold(user, flight);
 
     const response = await t.http
-      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .post('/api/flight-bookings')
       .set(...asUser(user))
       .send({
+        bookingId: hold.body.id,
         passengers: [
           {
             type: PassengerType.ADULT,
@@ -63,18 +64,21 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     const user = makeUser();
     const { flight } = await createFlight();
     const hold = await createHold(user, flight);
-    const endpoint = `/api/flight-bookings/${hold.body.id}/passengers`;
+    const endpoint = '/api/flight-bookings';
 
     await t.http
       .post(endpoint)
       .set(...asUser(user))
-      .send({ passengers: [{ ...adultPassenger(), extraBags: [{ weightKg: 20 }] }] })
+      .send({ bookingId: hold.body.id, passengers: [{ ...adultPassenger(), extraBags: [{ weightKg: 20 }] }] })
       .expect(200);
 
     const replacement = await t.http
       .post(endpoint)
       .set(...asUser(user))
-      .send({ passengers: [{ ...adultPassenger(), fullName: 'Replacement Passenger', extraBags: [{ weightKg: 20 }] }] })
+      .send({
+        bookingId: hold.body.id,
+        passengers: [{ ...adultPassenger(), fullName: 'Replacement Passenger', extraBags: [{ weightKg: 20 }] }],
+      })
       .expect(200);
 
     expect(replacement.body.pricing.total).toBe(220);
@@ -89,12 +93,48 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     const hold = await createHold(user, flight);
 
     const response = await t.http
-      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .post('/api/flight-bookings')
       .set(...asUser(user))
-      .send({ passengers: [] })
+      .send({ bookingId: hold.body.id, passengers: [] })
       .expect(400);
 
     expect(response.body.code).toBe('VALIDATION_FAILED');
+  });
+
+  it('rejects a missing bookingId at DTO validation', async () => {
+    const user = makeUser();
+
+    const response = await t.http
+      .post('/api/flight-bookings')
+      .set(...asUser(user))
+      .send({ passengers: [adultPassenger()] })
+      .expect(400);
+
+    expect(response.body.code).toBe('VALIDATION_FAILED');
+  });
+
+  it('rejects a malformed bookingId at DTO validation', async () => {
+    const user = makeUser();
+
+    const response = await t.http
+      .post('/api/flight-bookings')
+      .set(...asUser(user))
+      .send({ bookingId: 'not-a-mongo-id', passengers: [adultPassenger()] })
+      .expect(400);
+
+    expect(response.body.code).toBe('VALIDATION_FAILED');
+  });
+
+  it('returns 404 for an unknown valid bookingId', async () => {
+    const user = makeUser();
+
+    const response = await t.http
+      .post('/api/flight-bookings')
+      .set(...asUser(user))
+      .send({ bookingId: new Types.ObjectId().toString(), passengers: [adultPassenger()] })
+      .expect(404);
+
+    expect(response.body.code).toBe('FLIGHT_BOOKING_NOT_FOUND');
   });
 
   it('rejects a non-empty passenger count that differs from the hold', async () => {
@@ -103,9 +143,9 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     const hold = await createHold(user, flight);
 
     const response = await t.http
-      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .post('/api/flight-bookings')
       .set(...asUser(user))
-      .send({ passengers: [adultPassenger(), { ...adultPassenger(), fullName: 'Second Passenger' }] })
+      .send({ bookingId: hold.body.id, passengers: [adultPassenger(), { ...adultPassenger(), fullName: 'Second Passenger' }] })
       .expect(400);
 
     expect(response.body.code).toBe('PASSENGER_COUNT_MISMATCH');
@@ -119,9 +159,9 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     await bookings.updateOne({ _id: hold.body.id }, { $set: { expiresAt: new Date(Date.now() - 1) } });
 
     const response = await t.http
-      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .post('/api/flight-bookings')
       .set(...asUser(user))
-      .send({ passengers: [adultPassenger()] })
+      .send({ bookingId: hold.body.id, passengers: [adultPassenger()] })
       .expect(409);
 
     expect(response.body.code).toBe('HOLD_EXPIRED');
@@ -135,7 +175,7 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     const hold = await createHold(user, flight);
 
     const response = await t.http
-      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .post('/api/flight-bookings')
       .set(
         ...asUser({
           id: new Types.ObjectId().toString(),
@@ -143,7 +183,7 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
           role: Role.ADMIN,
         }),
       )
-      .send({ passengers: [adultPassenger()] })
+      .send({ bookingId: hold.body.id, passengers: [adultPassenger()] })
       .expect(403);
 
     expect(response.body.code).toBe('ROLE_NOT_ALLOWED');
@@ -155,9 +195,9 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     const hold = await createHold(owner, flight);
 
     const response = await t.http
-      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .post('/api/flight-bookings')
       .set(...asUser(makeUser()))
-      .send({ passengers: [adultPassenger()] })
+      .send({ bookingId: hold.body.id, passengers: [adultPassenger()] })
       .expect(404);
 
     expect(response.body.code).toBe('FLIGHT_BOOKING_NOT_FOUND');
@@ -169,9 +209,10 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     const hold = await createHold(user, flight);
 
     const response = await t.http
-      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .post('/api/flight-bookings')
       .set(...asUser(user))
       .send({
+        bookingId: hold.body.id,
         passengers: [
           {
             ...adultPassenger(),
@@ -191,9 +232,10 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     const hold = await createHold(user, flight);
 
     const future = await t.http
-      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .post('/api/flight-bookings')
       .set(...asUser(user))
       .send({
+        bookingId: hold.body.id,
         passengers: [{ ...adultPassenger(), dateOfBirth: '2099-01-01' }],
       })
       .expect(400);
@@ -205,9 +247,10 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     const { flight } = await createFlight();
     const hold = await createHold(user, flight);
     const tooHeavy = await t.http
-      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .post('/api/flight-bookings')
       .set(...asUser(user))
       .send({
+        bookingId: hold.body.id,
         passengers: [{ ...adultPassenger(), extraBags: [{ weightKg: 24 }] }],
       })
       .expect(400);
@@ -219,9 +262,10 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     const { flight } = await createFlight();
     const hold = await createHold(user, flight);
     const tooMany = await t.http
-      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .post('/api/flight-bookings')
       .set(...asUser(user))
       .send({
+        bookingId: hold.body.id,
         passengers: [
           {
             ...adultPassenger(),
@@ -252,9 +296,9 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
       .expect(201);
 
     const response = await t.http
-      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .post('/api/flight-bookings')
       .set(...asUser(user))
-      .send({ passengers: [{ ...adultPassenger(), extraBags: [{ weightKg: 20 }] }] })
+      .send({ bookingId: hold.body.id, passengers: [{ ...adultPassenger(), extraBags: [{ weightKg: 20 }] }] })
       .expect(400);
 
     expect(response.body.code).toBe('BAG_WEIGHT_EXCEEDED');
@@ -279,9 +323,9 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
       .expect(201);
 
     const response = await t.http
-      .post(`/api/flight-bookings/${hold.body.id}/passengers`)
+      .post('/api/flight-bookings')
       .set(...asUser(user))
-      .send({ passengers: [{ ...adultPassenger(), extraBags: [{ weightKg: 10 }] }] })
+      .send({ bookingId: hold.body.id, passengers: [{ ...adultPassenger(), extraBags: [{ weightKg: 10 }] }] })
       .expect(200);
 
     expect(response.body.pricing).toMatchObject({ baggageTotal: 20, total: 420 });

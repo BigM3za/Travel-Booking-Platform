@@ -805,3 +805,21 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** when round-trip segments use different airlines, the outbound airline supplies the extra-bag price, per-passenger maximum extra bags, and cancellation tiers. Each segment cabin's stored `maxBagKg` still applies to every extra bag.
 - **Owner:** Member 4 (Mohamed Nasr)
 - **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19/FLT-22 implementation
+
+### A-800: Who writes blog posts, and how images are attached
+- **Sources:** BLG-01 (actor "Registered User"), BLG-10, GEN-08, A-56
+- **Interpretation:** creating, editing and deleting posts and listing "my posts" is for accounts with role `USER`. Admins and moderators get `403 ROLE_NOT_ALLOWED`; admins act on posts only through the moderation endpoints (GEN-10). `POST /api/posts` takes JSON only; the optional images of BLG-01 are added afterwards with `POST /api/posts/:id/images` (BLG-10), because one request can't be both JSON with validation and a multipart upload.
+- **Owner:** Member 8
+- **Status:** proposed working interpretation
+
+### A-801: Post excerpt in lists and search
+- **Sources:** BLG-02, BLG-09 ("title, author, date and excerpt")
+- **Interpretation:** the excerpt is the first 200 characters of the body, cut back to the last space when that is past the middle, with "…" added when the body was shortened. Lists don't return the full body; the post page does.
+- **Owner:** Member 8
+- **Status:** proposed working interpretation
+
+### A-802: Publishing, unpublishing and the post date
+- **Sources:** BLG-01, BLG-02, BLG-03, BLG-04
+- **Interpretation:** the author can publish a draft and can also move a published post back to `DRAFT` (it then disappears from public lists and its page answers 404 to others). `publishedAt` is set the first time a post is published and kept on later republishing; it is the date shown on the post. Other users who can see a post but try to edit or delete it get `403 NOT_POST_AUTHOR`; for a post they can't see (a draft or hidden post), they get `404 POST_NOT_FOUND`, so drafts stay invisible (ACC-11).
+- **Owner:** Member 8
+- **Status:** proposed working interpretation

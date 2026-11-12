@@ -1,7 +1,11 @@
-// Owner: Member 8. Registers this module's schemas; add controllers and services here.
+// Owner: Member 8. Registers this module's schemas, controllers and services.
 // Exporting MongooseModule lets other modules inject these models (see docs/data-model.md, section 5).
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AccountsModule } from '../accounts/accounts.module';
+import { UploadsModule } from '../uploads/uploads.module';
+import { PostsController } from './posts.controller';
+import { PostsService } from './posts.service';
 import { Post, PostSchema } from './schemas/post.schema';
 import { Comment, CommentSchema } from './schemas/comment.schema';
 import { Like, LikeSchema } from './schemas/like.schema';
@@ -13,7 +17,11 @@ import { Like, LikeSchema } from './schemas/like.schema';
       { name: Comment.name, schema: CommentSchema },
       { name: Like.name, schema: LikeSchema },
     ]),
+    AccountsModule, // the User model: author names and deactivated accounts (A-50)
+    UploadsModule,
   ],
+  controllers: [PostsController],
+  providers: [PostsService],
   exports: [MongooseModule],
 })
 export class BlogModule {}

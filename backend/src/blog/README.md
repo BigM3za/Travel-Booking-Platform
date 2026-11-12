@@ -36,7 +36,7 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Schemas registered. Posts with drafts and publishing first (due Sun 8 Nov).
+Posts done (BLG-01 to BLG-04, tags on posts). Next: comments, likes, tag pages, search, images, author page.
 
 ## Notes
 

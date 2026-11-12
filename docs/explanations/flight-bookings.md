@@ -88,6 +88,41 @@ real passengers and bags later. `expiresAt` is `now + HOLD_MINUTES` (10
 minutes), and the airline's cancellation and baggage policies are copied into
 the booking snapshot.
 
+Round-trip holds also validate the segment relationship before starting the
+transaction: the return flight must be different, depart no earlier than the
+outbound arrival, and reverse the outbound route. These checks happen before
+either cabin is held, so invalid round trips leave both inventories unchanged.
+
+If the two legs use different airlines, the outbound airline's snapshot supplies
+the extra-bag price, per-passenger bag-count limit, and cancellation tiers
+(FLT-12(a)). Baggage weight is still checked against every segment cabin's
+stored `maxBagKg`.
+
+## Passenger details and final pre-payment summary
+
+`POST /api/flight-bookings` is owner-only and accepts the booking ID and
+passenger list for an active `PENDING_PAYMENT` hold. The service loads the
+owner-scoped booking and calls `assertPayable()` before validating or writing
+anything, so an expired hold returns `409 HOLD_EXPIRED` and another user's
+booking returns `404 FLIGHT_BOOKING_NOT_FOUND`.
+
+The list length must equal adults plus children plus infants. Passenger type is
+checked against the outbound local departure date, dates of birth after the
+current UTC calendar date are rejected, and today's date is valid. Each
+passenger's extra bags are checked against the airline's per-passenger maximum
+and every segment cabin's `maxBagKg`. Infants remain seat-free.
+
+Passenger details can be submitted again while the hold is payable; a successful
+request replaces the list. Fare totals continue to use the immutable segment
+fare snapshots from the hold. Baggage is charged once per booking, and the
+shared `roundMoney` helper preserves A-42 rounding. The conditional update
+requires the booking to remain `PENDING_PAYMENT` and unexpired, preventing an
+expiry race from saving passenger details after the hold ends.
+
+The response is the owner-facing FLT-21 summary. It includes passengers,
+baggage, pricing, status and flight snapshots, but never returns
+`documentNumber`.
+
 ## Booking hold expiry and payability
 
 `expireIfStale()` conditionally updates only an expired
@@ -102,8 +137,27 @@ List and detail access expire stale owner holds before returning them, so an
 expired hold is never presented as live. `assertPayable(booking)` is the
 reusable payment guard for Member 6: an expired or stale pending hold throws
 `409 HOLD_EXPIRED`; an unexpired pending hold is accepted, while other booking
-states are not payable. The actual payment endpoint test remains deferred until
-Member 6's adapter is merged.
+states are not payable. Cancelling the associated Stripe PaymentIntent on hold
+expiry is waiting on Member 6's payment adapter. The actual payment endpoint
+test remains deferred until that adapter is merged.
+
+## Confirmed booking completion
+
+`FlightBookingCompletionJob` runs every 10 minutes and calls
+`completeFinishedBookings()`. The service uses the denormalized
+`lastArrivalAt` value from the final segment and performs one conditional
+update for bookings whose status is `CONFIRMED` and whose arrival is at or
+before the current UTC time. It validates the
+`CONFIRMED -> COMPLETED` transition with `assertBookingTransition`, sets
+`completedAt`, and returns the number of modified bookings.
+
+The conditional status filter makes repeated runs and multiple application
+instances idempotent. The completion path never calls
+`CabinInventoryService` and never changes flight cabin counters: seats remain
+booked after the flight. A round trip is completed only after its return
+segment's denormalized arrival time has passed. Completion errors are logged by
+the scheduler without stopping future runs, and successful work is logged only
+when at least one booking was completed.
 
 ## Booking groups
 
@@ -173,10 +227,9 @@ filtering, malformed IDs and the documented Swagger operation summaries.
 
 ## What is not implemented in this slice
 
-Payment confirmation, refunds, notifications, and the FLT-19 details endpoint
-remain outside this slice. Member 6 must call `assertPayable()` before payment,
-and must use the payment contract for confirmation. No payment behavior is
-faked.
+Payment confirmation, refunds and notifications remain outside this slice.
+Member 6 must call `assertPayable()` before payment and use the payment
+contract for confirmation. No payment behavior is faked.
 
 ## Likely TA questions
 
@@ -212,11 +265,11 @@ Each infant fare is rounded per segment with `roundMoney`, then the fare and tot
 to cents. For two adults and two infants at 33.33, the segment total is 66.66 + 3.33 + 3.33 =
 73.32, not a grand-total rounding artifact such as 73.33.
 
-### What is still blocked on Members 3 and 6 and Member 2's login?
+### What is still blocked on Members 3 and 6?
 
 This slice does not reserve or release seats, confirm payment, create refunds or send payment
-notifications. Those steps wait for Member 3's cabin-inventory adapter, Member 6's payment
-adapter, and Member 2's login flow so the complete process can be demonstrated in Swagger.
+notifications. Those steps wait for Member 3's cabin-inventory adapter and Member 6's payment
+adapter so the complete process can be demonstrated in Swagger.
 
 ### Why can a stale PENDING_PAYMENT hold appear in no group yet?
 

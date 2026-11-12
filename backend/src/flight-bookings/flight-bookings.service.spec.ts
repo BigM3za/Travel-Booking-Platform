@@ -37,15 +37,45 @@ describe('FlightBookingsService payability guard', () => {
     expect(error).toBeInstanceOf(ConflictException);
     expect((error as ConflictException).getResponse()).toMatchObject({ code: 'HOLD_EXPIRED' });
   });
+
+  it.each([BookingStatus.CONFIRMED, BookingStatus.CANCELLED])(
+    'rejects a %s booking as not payable',
+    (status) => {
+      const error = capture(() =>
+        makeService().assertPayable({
+          status,
+          expiresAt: new Date(Date.now() + 60_000),
+        }),
+      );
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getStatus()).toBe(409);
+      expect((error as ConflictException).getResponse()).toMatchObject({ code: 'BOOKING_NOT_PAYABLE' });
+    },
+  );
+});
+
+describe('FlightBookingsService completion', () => {
+  it('conditionally completes confirmed bookings and sets completedAt', async () => {
+    const now = new Date('2026-11-20T12:00:00.000Z');
+    const updateMany = jest.fn().mockResolvedValue({ modifiedCount: 1 });
+    const service = new FlightBookingsService(
+      { updateMany } as unknown as Model<FlightBookingDocument>,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(service.completeFinishedBookings(now)).resolves.toBe(1);
+    expect(updateMany).toHaveBeenCalledWith(
+      { status: BookingStatus.CONFIRMED, lastArrivalAt: { $lte: now } },
+      { $set: { status: BookingStatus.COMPLETED, completedAt: now } },
+    );
+  });
 });
 
 function makeService(): FlightBookingsService {
-  return new FlightBookingsService(
-    {} as Model<FlightBookingDocument>,
-    {} as never,
-    {} as never,
-    {} as never,
-  );
+  return new FlightBookingsService({} as Model<FlightBookingDocument>, {} as never, {} as never, {} as never);
 }
 
 function capture(action: () => void): unknown {

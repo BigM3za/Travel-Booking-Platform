@@ -44,6 +44,7 @@ describe('flight booking DTO validation', () => {
 
   it('accepts passenger details with optional baggage (FLT-19)', async () => {
     const dto = plainToInstance(CompleteFlightBookingDto, {
+      bookingId: '665f1c2a8b7e4f0012345678',
       passengers: [
         {
           type: PassengerType.ADULT,

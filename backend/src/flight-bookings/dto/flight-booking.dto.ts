@@ -9,8 +9,10 @@ import {
   IsInt,
   IsIn,
   IsMongoId,
+  IsNotEmpty,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -87,6 +89,8 @@ export class PassengerDetailsDto {
 
   @ApiProperty({ example: 'Test Passenger' })
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
   fullName: string;
 
   @ApiProperty({ example: '1998-04-15' })
@@ -95,6 +99,8 @@ export class PassengerDetailsDto {
 
   @ApiProperty({ example: 'P1234567' })
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
   documentNumber: string;
 
   @ApiPropertyOptional({ type: ExtraBagDto, isArray: true })
@@ -106,6 +112,10 @@ export class PassengerDetailsDto {
 }
 
 export class CompleteFlightBookingDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  @IsMongoId()
+  bookingId: string;
+
   @ApiProperty({ type: PassengerDetailsDto, isArray: true })
   @IsArray()
   @ArrayMinSize(1)

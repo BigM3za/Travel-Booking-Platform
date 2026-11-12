@@ -1,6 +1,6 @@
 // Owner: Member 8. Posts: BLG-01 create, BLG-02 list and view, BLG-03 my posts, BLG-04 edit and delete,
 // BLG-08 tags. Visibility rules: GEN-10 (isHidden) and A-50 (deactivated authors).
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, QueryFilter, Types } from 'mongoose';
 import { User } from '../accounts/schemas/user.schema';
@@ -167,10 +167,26 @@ export class PostsService {
   // ---------- Helpers ----------
 
   /**
+   * BLG-05, BLG-06: comments and likes go only on published, visible posts. A post the user can't see is 404;
+   * their own draft or hidden post is 409 POST_NOT_PUBLISHED.
+   */
+  async findPostForInteraction(id: string, user: AuthUser): Promise<PostDocument> {
+    const post = await this.postModel.findById(id).exec();
+    if (!post || !(await this.canView(post, user))) throw postNotFound();
+    if (post.status !== PostStatus.PUBLISHED || post.isHidden) {
+      throw new ConflictException({
+        code: 'POST_NOT_PUBLISHED',
+        message: 'Only published posts can be commented on or liked',
+      });
+    }
+    return post;
+  }
+
+  /**
    * Loads a post for its author. Someone who can't see the post gets 404 (drafts stay private);
    * someone who can see it but isn't the author gets 403 (BLG-04: only the author edits or deletes).
    */
-  private async findOwnPost(id: string, user: AuthUser): Promise<PostDocument> {
+  async findOwnPost(id: string, user: AuthUser): Promise<PostDocument> {
     const post = await this.postModel.findById(id).exec();
     if (!post) throw postNotFound();
     if (post.authorId.toString() !== user.id) {
@@ -185,10 +201,7 @@ export class PostsService {
     return post;
   }
 
-  private async canView(
-    post: Pick<Post, 'authorId' | 'status' | 'isHidden'>,
-    viewer: AuthUser | undefined,
-  ): Promise<boolean> {
+  async canView(post: Pick<Post, 'authorId' | 'status' | 'isHidden'>, viewer: AuthUser | undefined): Promise<boolean> {
     if (viewer?.role === Role.ADMIN) return true;
     if (viewer && post.authorId.toString() === viewer.id) return true;
     if (post.status !== PostStatus.PUBLISHED || post.isHidden) return false;
@@ -197,12 +210,12 @@ export class PostsService {
   }
 
   /** A-50: posts of deactivated accounts are left out of public queries. */
-  private async deactivatedUserIds(): Promise<Types.ObjectId[]> {
+  async deactivatedUserIds(): Promise<Types.ObjectId[]> {
     const users = await this.userModel.find({ status: AccountStatus.DEACTIVATED }, { _id: 1 }).lean().exec();
     return users.map((u) => u._id);
   }
 
-  private async authorsById(ids: Types.ObjectId[]): Promise<Map<string, PostAuthorDto>> {
+  async authorsById(ids: Types.ObjectId[]): Promise<Map<string, PostAuthorDto>> {
     const unique = [...new Set(ids.map((id) => id.toString()))].map((id) => new Types.ObjectId(id));
     const users = await this.userModel
       .find({ _id: { $in: unique } }, { name: 1, status: 1 })
@@ -237,7 +250,7 @@ export function postNotFound(): NotFoundException {
   return new NotFoundException({ code: 'POST_NOT_FOUND', message: 'Post not found' });
 }
 
-function authorOf(id: Types.ObjectId, authors: Map<string, PostAuthorDto>): PostAuthorDto {
+export function authorOf(id: Types.ObjectId, authors: Map<string, PostAuthorDto>): PostAuthorDto {
   return authors.get(id.toString()) ?? { id: null, name: DELETED_USER_NAME };
 }
 

@@ -4,6 +4,9 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AccountsModule } from '../accounts/accounts.module';
 import { UploadsModule } from '../uploads/uploads.module';
+import { CommentsController, LikesController } from './comments.controller';
+import { CommentsService } from './comments.service';
+import { LikesService } from './likes.service';
 import { PostsController } from './posts.controller';
 import { PostsService } from './posts.service';
 import { Post, PostSchema } from './schemas/post.schema';
@@ -20,8 +23,8 @@ import { Like, LikeSchema } from './schemas/like.schema';
     AccountsModule, // the User model: author names and deactivated accounts (A-50)
     UploadsModule,
   ],
-  controllers: [PostsController],
-  providers: [PostsService],
-  exports: [MongooseModule],
+  controllers: [PostsController, CommentsController, LikesController],
+  providers: [PostsService, CommentsService, LikesService],
+  exports: [MongooseModule, PostsService, CommentsService],
 })
 export class BlogModule {}

@@ -841,3 +841,15 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** `GET /api/authors/:id` exists for active and suspended travellers (role `USER`); deactivated accounts, admins and moderators get `404 AUTHOR_NOT_FOUND`. The join date is the account's `createdAt`. Published posts are paginated with `page` and `limit`; public itineraries (PUBLIC and not hidden, read-only from Member 7's collection) are listed newest first, at most 50.
 - **Owner:** Member 8
 - **Status:** proposed working interpretation
+
+### A-806: Reports and moderation rules
+- **Sources:** GEN-09, GEN-10, GEN-07, A-32, A-33, docs/contracts/content-moderation.md
+- **Interpretation:**
+  - Reporting (`POST /api/reports`) is for role `USER`. You can report only content you can see (otherwise `404 CONTENT_NOT_FOUND`) and not your own (`400 CANNOT_REPORT_OWN_CONTENT`). A second report on the same item is `409 ALREADY_REPORTED`; the unique index makes this hold under concurrent requests.
+  - `GET /api/admin/reports` shows `OPEN` reports by default (the queue); `?status=` shows the others.
+  - A report can be resolved once (`409 REPORT_ALREADY_RESOLVED`). `DISMISS` closes that report only. `HIDE` and `DELETE` act on the content and close every open report about it, as do the direct hide and delete endpoints. Unhiding doesn't reopen reports.
+  - When an author deletes their own post or comment, open reports about it (and about a deleted post's comments) are closed as `CONTENT_DELETED` with no `resolvedBy`, so the queue never points at missing content.
+  - Every admin action writes one audit entry (A-33): `REPORT_DISMISSED`, `CONTENT_HIDDEN`, `CONTENT_UNHIDDEN` or `CONTENT_DELETED`, with the report id, note and number of reports closed. No notification is sent; A-34 doesn't list moderation events.
+  - Until Members 5 and 7 register handlers for `REVIEW` and `ITINERARY` (contract §5), those types answer `501 CONTENT_TYPE_NOT_AVAILABLE`.
+- **Owner:** Member 8
+- **Status:** proposed working interpretation

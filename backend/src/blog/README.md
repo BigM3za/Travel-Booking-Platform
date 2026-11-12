@@ -36,7 +36,7 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Posts done (BLG-01 to BLG-04, tags on posts). Next: comments, likes, tag pages, search, images, author page.
+All mandatory blog requirements done (BLG-01 to BLG-10, BLG-12). Post and comment moderation handlers: `blog-moderation.ts`.
 
 ## Notes
 

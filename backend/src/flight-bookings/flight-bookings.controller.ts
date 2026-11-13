@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import { CurrentUser, Roles } from '../accounts/decorators/access.decorators';
 import { Role } from '../common/enums';
 import type { AuthUser } from '../common/auth/auth-user';
-import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { COOKIE_AUTH } from '../app.setup';
 import { ApiPaginatedResponse, ApiStandardErrors } from '../common/swagger/decorators';
 import {
@@ -105,7 +105,8 @@ export class FlightReservationsController {
     summary: 'FLT-29: Export flight passenger list',
     description: 'Exports confirmed, completed and cancelled passengers for a flight as CSV without document numbers.',
   })
-  @ApiOkResponse({ description: 'CSV passenger list.' })
+  @ApiProduces('text/csv')
+  @ApiOkResponse({ description: 'CSV passenger list.', schema: { type: 'string' } })
   @ApiStandardErrors(400, 401, 403, 404)
   async export(@CurrentUser() user: AuthUser, @Param() params: BookingIdParamDto, @Res() response: Response) {
     const csv = await this.flightBookings.exportPassengers(user, params.id);

@@ -101,8 +101,14 @@ describe('Flight booking moderator views (FLT-29)', () => {
 
   it.each(['otherModerator', 'user', 'admin'])('rejects unauthorized role or assignment with 403', async (actorName) => {
     const actor = { otherModerator, user, admin }[actorName as 'otherModerator' | 'user' | 'admin'];
-    await t.http.get(`/api/flights/${flight._id}/bookings`).set(...asUser(actor)).expect(403);
-    await t.http.get(`/api/flights/${flight._id}/passengers/export`).set(...asUser(actor)).expect(403);
+    const listResponse = await t.http.get(`/api/flights/${flight._id}/bookings`).set(...asUser(actor)).expect(403);
+    const exportResponse = await t.http
+      .get(`/api/flights/${flight._id}/passengers/export`)
+      .set(...asUser(actor))
+      .expect(403);
+    const expectedCode = actorName === 'otherModerator' ? 'PROVIDER_NOT_ASSIGNED' : 'ROLE_NOT_ALLOWED';
+    expect(listResponse.body.code).toBe(expectedCode);
+    expect(exportResponse.body.code).toBe(expectedCode);
   });
 
   it('returns 404 for an unknown flight and 400 for malformed ids', async () => {
@@ -124,6 +130,12 @@ describe('Flight booking moderator views (FLT-29)', () => {
     expect(response.text).not.toContain('P1234567');
     expect(response.text).toContain('COMPLETED');
     expect(response.text).not.toContain('PENDING_PAYMENT');
+  });
+
+  it('documents the CSV export response in Swagger', async () => {
+    const response = await t.http.get('/api/docs-json').expect(200);
+    const operation = response.body.paths['/api/flights/{id}/passengers/export'].get;
+    expect(operation.responses['200'].content['text/csv'].schema).toEqual({ type: 'string' });
   });
 });
 

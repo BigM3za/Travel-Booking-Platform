@@ -1,9 +1,11 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { HOLD_MINUTES, DEFAULT_PAGE_SIZE } from '../common/constants';
 import { Paginated } from '../common/dto/paginated.dto';
 import { BookingStatus, ExpiryReason, FlightStatus, PassengerType, ProviderType, TripType } from '../common/enums';
+import type { AuthUser } from '../common/auth/auth-user';
+import { assertModeratorAssignment } from '../accounts/access';
 import { parseSort } from '../common/pagination';
 import { isValidTimeZone, utcToLocal } from '../common/time';
 import { CabinInventoryService } from '../flights/cabin-inventory.service';
@@ -414,7 +416,7 @@ export class FlightBookingsService {
   }
 
   async listForFlight(
-    user: { role: string; moderatorAssignment?: { providerType: ProviderType; providerId: string } },
+    user: AuthUser,
     flightId: string,
     query: FlightModeratorBookingListQueryDto,
   ): Promise<FlightModeratorBookingsResponseDto> {
@@ -462,7 +464,7 @@ export class FlightBookingsService {
   }
 
   async exportPassengers(
-    user: { role: string; moderatorAssignment?: { providerType: ProviderType; providerId: string } },
+    user: AuthUser,
     flightId: string,
   ): Promise<string> {
     await this.getModeratorFlight(user, flightId);
@@ -507,19 +509,14 @@ export class FlightBookingsService {
   }
 
   private async getModeratorFlight(
-    user: { role: string; moderatorAssignment?: { providerType: ProviderType; providerId: string } },
+    user: AuthUser,
     flightId: string,
   ): Promise<Flight & { _id: Types.ObjectId }> {
     const flight = await this.flightModel.findById(flightId).lean();
     if (!flight) {
       throw new NotFoundException({ code: 'FLIGHT_NOT_FOUND', message: 'Flight not found' });
     }
-    if (
-      user.moderatorAssignment?.providerType !== ProviderType.AIRLINE ||
-      user.moderatorAssignment.providerId !== String(flight.airlineId)
-    ) {
-      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'You can only view bookings for your assigned airline.' });
-    }
+    assertModeratorAssignment(user, ProviderType.AIRLINE, String(flight.airlineId));
     return flight as Flight & { _id: Types.ObjectId };
   }
 

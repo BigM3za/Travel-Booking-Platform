@@ -3,15 +3,20 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { FlightsModule } from '../flights/flights.module';
+import { ReferenceDataModule } from '../reference-data/reference-data.module';
 import { FlightBookingCompletionJob } from './flight-booking-completion.job';
 import { FlightBookingExpiryJob } from './flight-booking-expiry.job';
-import { FlightBookingsController } from './flight-bookings.controller';
+import { FlightBookingsController, FlightReservationsController } from './flight-bookings.controller';
 import { FlightBookingsService } from './flight-bookings.service';
 import { FlightBooking, FlightBookingSchema } from './schemas/flight-booking.schema';
 
 @Module({
-  imports: [FlightsModule, MongooseModule.forFeature([{ name: FlightBooking.name, schema: FlightBookingSchema }])],
-  controllers: [FlightBookingsController],
+  imports: [
+    FlightsModule,
+    ReferenceDataModule,
+    MongooseModule.forFeature([{ name: FlightBooking.name, schema: FlightBookingSchema }]),
+  ],
+  controllers: [FlightBookingsController, FlightReservationsController],
   providers: [FlightBookingsService, FlightBookingExpiryJob, FlightBookingCompletionJob],
   exports: [MongooseModule, FlightBookingsService],
 })

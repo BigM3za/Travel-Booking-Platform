@@ -3,6 +3,7 @@ import { validate } from 'class-validator';
 import { BookingStatus, CabinClass, PassengerType, TripType } from '../../common/enums';
 import {
   CompleteFlightBookingDto,
+  BookingIdParamDto,
   FlightBookingListQueryDto,
   HoldFlightBookingDto,
 } from './flight-booking.dto';
@@ -97,5 +98,10 @@ describe('flight booking DTO validation', () => {
 
     const invalid = plainToInstance(FlightBookingListQueryDto, { group: 'EXPIRED' });
     expect((await validationErrors(invalid)).map((error) => error.property)).toContain('group');
+  });
+
+  it('rejects a malformed moderator flight id before service execution (FLT-29)', async () => {
+    const dto = plainToInstance(BookingIdParamDto, { id: 'not-a-mongo-id' });
+    expect((await validationErrors(dto)).map((error) => error.property)).toContain('id');
   });
 });

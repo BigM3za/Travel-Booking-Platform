@@ -164,6 +164,12 @@ export class FlightBookingSegmentSummaryDto {
   @ApiProperty()
   arrivalAt: Date;
 
+  @ApiProperty({ type: String, nullable: true, example: '2026-12-01T10:00' })
+  departureLocalTime: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '2026-12-01T14:30' })
+  arrivalLocalTime: string | null;
+
   @ApiProperty({ enum: CabinClass })
   cabinClass: CabinClass;
 }
@@ -212,6 +218,12 @@ export class FlightBookingHoldSegmentResponseDto {
 
   @ApiProperty()
   arrivalAt: Date;
+
+  @ApiProperty({ type: String, nullable: true, example: '2026-12-01T10:00' })
+  departureLocalTime: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '2026-12-01T14:30' })
+  arrivalLocalTime: string | null;
 
   @ApiProperty({ example: 200 })
   unitFare: number;

@@ -841,3 +841,21 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** `GET /api/authors/:id` exists for active and suspended travellers (role `USER`); deactivated accounts, admins and moderators get `404 AUTHOR_NOT_FOUND`. The join date is the account's `createdAt`. Published posts are paginated with `page` and `limit`; public itineraries (PUBLIC and not hidden, read-only from Member 7's collection) are listed newest first, at most 50.
 - **Owner:** Member 8
 - **Status:** proposed working interpretation
+
+### A-414: Flight booking local-time fallback
+- **Sources:** GEN-06, A-01, A-57, `backend/src/common/time.ts`, Member 4 decision on 2026-11-12
+- **Interpretation:** booking hold, detail and list responses retain UTC datetimes and add local wall-clock fields formatted as `YYYY-MM-DDTHH:mm`. The local field is `null` and a warning names the airport code when its read-only reference record is missing or has no valid IANA zone; the response does not fall back to UTC or fail as a whole.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for GEN-06 implementation
+
+### A-415: Airline moderator passenger data
+- **Sources:** FLT-29, `backend/src/flight-bookings/schemas/flight-booking.schema.ts`, Member 4 decision on 2026-11-12
+- **Interpretation:** FLT-29 moderator views and CSV export include passenger names, type, cabin, seat count and booking status, but never include `documentNumber`. Completed bookings are included with Confirmed and Cancelled bookings.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-29 implementation
+
+### A-416: Airline moderator flight-booking view scope and inventory display
+- **Sources:** FLT-29, `docs/contracts/auth.md`, `backend/src/flight-bookings/flight-bookings.service.ts`
+- **Interpretation:** FLT-29 views and CSV export are available only to the airline moderator assigned to the flight's airline; admins and all other roles receive 403 because admin access is explicit through the auth contract, not automatic. An unknown flight returns 404. Only CONFIRMED, CANCELLED and COMPLETED bookings are listed; PENDING_PAYMENT and EXPIRED bookings are excluded, and the CSV never includes date of birth. `seatsRemaining` per cabin is read-only from the flight's `seatsAvailable` values.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-29 implementation

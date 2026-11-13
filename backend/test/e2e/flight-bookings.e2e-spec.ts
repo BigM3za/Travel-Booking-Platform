@@ -121,6 +121,12 @@ describe('Flight bookings read endpoints (FLT-21, FLT-25)', () => {
     expect(response.body.paths['/api/flight-bookings'].get.summary).toBe('FLT-25: List my flight bookings');
     expect(response.body.paths['/api/flight-bookings/{id}'].get.summary).toBe('FLT-21: Get my flight booking summary');
     expect(response.body.paths['/api/flight-bookings'].get.security).toEqual([{ cookie: [] }]);
+
+    for (const schemaName of ['FlightBookingSegmentSummaryDto', 'FlightBookingHoldSegmentResponseDto']) {
+      const schema = response.body.components.schemas[schemaName];
+      expect(schema.properties.departureLocalTime).toMatchObject({ type: 'string', nullable: true });
+      expect(schema.properties.arrivalLocalTime).toMatchObject({ type: 'string', nullable: true });
+    }
   });
 });
 

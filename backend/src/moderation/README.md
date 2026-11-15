@@ -24,7 +24,7 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Schema registered. Reports and admin moderation (due Sat 14 Nov).
+Reports and admin moderation done for posts and comments. Reviews (Member 5) and itineraries (Member 7) plug in through `ModerationRegistry` (contract §5).
 
 ## Notes
 

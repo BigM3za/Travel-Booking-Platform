@@ -33,6 +33,8 @@ describe('Blog comments and likes (BLG-05, BLG-06, BLG-07)', () => {
 
   beforeAll(async () => {
     t = await createTestApp({ fakeAuth: true });
+    // Wait for the unique indexes (one like / one report per user per item) before testing them.
+    await Promise.all(Object.values(t.connection.models).map((m) => m.init()));
     const now = new Date();
     await t.connection.collection('users').insertMany(
       [

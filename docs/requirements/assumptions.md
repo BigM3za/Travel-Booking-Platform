@@ -859,3 +859,16 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** FLT-29 views and CSV export are available only to the airline moderator assigned to the flight's airline; admins and all other roles receive 403 because admin access is explicit through the auth contract, not automatic. An unknown flight returns 404. Only CONFIRMED, CANCELLED and COMPLETED bookings are listed; PENDING_PAYMENT and EXPIRED bookings are excluded, and the CSV never includes date of birth. `seatsRemaining` per cabin is read-only from the flight's `seatsAvailable` values.
 - **Owner:** Member 4 (Mohamed Nasr)
 - **Status:** proposed working interpretation; confirmed by Member 4 for FLT-29 implementation
+
+### A-806: Reports and moderation rules
+- **Sources:** GEN-09, GEN-10, GEN-07, A-32, A-33, docs/contracts/content-moderation.md
+- **Interpretation:**
+  - Reporting (`POST /api/reports`) is for role `USER`. You can report only content you can see (otherwise `404 CONTENT_NOT_FOUND`) and not your own (`400 CANNOT_REPORT_OWN_CONTENT`). A second report on the same item is `409 ALREADY_REPORTED`; the unique index makes this hold under concurrent requests.
+  - `GET /api/admin/reports` shows `OPEN` reports by default (the queue); `?status=` shows the others.
+  - A report can be resolved once (`409 REPORT_ALREADY_RESOLVED`). `DISMISS` closes that report only. `HIDE` and `DELETE` act on the content and close every open report about it, as do the direct hide and delete endpoints. Unhiding doesn't reopen reports.
+  - When an author deletes their own post or comment, open reports about it (and about a deleted post's comments) are closed as `CONTENT_DELETED` with no `resolvedBy`, so the queue never points at missing content.
+  - Every admin action writes one audit entry (A-33): `REPORT_DISMISSED`, `CONTENT_HIDDEN`, `CONTENT_UNHIDDEN` or `CONTENT_DELETED`, with the report id, note and number of reports closed. No notification is sent; A-34 doesn't list moderation events.
+  - Hiding or unhiding something already in that state (a repeat click, or two admins at the same moment) changes nothing and writes no audit entry, unless it still closed open reports. The response says so with `changed: false`. The flag is set with a conditional update, so of several simultaneous requests exactly one has `changed: true` (added after the PR #21 review).
+  - Until Members 5 and 7 register handlers for `REVIEW` and `ITINERARY` (contract §5), those types answer `501 CONTENT_TYPE_NOT_AVAILABLE`.
+- **Owner:** Member 8
+- **Status:** proposed working interpretation

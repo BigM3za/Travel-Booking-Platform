@@ -9,8 +9,9 @@ import type { AuthUser } from '../common/auth/auth-user';
 import { MAX_IMAGES_PER_ENTITY } from '../common/constants';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { Paginated } from '../common/dto/paginated.dto';
-import { AccountStatus, PostStatus, Role } from '../common/enums';
+import { AccountStatus, ContentType, PostStatus, ReportStatus, Role } from '../common/enums';
 import { paginate } from '../common/pagination';
+import { ReportsService } from '../moderation/reports.service';
 import { UploadsService } from '../uploads/uploads.service';
 import {
   CreatePostDto,
@@ -51,6 +52,7 @@ export class PostsService {
     @InjectModel(Like.name) private readonly likeModel: Model<Like>,
     @InjectModel(User.name) private readonly userModel: Model<User>,
     private readonly uploads: UploadsService,
+    private readonly reports: ReportsService,
   ) {}
 
   // ---------- BLG-01 ----------
@@ -213,6 +215,15 @@ export class PostsService {
   /** BLG-04: the author deletes the post together with its comments and likes, in one transaction. */
   async remove(id: string, user: AuthUser): Promise<void> {
     const post = await this.findOwnPost(id, user);
+    await this.deleteWithCleanup(post, ReportStatus.CONTENT_DELETED);
+  }
+
+  /**
+   * Deletes a post with its comments and likes in one transaction, then its image files, then closes the open
+   * reports about the post and its comments (GEN-10, A-806). Used by the author (BLG-04) and by admins.
+   */
+  async deleteWithCleanup(post: PostDocument, reportStatus: ReportStatus, admin?: AuthUser): Promise<void> {
+    const commentIds = (await this.commentModel.find({ postId: post._id }, { _id: 1 }).lean().exec()).map((c) => c._id);
     const session = await this.postModel.db.startSession();
     try {
       await session.withTransaction(async () => {
@@ -229,6 +240,8 @@ export class PostsService {
         .deleteImageFile(image.url)
         .catch((error: Error) => this.logger.warn(`Could not delete ${image.url}: ${error.message}`));
     }
+    await this.reports.closeOpenReports(ContentType.POST, [post._id], reportStatus, admin);
+    await this.reports.closeOpenReports(ContentType.COMMENT, commentIds, reportStatus, admin);
   }
 
   // ---------- BLG-10 ----------

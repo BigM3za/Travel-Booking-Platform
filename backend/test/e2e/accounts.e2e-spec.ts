@@ -524,11 +524,11 @@ describe('Member 2: accounts, sessions, guards and administration', () => {
   });
   it('documents all 18 operations in Swagger with requirement IDs and response models', async () => {
     const response = await api().get('/api/docs-json').expect(200);
-    const operations = Object.entries(
-      response.body.paths as Record<string, Record<string, { summary: string; responses: object }>>,
+    const operations = Object.values(
+      response.body.paths as Record<string, Record<string, { summary: string; responses: object; tags: string[] }>>,
     )
-      .filter(([path]) => /^\/api\/(auth|users|admin)\//.test(path))
-      .flatMap(([, methods]) => Object.values(methods));
+      .flatMap((methods) => Object.values(methods))
+      .filter((operation) => operation.tags.some((tag) => tag === 'Accounts' || tag === 'Administration'));
     expect(operations).toHaveLength(18);
     for (const operation of operations) {
       expect(operation.summary).toMatch(/^(ACC-\d+|GEN-07)/);

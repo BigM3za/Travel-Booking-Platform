@@ -11,9 +11,9 @@ Created feature/HTL-16-hotel-booking and implemented multi-room hotel holds, own
 the hotel moderator reservations view, scheduled expiry/completion jobs, and Member 6's hotel-booking tests.
 Added e2e cases for atomic holds, rollback, concurrency, ownership, moderator access,
 adult/child occupancy, and expiry releasing inventory. Updated only Member 6's relevant hotel traceability rows.
-Payment creation, webhook, cancellation and refunds are not part of this PR.
-After the review fixes, typecheck and build passed; all 8 hotel-booking e2e tests passed.
-The full test run had 26 of 27 suites pass (293 of 294 tests); one unrelated reference-data Swagger request got ECONNRESET.
-Rerunning that reference-data suite by itself passed all 13 tests.
+The payment implementation from this Member 6 effort is isolated on the follow-up feature/PAY-01-stripe-payments branch; it is not part of the hotel-booking PR. Added five payment e2e tests using in-memory MongoDB and mocked Stripe, including traveller-role enforcement.
+On the payment branch based on the merged develop, typecheck, build and all 5 payment e2e tests passed. The full suite had 33 of 34 suites pass (422 of 423 tests); one unrelated notifications Swagger request got ECONNRESET. Rerunning the notifications suite by itself passed all 8 tests.
+After the hotel review fixes, typecheck and build passed; all 8 hotel-booking e2e tests passed.
+The full test run had 26 of 27 suites pass (293 of 294 tests); one unrelated reference-data Swagger request got ECONNRESET. Rerunning that reference-data suite by itself passed all 13 tests.
  No shared source files or other members' module files were edited.
 ================================================

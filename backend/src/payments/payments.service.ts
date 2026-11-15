@@ -14,7 +14,9 @@ import { roundMoney } from '../common/money';
 import { BookingStatus, BookingType, CancelledBy, ExpiryReason, PaymentStatus, RefundStatus, RoomNightKind } from '../common/enums';
 import { AppEnv } from '../config/env.validation';
 import { FlightBooking } from '../flight-bookings/schemas/flight-booking.schema';
+import { FlightBookingsService } from '../flight-bookings/flight-bookings.service';
 import { HotelBooking } from '../hotel-bookings/schemas/hotel-booking.schema';
+import { dateOnlyToUtc, todayIn } from '../common/time';
 import { AcceptPoliciesDto } from './dto/booking-policy.dto';
 import { CreatePaymentDto, RetryPaymentDto } from './dto/payment.dto';
 import { Payment } from './schemas/payment.schema';
@@ -49,23 +51,37 @@ export class PaymentsService {
     private readonly config: ConfigService<AppEnv, true>,
     private readonly inventory: CabinInventoryService,
     private readonly notifications: NotificationsService,
+    private readonly flightBookingService: FlightBookingsService,
   ) {}
 
   async createPayment(userId: string, dto: CreatePaymentDto) {
-    return this.startPayment(userId, dto.bookingType, dto.bookingId, dto.paymentMethodId, 1);
+    await this.findOwned(dto.bookingType, dto.bookingId, userId);
+    const latest = await this.payments.findOne({ bookingType: dto.bookingType, bookingId: new Types.ObjectId(dto.bookingId) }).sort({ attempt: -1 }).lean();
+    if (latest) {
+      if (latest.status !== PaymentStatus.FAILED || latest.stripePaymentIntentId) {
+        throw new ConflictException({ code: 'PAYMENT_RETRY_REQUIRED', message: 'This booking already has a payment attempt. Retry is allowed only after the latest attempt fails.' });
+      }
+      // Reuse the same attempt/idempotency key after a transport failure, because Stripe may have
+      // created the intent even if its response was lost.
+      return this.startPayment(userId, dto.bookingType, dto.bookingId, dto.paymentMethodId, latest.attempt, true, latest._id);
+    }
+    return this.startPayment(userId, dto.bookingType, dto.bookingId, dto.paymentMethodId, 1, false);
   }
 
   async retryPayment(userId: string, paymentId: string, dto: RetryPaymentDto) {
     if (!Types.ObjectId.isValid(paymentId)) throw new BadRequestException({ code: 'INVALID_ID', message: 'Payment id is invalid.' });
     const previous = await this.payments.findOne({ _id: new Types.ObjectId(paymentId), userId: new Types.ObjectId(userId) }).lean();
     if (!previous) throw new NotFoundException({ code: 'PAYMENT_NOT_FOUND', message: 'Payment not found.' });
-    const attempts = await this.payments.countDocuments({ bookingType: previous.bookingType, bookingId: previous.bookingId });
-    return this.startPayment(userId, previous.bookingType, previous.bookingId.toString(), dto.paymentMethodId, attempts + 1);
+    const latest = await this.payments.findOne({ bookingType: previous.bookingType, bookingId: previous.bookingId }).sort({ attempt: -1 }).lean();
+    if (previous.status !== PaymentStatus.FAILED || !latest || !latest._id.equals(previous._id)) {
+      throw new ConflictException({ code: 'PAYMENT_RETRY_NOT_ALLOWED', message: 'Only the latest failed payment attempt can be retried.' });
+    }
+    return this.startPayment(userId, previous.bookingType, previous.bookingId.toString(), dto.paymentMethodId, previous.attempt + 1, true);
   }
 
   async getPayment(userId: string, paymentId: string) {
     if (!Types.ObjectId.isValid(paymentId)) throw new BadRequestException({ code: 'INVALID_ID', message: 'Payment id is invalid.' });
-    const payment = await this.payments.findOne({ _id: new Types.ObjectId(paymentId), userId: new Types.ObjectId(userId) }).lean();
+    const payment = await this.payments.findOne({ _id: new Types.ObjectId(paymentId), userId: new Types.ObjectId(userId) }).select('-activeAttempt').lean();
     if (!payment) throw new NotFoundException({ code: 'PAYMENT_NOT_FOUND', message: 'Payment not found.' });
     return payment;
   }
@@ -79,8 +95,8 @@ export class PaymentsService {
     if (booking.status !== BookingStatus.CONFIRMED) throw new ConflictException({ code: 'BOOKING_NOT_CANCELLABLE', message: 'Only a Confirmed reservation may be cancelled.' });
     const city = await this.cities.findById(booking.cityId).lean();
     if (!city) throw new NotFoundException({ code: 'CITY_NOT_FOUND', message: 'Hotel city not found.' });
-    const today = DateTime.now().setZone(city.timezone).startOf('day');
-    const checkIn = DateTime.fromJSDate(booking.checkIn, { zone: 'utc' }).startOf('day');
+    const today = DateTime.fromJSDate(dateOnlyToUtc(todayIn(city.timezone)), { zone: 'utc' }).startOf('day');
+    const checkIn = DateTime.fromJSDate(dateOnlyToUtc(booking.checkIn.toISOString().slice(0, 10)), { zone: 'utc' }).startOf('day');
     if (checkIn.toMillis() <= today.toMillis()) throw new ConflictException({ code: 'CANCELLATION_CLOSED', message: 'The reservation can only be cancelled before check-in.' });
     const daysBefore = Math.max(0, Math.floor(checkIn.diff(today, 'days').days));
     const tier = [...booking.policySnapshot.cancellationTiers].filter((item) => item.daysBefore <= daysBefore).sort((a, b) => b.daysBefore - a.daysBefore)[0];
@@ -120,12 +136,58 @@ export class PaymentsService {
     return refund;
   }
 
+  /** Member 4 calls this inside the flight-cancellation transaction, then processes the result after commit. */
+  async createFlightCancellationRefund(
+    input: { bookingId: string; userId: string; refundAmount: number; refundPercent: number; cancelledBy: CancelledBy },
+    session: ClientSession,
+  ): Promise<string | undefined> {
+    const amount = roundMoney(input.refundAmount);
+    if (amount <= 0) return undefined;
+    if (!Types.ObjectId.isValid(input.bookingId) || !Types.ObjectId.isValid(input.userId)) {
+      throw new BadRequestException({ code: 'INVALID_ID', message: 'Flight booking or owner id is invalid.' });
+    }
+    const bookingId = new Types.ObjectId(input.bookingId);
+    const userId = new Types.ObjectId(input.userId);
+    const booking = await this.flightBookings.findOne({ _id: bookingId, userId, status: BookingStatus.CANCELLED }).session(session).lean();
+    if (!booking) throw new ConflictException({ code: 'FLIGHT_BOOKING_NOT_CANCELLED', message: 'Cancel the flight booking before requesting its refund.' });
+    const payment = await this.payments.findOne({ bookingType: BookingType.FLIGHT, bookingId, status: PaymentStatus.SUCCEEDED }).sort({ createdAt: -1 }).session(session).lean() as (Payment & { _id: Types.ObjectId }) | null;
+    if (!payment) throw new ConflictException({ code: 'SUCCESSFUL_PAYMENT_NOT_FOUND', message: 'The successful payment for this flight booking could not be found.' });
+    const [refund] = await this.refunds.create([{
+      paymentId: payment._id, bookingType: BookingType.FLIGHT, bookingId, userId,
+      amount, currency: 'USD', refundPercent: input.refundPercent, cancelledBy: input.cancelledBy, status: RefundStatus.PENDING,
+    }], { session });
+    await this.notifications.notify({ userId, type: NotificationType.REFUND_CREATED, title: 'Refund requested', message: `A $${amount.toFixed(2)} USD refund was requested for your flight booking.`, link: { resourceType: 'REFUND', resourceId: refund._id.toString() } }, session);
+    return refund._id.toString();
+  }
+
+  /** Member 4 calls this after its cancellation transaction commits. */
+  async processCancellationRefund(refundId: string): Promise<void> {
+    if (!Types.ObjectId.isValid(refundId)) throw new BadRequestException({ code: 'INVALID_ID', message: 'Refund id is invalid.' });
+    await this.submitStripeRefund(new Types.ObjectId(refundId));
+  }
+
   async cancelExpiredPaymentIntents(): Promise<number> {
     const secret = this.config.get('STRIPE_SECRET_KEY', { infer: true });
     if (!secret) return 0;
-    const open = await this.payments.find({ status: { $in: [PaymentStatus.PENDING, PaymentStatus.FAILED] } }).lean();
+    const now = new Date();
+    const [expiredHotels, expiredFlights] = await Promise.all([
+      this.hotelBookings.find({ $or: [{ status: BookingStatus.EXPIRED }, { status: BookingStatus.PENDING_PAYMENT, expiresAt: { $lte: now } }] }, { _id: 1 }).lean(),
+      this.flightBookings.find({ $or: [{ status: BookingStatus.EXPIRED }, { status: BookingStatus.PENDING_PAYMENT, expiresAt: { $lte: now } }] }, { _id: 1 }).lean(),
+    ]);
+    const open = await this.payments.find({
+      status: { $in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+      stripePaymentIntentId: { $type: 'string' },
+      $or: [
+        { bookingType: BookingType.HOTEL, bookingId: { $in: expiredHotels.map(({ _id }) => _id) } },
+        { bookingType: BookingType.FLIGHT, bookingId: { $in: expiredFlights.map(({ _id }) => _id) } },
+      ],
+    }).lean();
     let cancelled = 0;
     for (const payment of open) {
+      if (!payment.stripePaymentIntentId) {
+        await this.payments.updateOne({ _id: payment._id, activeAttempt: true }, { $set: { status: PaymentStatus.FAILED, activeAttempt: false, failureMessage: 'PaymentIntent creation did not complete.' } });
+        continue;
+      }
       const filter = { _id: payment.bookingId };
       const booking = payment.bookingType === BookingType.HOTEL
         ? await this.hotelBookings.findById(filter._id).select('status expiresAt').lean()
@@ -136,9 +198,25 @@ export class PaymentsService {
         const response = await fetch(`https://api.stripe.com/v1/payment_intents/${encodeURIComponent(payment.stripePaymentIntentId)}/cancel`, {
           method: 'POST', headers: { Authorization: `Bearer ${secret}` },
         });
-        if (!response.ok) continue;
-        await this.payments.updateOne({ _id: payment._id, status: { $in: [PaymentStatus.PENDING, PaymentStatus.FAILED] } }, { $set: { status: PaymentStatus.CANCELLED } });
-        cancelled += 1;
+        if (response.ok) {
+          const updated = await this.payments.updateOne({ _id: payment._id, status: { $in: [PaymentStatus.PENDING, PaymentStatus.FAILED] } }, { $set: { status: PaymentStatus.CANCELLED, activeAttempt: false } });
+          if (updated.modifiedCount === 1) cancelled += 1;
+          continue;
+        }
+        const currentResponse = await fetch(`https://api.stripe.com/v1/payment_intents/${encodeURIComponent(payment.stripePaymentIntentId)}`, {
+          method: 'GET', headers: { Authorization: `Bearer ${secret}` },
+        });
+        if (!currentResponse.ok) continue;
+        const currentIntent = await currentResponse.json() as StripePaymentIntent;
+        if (currentIntent.status === 'canceled') {
+          const updated = await this.payments.updateOne({ _id: payment._id, status: { $in: [PaymentStatus.PENDING, PaymentStatus.FAILED] } }, { $set: { status: PaymentStatus.CANCELLED, activeAttempt: false } });
+          if (updated.modifiedCount === 1) cancelled += 1;
+        } else if (currentIntent.status === 'succeeded') {
+          await this.payments.updateOne({ _id: payment._id }, { $set: { status: PaymentStatus.SUCCEEDED, activeAttempt: false, succeededAt: new Date() } });
+          const refundId = await this.createLateRefundForExpiredPayment(payment);
+          if (refundId) await this.submitStripeRefund(refundId);
+          cancelled += 1;
+        }
       } catch (error) {
         this.logger.warn(`Could not cancel expired PaymentIntent ${payment.stripePaymentIntentId}: ${String(error)}`);
       }
@@ -154,6 +232,10 @@ export class PaymentsService {
     const secret = this.config.get('STRIPE_SECRET_KEY', { infer: true });
     if (!secret) {
       await this.refunds.updateOne({ _id: refundId }, { $set: { status: RefundStatus.FAILED, failureMessage: 'Stripe test keys are not configured.' } });
+      return;
+    }
+    if (!payment.stripePaymentIntentId) {
+      await this.refunds.updateOne({ _id: refundId }, { $set: { status: RefundStatus.FAILED, failureMessage: 'The successful payment has no Stripe PaymentIntent ID.' } });
       return;
     }
     const body = new URLSearchParams({ payment_intent: payment.stripePaymentIntentId, amount: String(toMinorUnits(refund.amount)) });
@@ -202,11 +284,11 @@ export class PaymentsService {
               event.data.object.metadata?.booking_type !== payment.bookingType || event.data.object.metadata?.booking_id !== payment.bookingId.toString()) {
             throw new BadRequestException({ code: 'STRIPE_PAYMENT_MISMATCH', message: 'Payment amount or booking metadata did not match the stored payment.' });
           }
-          await this.payments.updateOne({ _id: payment._id }, { $set: { status: PaymentStatus.SUCCEEDED, succeededAt: new Date(), failureMessage: undefined } }, { session });
+          await this.payments.updateOne({ _id: payment._id }, { $set: { status: PaymentStatus.SUCCEEDED, activeAttempt: false, succeededAt: new Date(), failureMessage: undefined } }, { session });
           lateRefundId = await this.confirmBooking(payment, session);
         } else if (event.type === 'payment_intent.payment_failed') {
           if (payment.status === PaymentStatus.SUCCEEDED) return;
-          await this.payments.updateOne({ _id: payment._id, status: { $ne: PaymentStatus.SUCCEEDED } }, { $set: { status: PaymentStatus.FAILED, failureMessage: event.data.object.last_payment_error?.message?.slice(0, 500) } }, { session });
+          await this.payments.updateOne({ _id: payment._id, status: { $ne: PaymentStatus.SUCCEEDED } }, { $set: { status: PaymentStatus.FAILED, activeAttempt: false, failureMessage: event.data.object.last_payment_error?.message?.slice(0, 500) } }, { session });
           await this.notifications.notify({ userId: payment.userId, type: NotificationType.PAYMENT_FAILED, title: 'Payment failed', message: 'Your booking payment failed. Retry before the hold expires.', link: { resourceType: payment.bookingType === BookingType.HOTEL ? 'HOTEL_BOOKING' : 'FLIGHT_BOOKING', resourceId: payment.bookingId.toString() } }, session);
         }
       });
@@ -245,15 +327,18 @@ export class PaymentsService {
     if (payment.bookingType === BookingType.HOTEL) {
       const booking = await this.hotelBookings.findById(payment.bookingId).session(session).lean();
       if (!booking) return;
-      if (booking.status === BookingStatus.CONFIRMED || booking.status === BookingStatus.COMPLETED || booking.status === BookingStatus.CANCELLED) return;
+      if (booking.status === BookingStatus.CONFIRMED || booking.status === BookingStatus.COMPLETED || booking.status === BookingStatus.CANCELLED) {
+        const otherSuccessfulPayment = await this.payments.exists({ _id: { $ne: payment._id }, bookingType: payment.bookingType, bookingId: payment.bookingId, status: PaymentStatus.SUCCEEDED }).session(session);
+        return otherSuccessfulPayment ? this.createLatePaymentRefund(payment, session) : undefined;
+      }
       if (booking.status === BookingStatus.EXPIRED || booking.expiresAt <= now) {
         if (booking.status === BookingStatus.PENDING_PAYMENT) {
-          await this.hotelBookings.updateOne({ _id: booking._id, status: BookingStatus.PENDING_PAYMENT, expiresAt: { $lte: now } }, { $set: { status: BookingStatus.EXPIRED, expiryReason: ExpiryReason.HOLD_TIMEOUT } }, { session });
-          await this.roomNights.deleteMany({ bookingId: booking._id, kind: RoomNightKind.HELD }, { session });
+          const expired = await this.hotelBookings.updateOne({ _id: booking._id, status: BookingStatus.PENDING_PAYMENT, expiresAt: { $lte: now } }, { $set: { status: BookingStatus.EXPIRED, expiryReason: ExpiryReason.HOLD_TIMEOUT } }, { session });
+          if (expired.modifiedCount === 1) await this.roomNights.deleteMany({ bookingId: booking._id, kind: RoomNightKind.HELD }, { session });
         }
         return this.createLatePaymentRefund(payment, session);
       }
-      const reference = this.newReference();
+      const reference = this.newReference(BookingType.HOTEL);
       const result = await this.hotelBookings.updateOne({ _id: booking._id, status: BookingStatus.PENDING_PAYMENT, expiresAt: { $gt: now } }, { $set: { status: BookingStatus.CONFIRMED, reference, confirmedAt: now } }, { session });
       if (!result.modifiedCount) {
         const latest = await this.hotelBookings.findById(booking._id).session(session).lean();
@@ -266,15 +351,20 @@ export class PaymentsService {
     }
     const booking = await this.flightBookings.findById(payment.bookingId).session(session).lean();
     if (!booking) return;
-    if (booking.status === BookingStatus.CONFIRMED || booking.status === BookingStatus.COMPLETED || booking.status === BookingStatus.CANCELLED) return;
+    if (booking.status === BookingStatus.CONFIRMED || booking.status === BookingStatus.COMPLETED || booking.status === BookingStatus.CANCELLED) {
+      const otherSuccessfulPayment = await this.payments.exists({ _id: { $ne: payment._id }, bookingType: payment.bookingType, bookingId: payment.bookingId, status: PaymentStatus.SUCCEEDED }).session(session);
+      return otherSuccessfulPayment ? this.createLatePaymentRefund(payment, session) : undefined;
+    }
     if (booking.status === BookingStatus.EXPIRED || booking.expiresAt <= now) {
       if (booking.status === BookingStatus.PENDING_PAYMENT) {
-        await this.flightBookings.updateOne({ _id: booking._id, status: BookingStatus.PENDING_PAYMENT, expiresAt: { $lte: now } }, { $set: { status: BookingStatus.EXPIRED, expiryReason: ExpiryReason.HOLD_TIMEOUT } }, { session });
-        for (const segment of booking.segments) await this.inventory.release(segment.flightId.toString(), segment.cabinId.toString(), booking.seatCount, session);
+        const expired = await this.flightBookings.updateOne({ _id: booking._id, status: BookingStatus.PENDING_PAYMENT, expiresAt: { $lte: now } }, { $set: { status: BookingStatus.EXPIRED, expiryReason: ExpiryReason.HOLD_TIMEOUT } }, { session });
+        if (expired.modifiedCount === 1) {
+          for (const segment of booking.segments) await this.inventory.release(segment.flightId.toString(), segment.cabinId.toString(), booking.seatCount, session);
+        }
       }
       return this.createLatePaymentRefund(payment, session);
     }
-    const reference = this.newReference();
+    const reference = this.newReference(BookingType.FLIGHT);
     const result = await this.flightBookings.updateOne({ _id: booking._id, status: BookingStatus.PENDING_PAYMENT, expiresAt: { $gt: now } }, { $set: { status: BookingStatus.CONFIRMED, reference, confirmedAt: now } }, { session });
     if (!result.modifiedCount) {
       const latest = await this.flightBookings.findById(booking._id).session(session).lean();
@@ -296,6 +386,17 @@ export class PaymentsService {
     return refund._id;
   }
 
+  private async createLateRefundForExpiredPayment(payment: Payment & { _id: Types.ObjectId }): Promise<Types.ObjectId | undefined> {
+    const session = await this.payments.db.startSession();
+    let refundId: Types.ObjectId | undefined;
+    try {
+      await session.withTransaction(async () => {
+        refundId = await this.createLatePaymentRefund(payment, session);
+      });
+    } finally { await session.endSession(); }
+    return refundId;
+  }
+
   private verifyStripeSignature(signature: string, rawBody: Buffer): boolean {
     const secret = this.config.get('STRIPE_WEBHOOK_SECRET', { infer: true });
     if (!secret) return false;
@@ -311,38 +412,78 @@ export class PaymentsService {
     });
   }
 
-  private newReference(): string { return `BK-${randomBytes(4).toString('hex').toUpperCase()}`; }
+  private newReference(type: BookingType): string { return `${type === BookingType.HOTEL ? 'HB' : 'FB'}-${randomBytes(3).toString('hex').toUpperCase()}`; }
 
-  private async startPayment(userId: string, type: BookingType, bookingId: string, paymentMethodId: string, attempt: number) {
+  private async startPayment(userId: string, type: BookingType, bookingId: string, paymentMethodId: string, attempt: number, isRetry: boolean, existingPaymentId?: Types.ObjectId) {
     const booking = await this.findOwned(type, bookingId, userId);
-    if (booking.status !== BookingStatus.PENDING_PAYMENT || booking.expiresAt <= new Date()) {
+    if (type === BookingType.FLIGHT) {
+      const flight = booking as FlightBooking;
+      this.flightBookingService.assertPayable(flight);
+      const expectedPassengers = flight.passengerCounts.adults + flight.passengerCounts.children + flight.passengerCounts.infants;
+      if (flight.passengers.length !== expectedPassengers) {
+        throw new ConflictException({ code: 'FLIGHT_PASSENGERS_INCOMPLETE', message: 'Add passenger details for every traveller before paying for this flight booking.' });
+      }
+    } else if (booking.status !== BookingStatus.PENDING_PAYMENT || booking.expiresAt <= new Date()) {
       throw new ConflictException({ code: 'BOOKING_NOT_PAYABLE', message: 'Booking is not within its active payment hold.' });
     }
     if (!booking.policyAcceptance) throw new ConflictException({ code: 'POLICIES_NOT_ACCEPTED', message: 'Accept the booking policies before payment.' });
     const amount = type === BookingType.HOTEL ? (booking as HotelBooking).total : (booking as FlightBooking).pricing.total;
     const currency = type === BookingType.HOTEL ? (booking as HotelBooking).currency : (booking as FlightBooking).pricing.currency;
     if (currency !== 'USD' || amount < 0.5) throw new BadRequestException({ code: 'INVALID_PAYMENT_AMOUNT', message: 'Stripe payments require a USD amount of at least $0.50.' });
-    const intent = await this.createStripeIntent(amount, type, bookingId, paymentMethodId);
+    const bookingObjectId = new Types.ObjectId(bookingId);
+    if (!isRetry && await this.payments.exists({ bookingType: type, bookingId: bookingObjectId })) {
+      throw new ConflictException({ code: 'PAYMENT_RETRY_REQUIRED', message: 'This booking already has a payment attempt. Use retry only after the latest attempt has failed.' });
+    }
+    let payment: Payment & { _id: Types.ObjectId };
+    if (existingPaymentId) {
+      const resumed = await this.payments.findOneAndUpdate(
+        { _id: existingPaymentId, bookingType: type, bookingId: bookingObjectId, status: PaymentStatus.FAILED, activeAttempt: false, stripePaymentIntentId: { $exists: false } },
+        { $set: { status: PaymentStatus.PENDING, activeAttempt: true }, $unset: { failureMessage: 1 } },
+        { new: true },
+      ).lean();
+      if (!resumed) throw new ConflictException({ code: 'PAYMENT_RETRY_NOT_ALLOWED', message: 'This failed attempt has already been retried or has a Stripe PaymentIntent.' });
+      payment = resumed as Payment & { _id: Types.ObjectId };
+    } else {
+      try {
+        payment = await this.payments.create({
+          bookingType: type, bookingId: bookingObjectId, userId: new Types.ObjectId(userId), amount, currency,
+          status: PaymentStatus.PENDING, activeAttempt: true, attempt,
+        }) as Payment & { _id: Types.ObjectId };
+      } catch (error) {
+        if ((error as { code?: number }).code === 11000) {
+          throw new ConflictException({ code: 'PAYMENT_ALREADY_IN_PROGRESS', message: 'A payment attempt for this booking is already pending.' });
+        }
+        throw error;
+      }
+    }
+    let intent: StripePaymentIntent;
+    try {
+      intent = await this.createStripeIntent(amount, type, bookingId, paymentMethodId, payment._id.toString());
+    } catch (error) {
+      await this.payments.updateOne({ _id: payment._id, activeAttempt: true }, { $set: { status: PaymentStatus.FAILED, activeAttempt: false, failureMessage: error instanceof Error ? error.message.slice(0, 500) : 'Stripe request failed.' } });
+      throw error;
+    }
     const failed = intent.status === 'requires_payment_method' || Boolean(intent.last_payment_error);
-    const [payment] = await this.payments.create([{
-      bookingType: type, bookingId: new Types.ObjectId(bookingId), userId: new Types.ObjectId(userId), amount, currency,
-      stripePaymentIntentId: intent.id, status: failed ? PaymentStatus.FAILED : PaymentStatus.PENDING, attempt,
+    const status = failed ? PaymentStatus.FAILED : PaymentStatus.PENDING;
+    await this.payments.updateOne({ _id: payment._id }, { $set: {
+      stripePaymentIntentId: intent.id, status, activeAttempt: !failed,
       failureMessage: intent.last_payment_error?.message?.slice(0, 500),
-    }]);
-    return { id: payment._id.toString(), stripePaymentIntentId: intent.id, status: payment.status, amount, currency, attempt, clientSecret: intent.client_secret };
+    } });
+    return { id: payment._id.toString(), stripePaymentIntentId: intent.id, status, amount, currency, attempt, clientSecret: intent.client_secret };
   }
 
-  private async createStripeIntent(amount: number, type: BookingType, bookingId: string, paymentMethodId: string): Promise<StripePaymentIntent> {
+  private async createStripeIntent(amount: number, type: BookingType, bookingId: string, paymentMethodId: string, idempotencyKey: string): Promise<StripePaymentIntent> {
     const secret = this.config.get('STRIPE_SECRET_KEY', { infer: true });
     if (!secret) throw new ServiceUnavailableException({ code: 'STRIPE_NOT_CONFIGURED', message: 'Stripe test keys are not configured.' });
     const body = new URLSearchParams({
       amount: String(toMinorUnits(amount)), currency: 'usd', payment_method: paymentMethodId, confirm: 'true',
       'metadata[booking_type]': type, 'metadata[booking_id]': bookingId,
+      'payment_method_types[]': 'card',
     });
     let response: Response;
     try {
       response = await fetch('https://api.stripe.com/v1/payment_intents', {
-        method: 'POST', headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body,
+        method: 'POST', headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': idempotencyKey }, body,
       });
     } catch {
       throw new ServiceUnavailableException({ code: 'STRIPE_UNAVAILABLE', message: 'Stripe could not be reached.' });
@@ -367,9 +508,11 @@ export class PaymentsService {
     const policySnapshot = this.policySnapshot(type, booking);
     const filter = { _id: new Types.ObjectId(bookingId), userId: new Types.ObjectId(userId), status: BookingStatus.PENDING_PAYMENT, expiresAt: { $gt: new Date() } };
     const update = { $set: { policyAcceptance: { acceptedAt: new Date(), policySnapshot } } };
-    if (type === BookingType.HOTEL) await this.hotelBookings.updateOne(filter, update);
-    else await this.flightBookings.updateOne(filter, update);
-    return { bookingType: type, bookingId, acceptedAt: new Date(), policySnapshot };
+    const result = type === BookingType.HOTEL
+      ? await this.hotelBookings.updateOne(filter, update)
+      : await this.flightBookings.updateOne(filter, update);
+    if (result.matchedCount !== 1) throw new ConflictException({ code: 'BOOKING_NOT_PAYABLE', message: 'The booking hold expired or changed before policy acceptance was saved.' });
+    return { bookingType: type, bookingId, acceptedAt: update.$set.policyAcceptance.acceptedAt, policySnapshot };
   }
 
   private async findOwned(type: BookingType, bookingId: string, userId: string): Promise<FlightBooking | HotelBooking> {

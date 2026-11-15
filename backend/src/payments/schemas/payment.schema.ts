@@ -27,8 +27,12 @@ export class Payment {
   currency: string;
 
   /** Stripe PaymentIntent ID (pi_...). */
-  @Prop({ type: String, required: true })
-  stripePaymentIntentId: string;
+  @Prop({ type: String })
+  stripePaymentIntentId?: string;
+
+  /** Prevents more than one chargeable attempt for a booking at a time. */
+  @Prop({ type: Boolean, required: true, default: false })
+  activeAttempt: boolean;
 
   @Prop({ type: String, required: true, enum: Object.values(PaymentStatus), default: PaymentStatus.PENDING })
   status: PaymentStatus;
@@ -52,7 +56,9 @@ export type PaymentDocument = HydratedDocument<Payment>;
 export const PaymentSchema = SchemaFactory.createForClass(Payment);
 
 // Uniqueness and webhook lookup: one record per PaymentIntent.
-PaymentSchema.index({ stripePaymentIntentId: 1 }, { unique: true });
+PaymentSchema.index({ stripePaymentIntentId: 1 }, { unique: true, partialFilterExpression: { stripePaymentIntentId: { $type: 'string' } } });
+// A single in-flight PaymentIntent per booking. Failed attempts release this slot for retry.
+PaymentSchema.index({ bookingType: 1, bookingId: 1 }, { unique: true, partialFilterExpression: { activeAttempt: true } });
 // The attempts of one booking, newest first.
 PaymentSchema.index({ bookingType: 1, bookingId: 1, createdAt: -1 });
 PaymentSchema.index({ userId: 1, createdAt: -1 });

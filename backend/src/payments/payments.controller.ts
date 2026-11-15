@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Post, Req } from '@nestjs/common';
-import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { COOKIE_AUTH } from '../app.setup';
 import { ApiStandardErrors } from '../common/swagger/decorators';
@@ -7,7 +7,11 @@ import { CurrentUser, Roles, SkipAuth } from '../accounts/decorators/access.deco
 import type { AuthUser } from '../common/auth/auth-user';
 import { Role } from '../common/enums';
 import { AcceptPoliciesDto, BookingTypeIdParamDto } from './dto/booking-policy.dto';
-import { CreatePaymentDto, PaymentIdParamDto, RetryPaymentDto } from './dto/payment.dto';
+import {
+  CreatePaymentDto, HotelCancellationResponseDto, PaymentAttemptResponseDto, PaymentDetailsResponseDto,
+  PaymentIdParamDto, PoliciesResponseDto, PolicyAcceptanceResponseDto, RefundResponseDto,
+  RetryPaymentDto, WebhookReceiptResponseDto,
+} from './dto/payment.dto';
 import { PaymentsService } from './payments.service';
 
 @ApiTags('Payments')
@@ -19,7 +23,7 @@ export class BookingPoliciesController {
   @Get('policies')
   @Roles(Role.USER)
   @ApiOperation({ summary: 'PAY-02: Get booking policies', description: 'Returns the policy snapshot attached to the signed-in user’s flight or hotel booking.' })
-  @ApiOkResponse({ description: 'Policy details to review before payment.' })
+  @ApiOkResponse({ type: PoliciesResponseDto, description: 'Policy details to review before payment.' })
   @ApiStandardErrors(400, 401, 404)
   get(@CurrentUser() user: AuthUser, @Param() params: BookingTypeIdParamDto) {
     return this.payments.policies(params.type, params.id, user.id);
@@ -29,7 +33,7 @@ export class BookingPoliciesController {
   @Roles(Role.USER)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'PAY-02: Accept booking policies', description: 'Records acceptance time and a copy of the policy snapshot for this booking.' })
-  @ApiOkResponse({ description: 'The accepted policy snapshot.' })
+  @ApiOkResponse({ type: PolicyAcceptanceResponseDto, description: 'The accepted policy snapshot.' })
   @ApiStandardErrors(400, 401, 404, 409)
   accept(@CurrentUser() user: AuthUser, @Param() params: BookingTypeIdParamDto, @Body() dto: AcceptPoliciesDto) {
     return this.payments.acceptPolicies(params.type, params.id, user.id, dto);
@@ -45,7 +49,7 @@ export class PaymentsController {
   @Post()
   @Roles(Role.USER)
   @ApiOperation({ summary: 'PAY-01: Create a payment', description: 'Creates and confirms a Stripe test PaymentIntent for an owned, policy-accepted booking. The server sets the USD amount.' })
-  @ApiOkResponse({ description: 'The payment attempt. The client secret is returned only for client-side confirmation if required.' })
+  @ApiCreatedResponse({ type: PaymentAttemptResponseDto, description: 'The payment attempt. The client secret is returned only for client-side confirmation if required.' })
   @ApiStandardErrors(400, 401, 404, 409, 503)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreatePaymentDto) {
     return this.payments.createPayment(user.id, dto);
@@ -54,7 +58,7 @@ export class PaymentsController {
   @Post(':id/retry')
   @Roles(Role.USER)
   @ApiOperation({ summary: 'PAY-01: Retry a payment', description: 'Creates another Stripe PaymentIntent attempt while the booking hold remains active.' })
-  @ApiOkResponse({ description: 'The new payment attempt.' })
+  @ApiCreatedResponse({ type: PaymentAttemptResponseDto, description: 'The new payment attempt.' })
   @ApiStandardErrors(400, 401, 404, 409, 503)
   retry(@CurrentUser() user: AuthUser, @Param() params: PaymentIdParamDto, @Body() dto: RetryPaymentDto) {
     return this.payments.retryPayment(user.id, params.id, dto);
@@ -63,7 +67,7 @@ export class PaymentsController {
   @Get(':id')
   @Roles(Role.USER)
   @ApiOperation({ summary: 'PAY-01: Get a payment', description: 'Returns a payment attempt owned by the signed-in user.' })
-  @ApiOkResponse({ description: 'The stored payment attempt.' })
+  @ApiOkResponse({ type: PaymentDetailsResponseDto, description: 'The stored payment attempt.' })
   @ApiStandardErrors(400, 401, 404)
   get(@CurrentUser() user: AuthUser, @Param() params: PaymentIdParamDto) {
     return this.payments.getPayment(user.id, params.id);
@@ -73,7 +77,7 @@ export class PaymentsController {
   @HttpCode(HttpStatus.OK)
   @SkipAuth()
   @ApiOperation({ summary: 'PAY-01: Process Stripe webhook', description: 'Verifies the Stripe signature on the raw request body and idempotently processes payment events.' })
-  @ApiOkResponse({ description: 'Stripe event receipt status.' })
+  @ApiOkResponse({ type: WebhookReceiptResponseDto, description: 'Stripe event receipt status.' })
   @ApiStandardErrors(400, 503)
   webhook(@Req() request: Request & { rawBody?: Buffer }, @Headers('stripe-signature') signature?: string) {
     return this.payments.handleWebhook(signature, request.rawBody);
@@ -89,7 +93,7 @@ export class HotelCancellationController {
   @Post(':id/cancel')
   @Roles(Role.USER)
   @ApiOperation({ summary: 'HTL-21: Cancel my hotel reservation', description: 'Cancels the whole Confirmed reservation before check-in, releases all rooms and refunds the policy amount.' })
-  @ApiOkResponse({ description: 'The cancelled reservation and any associated refund.' })
+  @ApiCreatedResponse({ type: HotelCancellationResponseDto, description: 'The cancelled reservation and any associated refund.' })
   @ApiStandardErrors(400, 401, 404, 409, 503)
   cancel(@CurrentUser() user: AuthUser, @Param() params: PaymentIdParamDto) {
     return this.payments.cancelHotel(user.id, params.id);
@@ -105,7 +109,7 @@ export class RefundsController {
   @Get(':id')
   @Roles(Role.USER)
   @ApiOperation({ summary: 'PAY-03: Get my refund', description: 'Returns a refund created for one of the signed-in user’s cancelled bookings.' })
-  @ApiOkResponse({ description: 'Refund status and amount.' })
+  @ApiOkResponse({ type: RefundResponseDto, description: 'Refund status and amount.' })
   @ApiStandardErrors(400, 401, 404)
   get(@CurrentUser() user: AuthUser, @Param() params: PaymentIdParamDto) {
     return this.payments.getRefund(user.id, params.id);

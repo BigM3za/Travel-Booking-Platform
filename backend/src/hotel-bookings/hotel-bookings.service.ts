@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
-import { DateTime } from 'luxon';
 import { HOLD_MINUTES, PLATFORM_CURRENCY } from '../common/constants';
 import { BookingStatus, RoomNightKind } from '../common/enums';
+import { dateOnlyToUtc, todayIn } from '../common/time';
 import { Hotel } from '../hotels/schemas/hotel.schema';
 import { Room } from '../hotels/schemas/room.schema';
 import { RoomNight } from '../hotels/schemas/room-night.schema';
@@ -31,7 +31,7 @@ export class HotelBookingsService {
     if (!hotel) throw new NotFoundException({ code: 'HOTEL_NOT_FOUND', message: 'Active hotel not found.' });
     const city = await this.cities.findById(hotel.cityId).lean();
     if (!city) throw new NotFoundException({ code: 'CITY_NOT_FOUND', message: 'Hotel city not found.' });
-    const localToday = DateTime.now().setZone(city.timezone).startOf('day').toUTC().toJSDate();
+    const localToday = dateOnlyToUtc(todayIn(city.timezone));
     if (checkIn < localToday) throw new BadRequestException({ code: 'CHECK_IN_IN_PAST', message: 'Check-in must be today or later in the hotel’s local time zone.' });
     const ids = dto.rooms.map((room) => new Types.ObjectId(room.roomId));
     if (new Set(ids.map(String)).size !== ids.length) throw new BadRequestException({ code: 'DUPLICATE_ROOM', message: 'Each room may be included only once.' });
@@ -158,9 +158,8 @@ export class HotelBookingsService {
     if (booking.status !== BookingStatus.CONFIRMED) return false;
     const city = await this.cities.findById(booking.cityId).lean();
     if (!city) return false;
-    const today = DateTime.now().setZone(city.timezone).startOf('day');
-    const checkOut = DateTime.fromJSDate(booking.checkOut, { zone: 'utc' }).startOf('day');
-    if (today.toMillis() <= checkOut.toMillis()) return false;
+    const today = dateOnlyToUtc(todayIn(city.timezone));
+    if (today.getTime() <= booking.checkOut.getTime()) return false;
     const result = await this.bookings.updateOne({ _id: booking._id, status: BookingStatus.CONFIRMED }, { $set: { status: BookingStatus.COMPLETED, completedAt: new Date() } });
     return result.modifiedCount > 0;
   }

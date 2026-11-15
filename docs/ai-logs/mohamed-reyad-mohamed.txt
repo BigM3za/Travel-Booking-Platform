@@ -17,3 +17,14 @@ After the hotel review fixes, typecheck and build passed; all 8 hotel-booking e2
 The full test run had 26 of 27 suites pass (293 of 294 tests); one unrelated reference-data Swagger request got ECONNRESET. Rerunning that reference-data suite by itself passed all 13 tests.
  No shared source files or other members' module files were edited.
 ================================================
+Date: 2026-11-16
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: PAY-01, PAY-02, PAY-03, PAY-04, HTL-17, HTL-21
+Prompt:
+Apply the pasted reviewer-requested fixes to Member 6's payment PR only. PR1 is already merged; keep the payment work on its own branch, and prepare the requested fixes for re-review.
+
+How the output was used:
+Added duplicate-payment protection and full refunds for distinct duplicate successes; fixed Cairo/New York hotel calendar-date comparisons; required complete flight passenger details before payment; and added illegal transition tests. Added card-only PaymentIntents, shared FlightBookingsService.assertPayable usage, conditional expired-seat release, policy matchedCount validation, handled canceled/succeeded expired intents, response DTO schemas, contract reference formats, and Member 6's flight cancellation refund hook. Restored this original 2026-11-11 hotel-only entry unchanged.
+Typecheck and build passed; the payment e2e suite passed 14/14 and the hotel-booking suite passed 10/10. The full backend suite passed 32/34 suites (432/434 tests); two unrelated Accounts and Notifications Swagger requests failed with ECONNRESET. Rerunning those two suites together passed 2/2 suites and 34/34 tests. The live Stripe test-mode/CLI flow was not run because the CLI and local test credentials are unavailable; no secret values were accessed. Member 4 still needs to call the exposed FLT-26 refund hook in their route.
+================================================

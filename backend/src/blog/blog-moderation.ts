@@ -40,9 +40,14 @@ export class PostModeration implements ModeratableContentService, OnModuleInit {
     return post ? post.authorId.toString() : null;
   }
 
-  async setHidden(id: string, hidden: boolean): Promise<void> {
-    const result = await this.postModel.updateOne({ _id: id }, { $set: { isHidden: hidden } }).exec();
-    if (result.matchedCount === 0) throw postNotFound();
+  /** Conditional update: true only for the request that actually changed the flag. */
+  async setHidden(id: string, hidden: boolean): Promise<boolean> {
+    const result = await this.postModel
+      .updateOne({ _id: id, isHidden: !hidden }, { $set: { isHidden: hidden } })
+      .exec();
+    if (result.modifiedCount === 1) return true;
+    if (!(await this.postModel.exists({ _id: id }))) throw postNotFound();
+    return false;
   }
 
   /** Cleanup: its comments, likes, image files and the open reports about them (contract §3). */
@@ -89,8 +94,8 @@ export class CommentModeration implements ModeratableContentService, OnModuleIni
   }
 
   /** Keeps the post's commentCount and interactionScore in step (A-803). */
-  async setHidden(id: string, hidden: boolean): Promise<void> {
-    await this.comments.setHidden(id, hidden);
+  async setHidden(id: string, hidden: boolean): Promise<boolean> {
+    return this.comments.setHidden(id, hidden);
   }
 
   /** Cleanup: lower the post's counters if the comment was counted (contract §3). */

@@ -119,7 +119,7 @@ export class ReportsService {
         targetId,
         details: { reportId: id, note: dto.note },
       });
-      return { targetType: type, targetId, action: AuditAction.REPORT_DISMISSED, reportsClosed: 1 };
+      return { targetType: type, targetId, action: AuditAction.REPORT_DISMISSED, changed: false, reportsClosed: 1 };
     }
     if (dto.action === ReportAction.HIDE) return this.setHidden(type, targetId, true, admin, dto.note, id);
     return this.deleteContent(type, targetId, admin, dto.note, id);
@@ -134,19 +134,23 @@ export class ReportsService {
     note?: string,
     reportId?: string,
   ): Promise<ModerationResultDto> {
-    await this.registry.get(type).setHidden(targetId, hidden);
+    const changed = await this.registry.get(type).setHidden(targetId, hidden);
     const reportsClosed = hidden
       ? await this.closeOpenReports(type, [targetId], ReportStatus.CONTENT_HIDDEN, admin, note)
       : 0;
     const action = hidden ? AuditAction.CONTENT_HIDDEN : AuditAction.CONTENT_UNHIDDEN;
-    await this.audit.log({
-      actor: admin,
-      action,
-      targetType: type,
-      targetId,
-      details: { reportId, note, reportsClosed },
-    });
-    return { targetType: type, targetId, action, reportsClosed };
+    // A-806: one audit entry per real change. Hiding something already hidden (a repeat click, or a second
+    // admin at the same moment) writes nothing, unless it still closed open reports.
+    if (changed || reportsClosed > 0) {
+      await this.audit.log({
+        actor: admin,
+        action,
+        targetType: type,
+        targetId,
+        details: { reportId, note, reportsClosed, changed },
+      });
+    }
+    return { targetType: type, targetId, action, changed, reportsClosed };
   }
 
   /** DELETE /api/admin/content/:type/:id. The owner's handler does the cleanup (contract §3). */
@@ -168,7 +172,7 @@ export class ReportsService {
       targetId,
       details: { reportId, note, reportsClosed, preview },
     });
-    return { targetType: type, targetId, action: AuditAction.CONTENT_DELETED, reportsClosed };
+    return { targetType: type, targetId, action: AuditAction.CONTENT_DELETED, changed: true, reportsClosed };
   }
 
   /**

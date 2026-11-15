@@ -306,7 +306,12 @@ describe('Reports and moderation (GEN-09, GEN-10, GEN-07)', () => {
         .set(...asUser(admin))
         .send({ hidden: true })
         .expect(200);
-      expect(hide.body).toMatchObject({ targetType: 'POST', targetId: postId, action: 'CONTENT_HIDDEN' });
+      expect(hide.body).toMatchObject({
+        targetType: 'POST',
+        targetId: postId,
+        action: 'CONTENT_HIDDEN',
+        changed: true,
+      });
       await t.http.get(`/api/posts/${postId}`).expect(404);
 
       await t.http
@@ -319,6 +324,57 @@ describe('Reports and moderation (GEN-09, GEN-10, GEN-07)', () => {
         'CONTENT_HIDDEN',
         'CONTENT_UNHIDDEN',
       ]);
+    });
+
+    it('hiding something already hidden changes nothing and writes no second audit entry', async () => {
+      const postId = await createPost(alice);
+      await t.http
+        .patch(`/api/admin/content/post/${postId}/hide`)
+        .set(...asUser(admin))
+        .send({ hidden: true })
+        .expect(200);
+      const again = await t.http
+        .patch(`/api/admin/content/post/${postId}/hide`)
+        .set(...asUser(admin))
+        .send({ hidden: true })
+        .expect(200);
+      expect(again.body).toMatchObject({ action: 'CONTENT_HIDDEN', changed: false, reportsClosed: 0 });
+      expect(await audit().countDocuments({ action: 'CONTENT_HIDDEN' })).toBe(1);
+    });
+
+    it('concurrency: 5 admins hiding the same post at once give exactly one change and one audit entry', async () => {
+      const postId = await createPost(alice);
+      const admins = Array.from({ length: 5 }, (_, i) => makeUser(`admin${i}@travel.test`, Role.ADMIN));
+      const results = await Promise.all(
+        admins.map((a) =>
+          t.http
+            .patch(`/api/admin/content/post/${postId}/hide`)
+            .set(...asUser(a))
+            .send({ hidden: true }),
+        ),
+      );
+      expect(results.every((r) => r.status === 200)).toBe(true);
+      expect(results.filter((r) => r.body.changed === true)).toHaveLength(1);
+      expect(await audit().countDocuments({ action: 'CONTENT_HIDDEN', targetId: postId })).toBe(1);
+    });
+
+    it('concurrency: 5 admins hiding the same comment at once lower the comment count once', async () => {
+      const postId = await createPost(alice);
+      const commentId = await comment(postId, bob, 'Rude');
+      await comment(postId, carol, 'Nice');
+      const admins = Array.from({ length: 5 }, (_, i) => makeUser(`cadmin${i}@travel.test`, Role.ADMIN));
+      const results = await Promise.all(
+        admins.map((a) =>
+          t.http
+            .patch(`/api/admin/content/comment/${commentId}/hide`)
+            .set(...asUser(a))
+            .send({ hidden: true }),
+        ),
+      );
+      expect(results.every((r) => r.status === 200)).toBe(true);
+      expect(results.filter((r) => r.body.changed === true)).toHaveLength(1);
+      expect((await t.http.get(`/api/posts/${postId}`).expect(200)).body.commentCount).toBe(1);
+      expect(await audit().countDocuments({ action: 'CONTENT_HIDDEN', targetId: commentId })).toBe(1);
     });
 
     it('hiding a comment hides it from others and lowers the comment count; unhiding restores it', async () => {

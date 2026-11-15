@@ -156,6 +156,14 @@ export class ModerationResultDto {
   })
   action: string;
 
+  @ApiProperty({
+    example: true,
+    description:
+      'Whether the content itself changed. false when it was already in that state (nothing new is audit-logged); ' +
+      'always false for DISMISS, which only closes the report.',
+  })
+  changed: boolean;
+
   @ApiProperty({ example: 2, description: 'How many open reports about this content were closed.' })
   reportsClosed: number;
 }

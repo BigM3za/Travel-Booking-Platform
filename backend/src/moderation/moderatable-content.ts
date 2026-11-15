@@ -25,8 +25,12 @@ export interface ModeratableContentService {
   /** The author's user id, or null if the item doesn't exist. */
   getAuthorId(id: string): Promise<string | null>;
 
-  /** Sets isHidden, with the owner's side effects (counters, ratings). 404 if missing. */
-  setHidden(id: string, hidden: boolean): Promise<void>;
+  /**
+   * Sets isHidden, with the owner's side effects (counters, ratings). 404 if missing.
+   * Returns true only if the flag actually changed: use a conditional update ({ _id, isHidden: !hidden }) so
+   * that when two admins act at once, exactly one gets true. Only that one writes the audit entry.
+   */
+  setHidden(id: string, hidden: boolean): Promise<boolean>;
 
   /** Admin delete, with the owner's cleanup (contract §3). 404 if missing. */
   deleteByAdmin(id: string): Promise<void>;

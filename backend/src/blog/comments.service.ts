@@ -53,18 +53,19 @@ export class CommentsService {
 
   /**
    * GEN-10: hide or unhide a comment. Only an actual change touches the counters, so hiding twice can't
-   * lower commentCount twice (A-803).
+   * lower commentCount twice (A-803). Returns true only if this call changed the flag.
    */
-  async setHidden(id: string, hidden: boolean): Promise<void> {
-    await this.inTransaction(async (session) => {
+  async setHidden(id: string, hidden: boolean): Promise<boolean> {
+    return this.inTransaction(async (session) => {
       const changed = await this.commentModel
         .findOneAndUpdate({ _id: id, isHidden: !hidden }, { $set: { isHidden: hidden } }, { session })
         .exec();
       if (changed) {
         await this.changePostCounters(changed.postId, hidden ? -1 : 1, session);
-        return;
+        return true;
       }
       if (!(await this.commentModel.exists({ _id: id }).session(session))) throw commentNotFound();
+      return false;
     });
   }
 

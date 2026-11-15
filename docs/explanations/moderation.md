@@ -28,6 +28,7 @@
 4. **Hidden ≠ deleted ≠ deactivated.** Hidden content keeps existing and can be unhidden; deleted content is gone; a deactivated author's content is filtered by account status (A-50). Three separate mechanisms, so one never undoes another.
 5. **Counters stay right when a comment is hidden.** A post's `commentCount` counts visible comments. Hiding lowers it, unhiding raises it, and only an actual change touches it, so hiding twice doesn't lower it twice.
 6. **A report can be resolved once.** The status change is a conditional update (`status: OPEN`), so if two admins click at the same time, the second gets `409 REPORT_ALREADY_RESOLVED`.
+6b. **One audit entry per real change.** Hiding uses a conditional update ("set hidden only if it isn't hidden yet"), and each handler reports whether it actually changed anything. Only that request writes the `CONTENT_HIDDEN` entry, so five admins clicking at once leave exactly one entry, and the response tells the others `changed: false`.
 7. **No dangling reports.** When content disappears, whether an admin deleted it or the author did, its open reports are closed, including reports on the comments of a deleted post.
 
 ## 3. Questions a TA is likely to ask
@@ -41,8 +42,8 @@ Only its author and admins (GEN-10). Every public query filters `isHidden: false
 **Q3. What happens to the other reports when an admin hides something?**
 All open reports about the same item are closed with status `CONTENT_HIDDEN`, so admins don't handle the same item twice. The response says how many were closed.
 
-**Q4. Is every admin action logged? Where?**
-Yes. Each one writes one entry through the shared `AuditLogService` (GEN-07, A-33): the admin's id and role, the action, the content type and id, and details such as the note and the report id. The log is append-only.
+**Q4. Is every admin action logged? Where? Can the log get duplicates?**
+Yes. Each one writes one entry through the shared `AuditLogService` (GEN-07, A-33): the admin's id and role, the action, the content type and id, and details such as the note and the report id. The log is append-only. No duplicates: hiding is a conditional update, so if two admins hide the same item at the same moment, only the one that actually changed it writes an entry.
 
 **Q5. How does moderation work for hotel reviews and itineraries if they belong to other members?**
 Through the interface in `moderatable-content.ts`. Members 5 and 7 each register a handler for their type (contract §5 shows the exact code). Until they do, those types answer 501. Reviews need Member 5's handler in particular, because hiding a review must also recompute the hotel's rating (A-49), which is their logic.
@@ -54,4 +55,4 @@ Yes: `PATCH /api/admin/content/:type/:id/hide` with `{ "hidden": false }`. It's 
 There's nothing to moderate: they can edit or delete it themselves. Blocking it keeps the admin queue clean (A-806).
 
 **Q8. How did you test it?**
-`backend/test/e2e/moderation.e2e-spec.ts` has 16 end-to-end tests: reporting rules and the concurrency test, the admin queue and its access rules, dismiss/hide/delete with the reports they close and the audit entries they write, comment counters, and the 501 for types that aren't registered yet.
+`backend/test/e2e/moderation.e2e-spec.ts` has 19 end-to-end tests, including 5 admins hiding the same post (and the same comment) at once, which gives exactly one change, one audit entry and a comment count lowered once. They cover: reporting rules and the concurrency test, the admin queue and its access rules, dismiss/hide/delete with the reports they close and the audit entries they write, comment counters, and the 501 for types that aren't registered yet.

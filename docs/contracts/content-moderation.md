@@ -42,8 +42,12 @@ export interface ModeratableContentService {
 
   getAuthorId(id: string): Promise<string | null>;
 
-  /** Sets isHidden. 404 if missing. */
-  setHidden(id: string, hidden: boolean): Promise<void>;
+  /**
+   * Sets isHidden. 404 if missing. Returns true only if the flag actually changed: use a conditional update
+   * ({ _id, isHidden: !hidden }) so that when two admins act at once exactly one gets true (changed 2026-11-15
+   * after the PR #21 review; only that one writes the audit entry).
+   */
+  setHidden(id: string, hidden: boolean): Promise<boolean>;
 
   /** Admin delete, with the owner's cleanup (see below). 404 if missing. */
   deleteByAdmin(id: string): Promise<void>;
@@ -83,7 +87,7 @@ In every case, also close the item's open reports.
 
      async isReportable(id: string, userId: string) { /* exists, and visible to this user */ }
      async getAuthorId(id: string) { /* review.userId as string, or null */ }
-     async setHidden(id: string, hidden: boolean) { /* set isHidden; recompute ratingAvg/ratingCount (A-49); 404 if missing */ }
+     async setHidden(id: string, hidden: boolean) { /* conditional update on isHidden: !hidden; if it changed, recompute ratingAvg/ratingCount (A-49) and return true; already in that state → false; missing → 404 */ }
      async deleteByAdmin(id: string) { /* delete; recompute the rating; 404 if missing */ }
      async preview(id: string) { /* optional: the first 100 characters of the text */ }
    }

@@ -868,6 +868,7 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - A report can be resolved once (`409 REPORT_ALREADY_RESOLVED`). `DISMISS` closes that report only. `HIDE` and `DELETE` act on the content and close every open report about it, as do the direct hide and delete endpoints. Unhiding doesn't reopen reports.
   - When an author deletes their own post or comment, open reports about it (and about a deleted post's comments) are closed as `CONTENT_DELETED` with no `resolvedBy`, so the queue never points at missing content.
   - Every admin action writes one audit entry (A-33): `REPORT_DISMISSED`, `CONTENT_HIDDEN`, `CONTENT_UNHIDDEN` or `CONTENT_DELETED`, with the report id, note and number of reports closed. No notification is sent; A-34 doesn't list moderation events.
+  - Hiding or unhiding something already in that state (a repeat click, or two admins at the same moment) changes nothing and writes no audit entry, unless it still closed open reports. The response says so with `changed: false`. The flag is set with a conditional update, so of several simultaneous requests exactly one has `changed: true` (added after the PR #21 review).
   - Until Members 5 and 7 register handlers for `REVIEW` and `ITINERARY` (contract §5), those types answer `501 CONTENT_TYPE_NOT_AVAILABLE`.
 - **Owner:** Member 8
 - **Status:** proposed working interpretation

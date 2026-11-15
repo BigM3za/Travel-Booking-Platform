@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { CurrentUser, Roles } from '../accounts/decorators/access.decorators';
 import { Role } from '../common/enums';
 import type { AuthUser } from '../common/auth/auth-user';
-import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { COOKIE_AUTH } from '../app.setup';
 import { ApiPaginatedResponse, ApiStandardErrors } from '../common/swagger/decorators';
 import {
@@ -15,6 +16,7 @@ import {
   HoldFlightBookingDto,
 } from './dto/flight-booking.dto';
 import { FlightBookingsService } from './flight-bookings.service';
+import { FlightModeratorBookingListQueryDto, FlightModeratorBookingsResponseDto } from './dto/flight-moderator-booking.dto';
 
 @ApiTags('Flight bookings')
 @ApiCookieAuth(COOKIE_AUTH)
@@ -72,5 +74,46 @@ export class FlightBookingsController {
   @ApiStandardErrors(400, 401, 403, 404)
   get(@CurrentUser() user: AuthUser, @Param() params: BookingIdParamDto) {
     return this.flightBookings.getForUser(user.id, params.id);
+  }
+}
+
+@ApiTags('Flight bookings')
+@ApiCookieAuth(COOKIE_AUTH)
+@Controller('flights')
+export class FlightReservationsController {
+  constructor(private readonly flightBookings: FlightBookingsService) {}
+
+  @Get(':id/bookings')
+  @Roles(Role.AIRLINE_MODERATOR)
+  @ApiOperation({
+    summary: 'FLT-29: View flight bookings',
+    description: 'Lists confirmed, completed and cancelled bookings for a flight owned by the assigned airline moderator.',
+  })
+  @ApiOkResponse({ type: FlightModeratorBookingsResponseDto })
+  @ApiStandardErrors(400, 401, 403, 404)
+  list(
+    @CurrentUser() user: AuthUser,
+    @Param() params: BookingIdParamDto,
+    @Query() query: FlightModeratorBookingListQueryDto,
+  ) {
+    return this.flightBookings.listForFlight(user, params.id, query);
+  }
+
+  @Get(':id/passengers/export')
+  @Roles(Role.AIRLINE_MODERATOR)
+  @ApiOperation({
+    summary: 'FLT-29: Export flight passenger list',
+    description: 'Exports confirmed, completed and cancelled passengers for a flight as CSV without document numbers.',
+  })
+  @ApiProduces('text/csv')
+  @ApiOkResponse({ description: 'CSV passenger list.', schema: { type: 'string' } })
+  @ApiStandardErrors(400, 401, 403, 404)
+  async export(@CurrentUser() user: AuthUser, @Param() params: BookingIdParamDto, @Res() response: Response) {
+    const csv = await this.flightBookings.exportPassengers(user, params.id);
+    response
+      .status(HttpStatus.OK)
+      .setHeader('Content-Type', 'text/csv; charset=utf-8')
+      .setHeader('Content-Disposition', `attachment; filename="flight-${params.id}-passengers.csv"`)
+      .send(csv);
   }
 }

@@ -316,3 +316,68 @@ release rolls back the state change.
 Member 6 calls `assertPayable()`. A stale pending hold or an already expired
 booking produces `409 HOLD_EXPIRED`; the guard does not release inventory itself.
 The expiry operation owns the transactional release.
+
+## Moderator flight-booking views
+
+`GET /api/flights/:id/bookings` and
+`GET /api/flights/:id/passengers/export` are separate routes in
+`FlightReservationsController`, so they do not change the flights module.
+The service first loads the flight, returns 404 when it does not exist, and
+checks that the authenticated airline moderator is assigned to the flight's
+airline. The role decorator rejects other roles, including admins, for these
+FLT-29 routes.
+
+The moderator list is paginated with the shared `ListQueryDto` defaults and
+contains only `CONFIRMED`, `COMPLETED` and `CANCELLED` bookings. It reports
+passenger names and types, the cabin(s) used on the selected flight, the
+booking seat count and status, plus each cabin's `seatsAvailable` value.
+The CSV uses the same status filter, excludes document numbers, quotes every
+cell, doubles embedded quotes, handles commas and newlines, and prefixes
+formula-like cells beginning with `=`, `+`, `-`, `@`, tab or carriage return
+with an apostrophe.
+
+## Local times in booking responses
+
+Hold, detail and list segment responses keep `departureAt` and `arrivalAt`
+unchanged as UTC `Date` values and add `departureLocalTime` and
+`arrivalLocalTime`. The service reads each airport's IANA timezone from the
+read-only reference collection and uses the shared Luxon helper
+`utcToLocal()`. That helper returns `YYYY-MM-DDTHH:mm` without a UTC offset;
+the airport code and the stored UTC field identify the zone and instant.
+When reference data is missing or malformed, only that segment's local field
+is `null` and a warning is logged. No UTC fallback is fabricated.
+
+## Additional likely TA questions
+
+### Why are Completed bookings visible to the moderator?
+
+FLT-29 explicitly requires the flight's bookings and the shared booking-state
+contract defines Completed as the post-trip state of a confirmed booking.
+The moderator view therefore includes Confirmed, Completed and Cancelled, while
+pending, expired and other non-passenger states remain excluded.
+
+### Why is documentNumber excluded?
+
+The module stores it for booking validation, but the explicit Member 4 decision
+for this implementation limits the airline-facing view to the operational
+passenger data required by FLT-29. Neither the JSON moderator response nor the
+CSV projection reads or serializes it.
+
+### Why does an admin receive 403?
+
+FLT-29 names the assigned airline moderator as its actor. The shared auth
+contract says admin booking access must be provided by a separate explicit
+admin endpoint, so admin is not an implicit bypass here.
+
+### Why does a missing timezone not fail the whole booking response?
+
+A-01 and A-57 require valid zones in official seeded data, but the endpoint is
+defensive against malformed read-only data. It preserves the authoritative UTC
+instant, returns `null` only for the affected local field, and logs the airport
+code for repair.
+
+### Does a local-time string include the UTC offset?
+
+No. `utcToLocal()` formats a wall-clock value as `YYYY-MM-DDTHH:mm`. The
+unchanged UTC field remains in the same response when an offset or exact
+instant is needed.

@@ -4,7 +4,7 @@
 // Exporting MongooseModule lets other modules inject these models (see docs/data-model.md, section 5).
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { User, UserSchema } from '../accounts/schemas/user.schema';
+import { AccountsModule } from '../accounts/accounts.module';
 import { AuditModule } from '../audit/audit.module';
 import { ModerationRegistry } from './moderatable-content';
 import { AdminModerationController, ReportsController } from './moderation.controller';
@@ -13,11 +13,8 @@ import { Report, ReportSchema } from './schemas/report.schema';
 
 @Module({
   imports: [
-    MongooseModule.forFeature([
-      { name: Report.name, schema: ReportSchema },
-      // Read-only: reporter names in the admin list.
-      { name: User.name, schema: UserSchema },
-    ]),
+    MongooseModule.forFeature([{ name: Report.name, schema: ReportSchema }]),
+    AccountsModule, // the User model (read-only): reporter names in the admin list
     AuditModule,
   ],
   controllers: [ReportsController, AdminModerationController],

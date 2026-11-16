@@ -147,11 +147,14 @@ describe('Reports and moderation (GEN-09, GEN-10, GEN-07)', () => {
       expect(own.body.code).toBe('CANNOT_REPORT_OWN_CONTENT');
     });
 
-    it('answers 501 for reviews and itineraries until their modules register a moderation handler', async () => {
-      for (const type of ['REVIEW', 'ITINERARY']) {
-        const res = await report(bob, type, new Types.ObjectId().toString(), 501);
-        expect(res.body.code).toBe('CONTENT_TYPE_NOT_AVAILABLE');
-      }
+    it('answers 501 for itineraries until their module registers a moderation handler', async () => {
+      const res = await report(bob, 'ITINERARY', new Types.ObjectId().toString(), 501);
+      expect(res.body.code).toBe('CONTENT_TYPE_NOT_AVAILABLE');
+    });
+
+    it('answers 404 for a review that does not exist (the REVIEW handler is registered by Member 5)', async () => {
+      const res = await report(bob, 'REVIEW', new Types.ObjectId().toString(), 404);
+      expect(res.body.code).toBe('CONTENT_NOT_FOUND');
     });
   });
 
@@ -423,7 +426,7 @@ describe('Reports and moderation (GEN-09, GEN-10, GEN-07)', () => {
       expect(await audit().countDocuments({ action: 'CONTENT_DELETED', targetType: 'COMMENT' })).toBe(1);
     });
 
-    it('returns 404 for missing content, 400 for a bad type or id, 403 for non-admins, 501 for reviews', async () => {
+    it('returns 404 for missing content, 400 for a bad type or id, 403 for non-admins, 501 for itineraries', async () => {
       const missing = new Types.ObjectId().toString();
       await t.http
         .delete(`/api/admin/content/post/${missing}`)
@@ -454,6 +457,10 @@ describe('Reports and moderation (GEN-09, GEN-10, GEN-07)', () => {
         .expect(403);
       await t.http
         .delete(`/api/admin/content/review/${missing}`)
+        .set(...asUser(admin))
+        .expect(404);
+      await t.http
+        .delete(`/api/admin/content/itinerary/${missing}`)
         .set(...asUser(admin))
         .expect(501);
       expect(await audit().countDocuments()).toBe(0);

@@ -200,7 +200,7 @@ Entries still marked `proposed` are the working interpretation (decision of 2026
 - **Ambiguity:** the work plan says only "e-ticket", but FLT-23 says "downloadable e-ticket (PDF)".
 - **Interpretation:** `GET /api/flight-bookings/:id/e-ticket` returns `application/pdf`, for Confirmed (and Completed) bookings only. Any other state gets 409.
 - **Owner:** Member 4
-- **Status:** proposed
+- **Status:** confirmed by Member 4 for FLT-23 implementation
 
 ## Flights
 
@@ -872,3 +872,9 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - Until Members 5 and 7 register handlers for `REVIEW` and `ITINERARY` (contract §5), those types answer `501 CONTENT_TYPE_NOT_AVAILABLE`.
 - **Owner:** Member 8
 - **Status:** proposed working interpretation
+
+### A-417: Flight cancellation refund confirmation
+- **Sources:** FLT-26, FLT-09, PAY-03, `backend/src/flight-bookings/flight-bookings.controller.ts`
+- **Interpretation:** `POST /api/flight-bookings/:id/cancel` accepts `confirm: false` to return the current refund quote without changing the booking. To confirm, the client repeats the request with `confirm: true`, `expectedRefundAmount` and `expectedRefundPercent` from that quote. The server recalculates from the stored policy snapshot and current time; if either value changed, it returns `409 REFUND_QUOTE_CHANGED` with the current quote and makes no change. A matching quote is cancelled atomically with seat release and refund-record creation.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** confirmed by Member 4 for FLT-26 implementation

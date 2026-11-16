@@ -2,7 +2,7 @@
 
 **Owner: Member 4.** Only the owner changes this folder; anyone else asks the owner or the Team Leader (CLAUDE.md).
 
-**Requirements:** FLT-12 (a, b), FLT-19, FLT-21, FLT-22, FLT-23, FLT-25, FLT-26, FLT-29, GEN-11, A-05, A-08, A-09, A-20, A-21, A-36, A-37 (full rows in [traceability.md](../../../docs/requirements/traceability.md)).
+**Requirements:** FLT-06 integration hook, FLT-12 (a, b), FLT-19, FLT-21, FLT-22, FLT-23, FLT-25, FLT-26, FLT-29, GEN-11, A-05, A-08, A-09, A-20, A-21, A-36, A-37, A-417 (full rows in [traceability.md](../../../docs/requirements/traceability.md) and [assumptions.md](../../../docs/requirements/assumptions.md)).
 
 ## Endpoints
 
@@ -28,7 +28,16 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Schema registered. Hold, expiry job and the concurrency test first (due Sun 8 Nov).
+Member 4 mandatory booking endpoints are implemented, including payment confirmation,
+owner-only e-ticket PDF download, confirmed-booking cancellation with refund preview/confirmation,
+seat release, completion, and moderator views/export. See
+[the module explanation](../../../docs/explanations/flight-bookings.md) and
+[traceability](../../../docs/requirements/traceability.md) for details.
+
+Member 3's FLT-06 service calls `cancelBookingsForFlight(flightId, session)` inside
+its flight-cancellation transaction. The hook returns the affected user IDs and
+refund IDs; after commit, the caller sends flight-cancel notifications and passes
+the refund IDs to `processProviderCancellationRefunds(refundIds)`.
 
 ## Notes
 

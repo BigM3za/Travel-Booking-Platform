@@ -4,7 +4,8 @@
 
 This document explains the flight-booking rules implemented in
 `backend/src/flight-bookings/`. Seat reservation uses Member 3's atomic
-`CabinInventoryService`; payment confirmation remains Member 6's integration.
+`CabinInventoryService`. Member 6's verified payment webhook confirms bookings and exposes
+the refund hooks used by Member 4's cancellation flow.
 
 ## Passenger types and age
 
@@ -184,10 +185,25 @@ calculated days. If no tier applies, the refund is 0%. The refund amount is the 
 multiplied by the selected percentage and rounded to cents.
 
 For a round trip, the outbound segment's cancellation tier is used for the whole booking
-(FLT-12). The cancel service must also reject cancellation after departure (FLT-26) before it
-calls this helper. Provider cancellation is different: it produces a 100% refund. The helper
-does not create a Refund document or call Stripe; those actions belong to the payment
-integration.
+(FLT-12). Cancellation is rejected once the outbound departure has passed (FLT-26).
+`POST /api/flight-bookings/:id/cancel` first accepts `confirm: false` and returns the quote
+without changing the booking. The confirmation call sends the quoted percent and amount back;
+the service recomputes the quote and returns `409 REFUND_QUOTE_CHANGED` if either value changed.
+This makes the user confirm the same amount that will be charged against the policy snapshot.
+
+After confirmation, one transaction conditionally moves the booking from Confirmed to Cancelled,
+releases every segment's booked seats and creates the refund record through Member 6's payment
+service. The refund is submitted to Stripe after commit. A zero-dollar tier creates no refund
+record. A failed Stripe request leaves the booking cancelled and the refund record marked failed
+for the existing payment support flow.
+
+## E-ticket PDF
+
+`GET /api/flight-bookings/:id/e-ticket` is owner-only and returns a downloadable `application/pdf`
+for Confirmed or Completed bookings. It uses the immutable flight snapshots, the generated booking
+reference, passenger names and types, cabin, seat count, baggage and USD totals. Each segment
+shows both airport-local wall time and the authoritative UTC instant. Passenger document numbers
+are omitted. A Pending Payment, Expired or Cancelled booking receives `409 ETICKET_NOT_AVAILABLE`.
 
 ## State transitions
 
@@ -225,11 +241,21 @@ Both routes use DTO validation, cookie-auth Swagger documentation, the shared er
 the in-memory replica-set e2e harness. The e2e test also verifies owner isolation, expired
 filtering, malformed IDs and the documented Swagger operation summaries.
 
-## What is not implemented in this slice
+## Payment confirmation
 
-Payment confirmation, refunds and notifications remain outside this slice.
-Member 6 must call `assertPayable()` before payment and use the payment
-contract for confirmation. No payment behavior is faked.
+Member 6 verifies Stripe webhook signatures and calls the flight booking payment integration.
+The confirmation transaction conditionally moves an unexpired Pending Payment booking to
+Confirmed, transfers held seats to booked seats, assigns the unique reference and sends the
+confirmation notification. If the hold expired first, the flight booking remains unconfirmed,
+its seats are released once, and Member 6 requests a full late-payment refund.
+
+For Member 3's FLT-06 scheduled-flight cancellation, `cancelBookingsForFlight(flightId, session)`
+must run inside the same transaction that marks the flight Cancelled. It expires each affected
+Pending Payment booking with `FLIGHT_CANCELLED` and releases all its held segments. It cancels
+each affected Confirmed booking with a 100% provider refund and releases all booked segments.
+The method returns affected passenger user IDs and refund IDs; Member 3 sends the
+`FLIGHT_CANCELLED` notifications after commit and calls
+`processProviderCancellationRefunds(refundIds)` to submit the refunds through Member 6.
 
 ## Likely TA questions
 
@@ -265,11 +291,24 @@ Each infant fare is rounded per segment with `roundMoney`, then the fare and tot
 to cents. For two adults and two infants at 33.33, the segment total is 66.66 + 3.33 + 3.33 =
 73.32, not a grand-total rounding artifact such as 73.33.
 
-### What is still blocked on Members 3 and 6?
+### How does the cancellation endpoint make sure the user confirms the displayed refund?
 
-This slice does not reserve or release seats, confirm payment, create refunds or send payment
-notifications. Those steps wait for Member 3's cabin-inventory adapter and Member 6's payment
-adapter so the complete process can be demonstrated in Swagger.
+The first call uses `confirm: false` and returns the refund percent and amount without mutation.
+The second call includes both values. The service recomputes from the stored cancellation tiers
+and current time; a changed quote returns 409 with the updated amount and leaves the booking and
+inventory untouched.
+
+### Why does the flight booking service call Member 6's payment service?
+
+Member 6 owns payment records and Stripe communication. Member 4 owns the booking state and seat
+inventory. The shared payment service creates a refund record inside the cancellation transaction
+and submits it to Stripe after the transaction commits.
+
+### How does the flight catalog cancel bookings when a moderator cancels a flight?
+
+Member 3 calls `cancelBookingsForFlight(flightId, session)` inside the flight-cancellation
+transaction. It returns the user and refund IDs so Member 3 can send notifications and process
+refunds after commit. Pending holds expire and confirmed bookings receive a full provider refund.
 
 ### Why can a stale PENDING_PAYMENT hold appear in no group yet?
 

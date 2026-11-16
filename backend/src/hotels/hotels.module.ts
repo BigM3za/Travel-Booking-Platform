@@ -1,13 +1,22 @@
-// Owner: Member 5. Registers this module's schemas; add controllers and services here.
+// Owner: Member 5. Hotels catalog, rooms, availability, search and reviews.
 // Exporting MongooseModule lets other modules inject these models (see docs/data-model.md, section 5).
+//
+// AccountsModule, PaymentsModule and HotelBookingsModule import this module, so it must not import them
+// (or anything that imports them) back. Models owned by others that are read here (City, Country) are
+// registered with forFeature instead, which is read-only use of their schema.
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { Hotel, HotelSchema } from './schemas/hotel.schema';
-import { Room, RoomSchema } from './schemas/room.schema';
-import { RoomNight, RoomNightSchema } from './schemas/room-night.schema';
-import { Review, ReviewSchema } from './schemas/review.schema';
-
+import { City, CitySchema } from '../reference-data/schemas/city.schema';
+import { Country, CountrySchema } from '../reference-data/schemas/country.schema';
+import { UploadsModule } from '../uploads/uploads.module';
+import { HotelsController } from './hotels.controller';
 import { HotelsService } from './hotels.service';
+import { RoomsController } from './rooms.controller';
+import { RoomsService } from './rooms.service';
+import { Hotel, HotelSchema } from './schemas/hotel.schema';
+import { Review, ReviewSchema } from './schemas/review.schema';
+import { RoomNight, RoomNightSchema } from './schemas/room-night.schema';
+import { Room, RoomSchema } from './schemas/room.schema';
 
 @Module({
   imports: [
@@ -16,9 +25,13 @@ import { HotelsService } from './hotels.service';
       { name: Room.name, schema: RoomSchema },
       { name: RoomNight.name, schema: RoomNightSchema },
       { name: Review.name, schema: ReviewSchema },
+      { name: City.name, schema: CitySchema },
+      { name: Country.name, schema: CountrySchema },
     ]),
+    UploadsModule,
   ],
-  providers: [HotelsService],
+  controllers: [HotelsController, RoomsController],
+  providers: [HotelsService, RoomsService],
   exports: [MongooseModule, HotelsService],
 })
 export class HotelsModule {}

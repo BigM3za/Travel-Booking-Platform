@@ -19,3 +19,24 @@ price change not affecting an existing reservation). It kept HotelsService.setAc
 avoided module cycles with Accounts/Payments/HotelBookings. The full e2e suite (26 suites, 372 tests) passed,
 the build succeeded and the 8 endpoints appear in Swagger. Added A-500, A-501.
 ================================================
+================================================
+Date: 2026-11-16
+Student: Eyad Alsayed
+Tool: Claude Code
+Related Requirement: HTL-01 (docs fix), HTL-04, HTL-05, HTL-06, HTL-08, A-25, A-48, A-502, A-503
+Prompt:
+Before PR 2, fix the AI log on the PR 1 branch: restore docs/ai-logs/eyad.txt (it belongs to another teammate
+also called Eyad) to its develop version, move my entry to docs/ai-logs/eyad-alsayed.txt with my full name and
+without the sentence saying I reviewed the code, name me "Eyad Alsayed" wherever I'm listed as owner, commit and
+push to PR #27, then start PR 2 (availability ranges, blocks, room deactivation/deletion, room status view).
+How the output was used:
+Claude Code restored eyad.txt (identical to develop), created eyad-alsayed.txt, renamed the owner in A-500, A-501,
+docs/explanations/hotels.md and the hotels README, and pushed this to PR #27. For PR 2 it generated
+RoomAvailabilityService (add/update/remove ranges with merging of touching ranges and an optimistic version check,
+BLOCK/UNBLOCK through room_nights in a transaction, HTL-08 status view), room deactivation/reactivation and
+deletion in RoomsService, the endpoints with Swagger docs, and 25 e2e tests in
+backend/test/e2e/hotels-availability.e2e-spec.ts (409 cases over held/confirmed nights, expired holds, parallel
+blocks, a block racing two holds, deletion of a previously reserved room, every status of the view). The full
+suite (38 suites, 504 tests) passed, the build succeeded and the endpoints appear in Swagger. Added A-502, A-503.
+The code has not been reviewed by me yet.
+================================================

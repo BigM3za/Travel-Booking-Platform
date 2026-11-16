@@ -896,3 +896,24 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - Amenities are free text, max 50, de-duplicated without regard to case.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** proposed
+
+### A-502: Touching availability ranges are merged
+- **Sources:** HTL-04, HTL-11, HTL-16, A-24, docs/contracts/room-availability.md §1
+- **Ambiguity:** A-24 says a stay is bookable if every night is inside "one of" the room's ranges. Two ranges that touch, like [1 Mar, 10 Mar) and [10 Mar, 20 Mar), cover an 8-12 Mar stay together but not separately. Member 6's hold checks that one range covers the whole stay.
+- **Interpretation:** ranges are half-open (`startDate` = first night, `endDate` = day after the last night) and must not share a night (409 `RANGE_OVERLAP`). When a range is added or edited so that it touches another one, the two are saved as one range, which keeps the earlier range's id. So "every night is inside some range" and "one range covers the stay" always give the same answer, for search and for booking.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed
+
+### A-503: Editing availability, blocking, deactivating and the status view
+- **Sources:** HTL-05, HTL-06, HTL-08, A-25, A-45, A-48, docs/contracts/room-availability.md §3-4
+- **Ambiguity:** the requirements don't give the request shape for editing ranges and blocks, or limits for blocks and the status view.
+- **Interpretation:**
+  - `PATCH /api/hotels/:id/rooms/:roomId/availability` takes one `action`: `UPDATE_RANGE` (rangeId, startDate, endDate), `REMOVE_RANGE` (rangeId), `BLOCK` (startDate, endDate) or `UNBLOCK` (blockId, returned by `BLOCK`).
+  - Taking nights out of availability (shrinking or removing a range) is refused with 409 `RANGE_HAS_RESERVATIONS` if any of those nights is BOOKED (Confirmed or Completed) or HELD by an unexpired Pending Payment reservation. Expired holds don't count.
+  - A block is refused with 409 `DATES_NOT_FREE` if any night is booked, held by an unexpired hold, or already blocked. Expired holds on those nights are released first. A block can't start before today in the hotel's city time zone (400 `DATE_IN_PAST`) and covers at most 366 nights. A block may cover nights outside the availability ranges.
+  - Deactivating a room (`PATCH .../rooms/:roomId` with `isActive: false`) is refused with 409 `ROOM_HAS_RESERVATIONS` while it has a BOOKED or unexpired HELD night from today on. Past stays don't block it. `isActive: true` reactivates it.
+  - Deleting a room deletes its blocks too.
+  - The status view (`GET /api/hotels/:id/availability?from&to[&roomId]`) shows at most 62 nights per request. It includes deactivated rooms, with `isActive: false`.
+  - These checks can't fully close a race with Member 6's hold, which reads the room's ranges and `isActive` before its transaction. Blocks and holds can't race, because both claim `room_nights` and the unique index lets exactly one win.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed

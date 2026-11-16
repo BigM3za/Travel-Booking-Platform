@@ -19,3 +19,9 @@ export class HotelImageParamsDto extends HotelIdParamDto {
   @IsMongoId()
   imageId: string;
 }
+
+export class ItineraryIdParamDto {
+  @ApiProperty({ example: '6720f1c2a1b2c3d4e5f60740', description: 'Itinerary id' })
+  @IsMongoId()
+  id: string;
+}

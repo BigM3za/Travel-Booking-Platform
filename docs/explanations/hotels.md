@@ -6,7 +6,7 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 |---|---|---|
 | 1. Hotel profile | HTL-01, HTL-02 (profile part), HTL-03, HTL-05 (room fields), HTL-09, HTL-10 | Done |
 | 2. Rooms availability | HTL-04, HTL-05 (availability), HTL-06, HTL-08 | Done |
-| 3. Hotel search | HTL-11, HTL-12, HTL-15, HTL-02 (available rooms), ITN-25 | To come |
+| 3. Hotel search | HTL-11, HTL-12, HTL-15, HTL-02 (available rooms), ITN-25 | Done |
 | 4. Reviews | HTL-23, HTL-24, review moderation (GEN-10) | To come |
 
 ## How it works
@@ -29,6 +29,20 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 - **Deactivating and deleting rooms** (`rooms.service.ts`, HTL-06):
   - Deactivating is refused while the room has an upcoming Confirmed or Pending Payment night.
   - Deleting is allowed only if the room was never part of any reservation (A-25); otherwise the moderator deactivates it.
+- **The shared availability function** (`availability.service.ts`, contract §2): `findFreeRooms(hotelId, checkIn, checkOut)`.
+  - A room is free when the room and hotel are active, one availability range covers every night, and no night is booked, blocked or held by an unexpired hold.
+  - Search, available rooms and itinerary hotels all use it. It is exported for Member 6.
+- **Search** (`hotel-search.service.ts`, `GET /api/hotels/search`, HTL-11 and HTL-12), public:
+  1. Find the active hotels in the city, or in the country's cities.
+  2. Leave out cities where check-in is already in the past in that city's time zone (A-02).
+  3. Load all their free rooms with one query.
+  4. Keep a hotel if its N largest free rooms together fit the guests (A-26).
+  5. Its price is the cheapest "qualifying" room (A-504).
+  6. Apply the price and rating filters, sort by price or rating, and paginate.
+- **Available rooms** (`GET /api/hotels/:id/rooms/available`, HTL-15, and `GET /api/hotels/:id?checkIn&checkOut`, HTL-02): every free room, cheapest first, with the total for the stay. These are the `roomId`s the guest sends to Member 6's `POST /api/hotel-bookings`.
+- **Itinerary hotels** (`GET /api/itineraries/:id/hotels?group=N`, ITN-25):
+  - The owner picks a city group of their itinerary. Groups come from Member 7's `buildCityGroups`, so they are exactly the groups the itinerary page shows.
+  - Check-in is the group's first day and check-out the day after its last day. The same search then runs for that city.
 - **Hotel page** (`GET /api/hotels/:id`): public. It shows the profile, photos, amenities, policies, average rating and rooms.
   - A hotel deactivated by an admin (ACC-15) is a 404 for the public. Admins and its moderator still see it (A-500).
 - **Who uses this module:**
@@ -50,7 +64,9 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
    - The same index decides races between a block and a guest's hold: tests send a block and two holds for the same night at once, and exactly one wins.
 7. **Range edits use an optimistic version check.** The new list of ranges is saved only if the room's version hasn't changed since it was read; otherwise it is re-checked against the new list. Three parallel overlapping ranges therefore end with exactly one saved.
 8. **Expired holds don't count.** A HELD night whose `expiresAt` has passed is free for blocking, removing availability, deactivating and the status view, even before Member 6's expiry job deletes it.
-9. **Malformed ids are 400, not 500.** Route params are validated with `@IsMongoId()` DTOs.
+9. **Search is computed, not stored.** Availability changes every time someone books or blocks, so search works it out per request: one query for the hotels, one for their rooms, and one `distinct` on `room_nights` for the taken rooms. Price and rating sorting and pagination then happen in memory, because the price depends on the guests and dates.
+10. **One rule for search and booking.** Search uses the same free-room rule as `findFreeRooms`. Because touching ranges are merged (A-502), "one range covers the stay" means the same thing here and in Member 6's hold. A hotel that search shows can therefore be booked.
+11. **Malformed ids are 400, not 500.** Route params are validated with `@IsMongoId()` DTOs.
 
 ## Likely TA questions
 **Q1. How do you stop a hotel moderator from editing another hotel?**
@@ -76,3 +92,12 @@ Held, booked and blocked nights all live in `room_nights`, one document per room
 
 **Q8. Why can a room with an expired booking not be deleted?**
 HTL-06 says delete only rooms that were "never reserved". We read that as any reservation in any state, including expired or cancelled ones (A-25). Bookings keep a reference to the room for their history and receipts, so deleting the room would break them. The moderator deactivates it instead, which hides it from search but keeps the history.
+
+**Q9. How does search decide that a hotel fits 5 guests in 2 rooms?**
+It takes the hotel's free rooms for the whole stay and sorts them by max occupancy. It adds up the 2 largest; if that is at least 5, the hotel is listed (A-26). For example, rooms for 4 and 2 fit (6 ≥ 5), but three rooms for 1 never fit 3 guests in 2 rooms. The price shown is the cheapest room that can be part of such a combination, so a single room too small for anyone in the party is not advertised as the price.
+
+**Q10. How do you handle "check-in can't be in the past" with time zones?**
+"Today" is taken in the hotel city's IANA time zone, from the seeded reference data (A-02). Searching a city where it is already tomorrow, with today's date somewhere else, gives 400 `CHECK_IN_IN_PAST`. In a country search, only the cities where the date is still valid are searched. A test uses two cities 25 hours apart (Kiritimati and Pago Pago) to prove it.
+
+**Q11. How does the itinerary hotel search reuse hotel search?**
+It loads the owner's itinerary (anyone else gets 404) and builds the city groups with Member 7's own function. It takes group N's city and dates: check-in is the first day, check-out the day after the last. It then calls the same private search method as `GET /api/hotels/search`, so filters, sorting and pagination behave the same way.

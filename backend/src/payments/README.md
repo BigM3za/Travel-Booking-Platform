@@ -2,7 +2,7 @@
 
 **Owner: Member 6.** Only the owner changes this folder; anyone else asks the owner or the Team Leader (CLAUDE.md).
 
-**Requirements:** PAY-01, PAY-02, PAY-03, PAY-04, A-06, A-35, A-42 (full rows in [traceability.md](../../../docs/requirements/traceability.md)).
+**Requirements:** PAY-01, PAY-02, PAY-03, PAY-04, HTL-21, A-06, A-35, A-42 (full rows in [traceability.md](../../../docs/requirements/traceability.md)).
 
 ## Endpoints
 
@@ -13,6 +13,7 @@
 - `GET /api/payments/:id`
 - `POST /api/payments/webhook`
 - `GET /api/refunds/:id`
+- `POST /api/hotel-bookings/:id/cancel` (hotel cancellation and refund)
 
 ## Schemas
 
@@ -28,13 +29,14 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Schemas registered. Payment contract due Fri 6 Nov.
+Policy, Stripe PaymentIntent, webhook, hotel cancellation and refund routes are implemented. Fourteen payment e2e tests cover traveller-role enforcement, duplicate-attempt prevention and retry after failure, policy acceptance/payment blocking, server-priced USD payment creation and owner lookup, invalid and valid signed webhooks, duplicate-charge and late-payment refunds, expiry cancellation, state transitions, local-date cancellation/refund tiers, Swagger response schemas, and the flight refund hook. Typecheck, build, payment e2e (14/14), and hotel-booking e2e (10/10) passed. In the full suite, 32/34 suites and 432/434 tests passed; unrelated Accounts and Notifications Swagger requests hit ECONNRESET, and both suites passed on isolated rerun. Refund-failure and notification assertions remain. Member 4 still needs to call `createFlightCancellationRefund()` inside the FLT-26 transaction and `processCancellationRefund()` after commit. A real Stripe test-mode payment/refund and Stripe CLI webhook run have not been performed.
 
 ## Notes
 
 - The raw request body is available as `req.rawBody` (main.ts uses `rawBody: true`) for the Stripe signature check.
-- Mark the webhook `@Public()`; Stripe authenticates with its signature, not a cookie.
+- Mark the webhook `@SkipAuth()`; Stripe authenticates with its signature, not a cookie.
 - Needs `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; amounts in USD via `common/money.ts`.
+- Stripe keys are optional in environment validation; payment routes return a configuration error when they are not supplied.
 
 ## Conventions
 

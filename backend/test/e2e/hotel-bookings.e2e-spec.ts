@@ -2,6 +2,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AuthUser } from '../../src/common/auth/auth-user';
 import { BookingStatus, ProviderType, Role, RoomNightKind } from '../../src/common/enums';
+import { addDays, dateOnlyToUtc, todayIn } from '../../src/common/time';
 import { HotelBooking, HotelBookingDocument } from '../../src/hotel-bookings/schemas/hotel-booking.schema';
 import { HotelBookingsService } from '../../src/hotel-bookings/hotel-bookings.service';
 import { Hotel, HotelDocument } from '../../src/hotels/schemas/hotel.schema';
@@ -16,6 +17,7 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
   let rooms: Model<RoomDocument>;
   let bookings: Model<HotelBookingDocument>;
   let roomNights: Model<RoomNightDocument>;
+  let cities: Model<City>;
   let hotelCounter = 0;
   const alice: AuthUser = { id: new Types.ObjectId().toString(), email: 'alice@travel.test', role: Role.USER };
   const bob: AuthUser = { id: new Types.ObjectId().toString(), email: 'bob@travel.test', role: Role.USER };
@@ -26,7 +28,7 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     rooms = t.app.get(getModelToken(Room.name));
     bookings = t.app.get(getModelToken(HotelBooking.name));
     roomNights = t.app.get(getModelToken(RoomNight.name));
-    await t.app.get(getModelToken(City.name)).create({ _id: 'member6-test-city', cityId: 'member6-test-city', name: 'Test City', countryCode: 'DE', timezone: 'UTC' });
+    cities = t.app.get(getModelToken(City.name));
     await Promise.all([hotels.init(), rooms.init(), bookings.init(), roomNights.init()]);
   });
 
@@ -113,6 +115,37 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     await t.http.post('/api/hotel-bookings').set(...asUser(bob)).send(holdBody(hotel, [roomA])).expect(201);
   });
 
+  it('compares hotel check-in and checkout by the hotel local calendar date', async () => {
+    for (const timezone of ['Africa/Cairo', 'America/New_York']) {
+      const localToday = todayIn(timezone);
+      const { hotel, roomA } = await createHotelWithRooms(timezone, dateOnlyToUtc(addDays(localToday, -1)), dateOnlyToUtc(addDays(localToday, 3)));
+      const body = holdBody(hotel, [roomA]);
+      body.checkIn = localToday;
+      body.checkOut = addDays(localToday, 1);
+      await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(body).expect(201);
+
+      body.checkIn = addDays(localToday, -1);
+      body.checkOut = localToday;
+      await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(body).expect(400);
+    }
+  });
+
+  it('does not complete a stay on its checkout date in a UTC-negative hotel zone', async () => {
+    const timezone = 'America/New_York';
+    const localToday = todayIn(timezone);
+    const { hotel, roomA } = await createHotelWithRooms(timezone, dateOnlyToUtc(addDays(localToday, -1)), dateOnlyToUtc(addDays(localToday, 2)));
+    const body = holdBody(hotel, [roomA]);
+    body.checkIn = localToday;
+    body.checkOut = addDays(localToday, 1);
+    const created = await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(body).expect(201);
+    const bookingId = created.body._id ?? created.body.id;
+    await bookings.updateOne({ _id: bookingId }, { $set: { status: BookingStatus.CONFIRMED, checkOut: dateOnlyToUtc(localToday) } });
+
+    await t.app.get(HotelBookingsService).completePastBookings();
+
+    expect((await bookings.findById(bookingId).lean())?.status).toBe(BookingStatus.CONFIRMED);
+  });
+
   it('lists only an owner’s bookings and returns the same 404 for another user', async () => {
     const { hotel, roomA } = await createHotelWithRooms();
     const created = await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(holdBody(hotel, [roomA])).expect(201);
@@ -134,10 +167,12 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     await t.http.post('/api/hotel-bookings').set(...asUser(moderator)).send(holdBody(hotel, [roomB])).expect(403);
   });
 
-  async function createHotelWithRooms() {
+  async function createHotelWithRooms(timezone = 'UTC', availabilityStart = new Date('2029-12-31T00:00:00.000Z'), availabilityEnd = new Date('2030-01-10T00:00:00.000Z')) {
     const suffix = ++hotelCounter;
-    const hotel = await hotels.create({ name: `Member 6 Hotel ${suffix}`, address: '1 Test Street', cityId: 'member6-test-city', countryCode: 'DE', starClass: 4, policies: { checkInTime: '14:00', checkOutTime: '12:00', cancellationTiers: [{ daysBefore: 0, refundPercent: 100 }] } });
-    const availabilityRanges = [{ startDate: new Date('2029-12-31T00:00:00.000Z'), endDate: new Date('2030-01-10T00:00:00.000Z') }];
+    const cityId = `member6-test-city-${suffix}`;
+    await cities.create({ _id: cityId, cityId, name: 'Test City', countryCode: 'DE', timezone });
+    const hotel = await hotels.create({ name: `Member 6 Hotel ${suffix}`, address: '1 Test Street', cityId, countryCode: 'DE', starClass: 4, policies: { checkInTime: '14:00', checkOutTime: '12:00', cancellationTiers: [{ daysBefore: 0, refundPercent: 100 }] } });
+    const availabilityRanges = [{ startDate: availabilityStart, endDate: availabilityEnd }];
     const roomA = await rooms.create({ hotelId: hotel._id, name: `A-${suffix}`, type: 'Double', beds: 1, maxOccupancy: 2, pricePerNight: 50, availabilityRanges, isActive: true });
     const roomB = await rooms.create({ hotelId: hotel._id, name: `B-${suffix}`, type: 'Double', beds: 1, maxOccupancy: 2, pricePerNight: 50, availabilityRanges, isActive: true });
     return { hotel, roomA, roomB };

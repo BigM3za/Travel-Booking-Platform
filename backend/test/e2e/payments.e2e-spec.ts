@@ -121,6 +121,10 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
 
     expect(await payments.findById(duplicateIntent._id).lean()).toMatchObject({ status: PaymentStatus.SUCCEEDED, activeAttempt: false });
     expect(await refunds.findOne({ paymentId: duplicateIntent._id }).lean()).toMatchObject({ status: RefundStatus.REFUNDED, amount: 100, refundPercent: 100 });
+
+    stripeFetch.mockResolvedValueOnce(stripeResponse({ id: 're_member6_primary_cancel', status: 'succeeded' }));
+    const cancellation = await t.http.post(`/api/hotel-bookings/${bookingId}/cancel`).set(...asUser(user)).expect(201);
+    expect(await refunds.findById(cancellation.body.cancellation.refundId).lean()).toMatchObject({ paymentId: new Types.ObjectId(primary.body.id), status: RefundStatus.REFUNDED, amount: 100 });
   });
 
   it('rejects illegal payment and cancellation transitions', async () => {
@@ -303,6 +307,23 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
     expect(await notifications.countDocuments({ userId: new Types.ObjectId(user.id), type: NotificationType.BOOKING_CONFIRMED })).toBe(1);
   });
 
+  it('keeps a failed payment unconfirmed and notifies the traveller', async () => {
+    const bookingId = await createBooking();
+    await acceptPolicies(bookingId);
+    stripeFetch.mockResolvedValueOnce(stripeResponse({ id: 'pi_member6_webhook_failed', status: 'requires_action', client_secret: 'pi_secret' }));
+    const created = await t.http.post('/api/payments').set(...asUser(user)).send({ bookingType: 'HOTEL', bookingId, paymentMethodId: 'pm_card_visa' }).expect(201);
+    const event = {
+      id: 'evt_member6_payment_failed', type: 'payment_intent.payment_failed',
+      data: { object: { id: created.body.stripePaymentIntentId, last_payment_error: { message: 'Card declined' } } },
+    };
+
+    await sendWebhook(event, signatureFor(event)).expect(200);
+
+    expect(await payments.findById(created.body.id).lean()).toMatchObject({ status: PaymentStatus.FAILED, activeAttempt: false });
+    expect(await bookings.findById(bookingId).lean()).toMatchObject({ status: BookingStatus.PENDING_PAYMENT });
+    expect(await notifications.findOne({ userId: new Types.ObjectId(user.id), type: NotificationType.PAYMENT_FAILED }).lean()).toMatchObject({ title: 'Payment failed' });
+  });
+
   it('cancels the whole hotel booking and records its policy refund', async () => {
     const bookingId = await createBooking();
     await acceptPolicies(bookingId);
@@ -319,7 +340,22 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
     expect(await refunds.findById(refundId).lean()).toMatchObject({ status: RefundStatus.REFUNDED, amount: 100, currency: 'USD' });
     await t.http.get(`/api/refunds/${refundId}`).set(...asUser(user)).expect(200);
     expect(await roomNights.countDocuments({ bookingId: new Types.ObjectId(bookingId), kind: RoomNightKind.BOOKED })).toBe(0);
+    expect(await notifications.countDocuments({ userId: new Types.ObjectId(user.id), type: NotificationType.BOOKING_CANCELLED })).toBe(1);
+    expect(await notifications.countDocuments({ userId: new Types.ObjectId(user.id), type: NotificationType.REFUND_CREATED })).toBe(1);
+    expect(await notifications.countDocuments({ userId: new Types.ObjectId(user.id), type: NotificationType.REFUND_STATUS_CHANGED, title: 'Refund completed' })).toBe(1);
     expect(stripeFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('marks rejected Stripe refunds FAILED and notifies the owner', async () => {
+    const bookingId = new Types.ObjectId();
+    const [payment] = await payments.create([{ bookingType: BookingType.HOTEL, bookingId, userId: new Types.ObjectId(user.id), amount: 100, currency: 'USD', stripePaymentIntentId: 'pi_member6_refund_failed', status: PaymentStatus.SUCCEEDED, activeAttempt: false, attempt: 1 }]);
+    const [refund] = await refunds.create([{ paymentId: payment._id, bookingType: BookingType.HOTEL, bookingId, userId: new Types.ObjectId(user.id), amount: 100, currency: 'USD', refundPercent: 100, cancelledBy: CancelledBy.USER, status: RefundStatus.PENDING }]);
+    stripeFetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: 'Charge is no longer refundable.' } }), { status: 400 }));
+
+    await t.app.get(PaymentsService).processCancellationRefund(refund._id.toString());
+
+    expect(await refunds.findById(refund._id).lean()).toMatchObject({ status: RefundStatus.FAILED, failureMessage: 'Charge is no longer refundable.' });
+    expect(await notifications.findOne({ userId: new Types.ObjectId(user.id), type: NotificationType.REFUND_STATUS_CHANGED }).lean()).toMatchObject({ title: 'Refund failed', message: 'Charge is no longer refundable.' });
   });
 
   async function createBooking(options: { timezone?: string; checkIn?: string; cancellationTiers?: { daysBefore: number; refundPercent: number }[] } = {}): Promise<string> {

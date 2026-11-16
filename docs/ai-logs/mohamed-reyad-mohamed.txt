@@ -38,7 +38,6 @@ The reviewer approved the code fixes and asked to restore the Nov 11 AI log exac
 How the output was used:
 Restored the Nov 11 hotel-only entry from origin/develop unchanged. Added a separate entry for payment implementation commit 3932731 and this entry for the documentation follow-up. The live Stripe run, refund-failure/notification tests, and Member 4's FLT-26 refund-hook integration remain open.
 ================================================
-================================================
 Date: 2026-11-16
 Student: Mohamed Reyad Mohamed
 Tool: OpenAI Codex
@@ -49,4 +48,15 @@ Prompt:
 How the output was used:
 Created the final Member 6 follow-up branch from the latest develop. Updated cancellation refund selection to skip charges whose refundable balance is exhausted, added an e2e case proving a previously refunded duplicate charge is not chosen again, and added failure-webhook, refund-failure, and notification assertions. Updated Member 6 traceability and payment docs. Member 4's FLT-26 route wiring and real Stripe test-mode verification remain external follow-ups.
 Verification: typecheck and build passed; payment e2e passed 16/16; full suite passed 33/34 suites (435/436 tests) with one unrelated Member 4 Swagger ECONNRESET, and that suite passed 7/7 on isolated rerun.
+================================================
+Date: 2026-11-16
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: PAY-01, PAY-02, PAY-03, PAY-04, HTL-17, HTL-21
+Prompt:
+Apply the pasted reviewer-requested fixes to Member 6's payment PR only. PR1 is already merged; keep the payment work on its own branch, and prepare the requested fixes for re-review.
+
+How the output was used:
+Added duplicate-payment protection and full refunds for distinct duplicate successes; fixed Cairo/New York hotel calendar-date comparisons; required complete flight passenger details before payment; and added illegal transition tests. Added card-only PaymentIntents, shared FlightBookingsService.assertPayable usage, conditional expired-seat release, policy matchedCount validation, handled canceled/succeeded expired intents, response DTO schemas, contract reference formats, and Member 6's flight cancellation refund hook. Restored this original 2026-11-11 hotel-only entry unchanged.
+Typecheck and build passed; the payment e2e suite passed 14/14 and the hotel-booking suite passed 10/10. The full backend suite passed 32/34 suites (432/434 tests); two unrelated Accounts and Notifications Swagger requests failed with ECONNRESET. Rerunning those two suites together passed 2/2 suites and 34/34 tests. The live Stripe test-mode/CLI flow was not run because the CLI and local test credentials are unavailable; no secret values were accessed. Member 4 still needs to call the exposed FLT-26 refund hook in their route.
 ================================================

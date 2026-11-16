@@ -58,3 +58,24 @@ rule, two cities 25 hours apart for the time zone rule, every filter and sort, a
 The full suite (39 suites, 525 tests) passed, the build succeeded and the endpoints appear in Swagger. Added A-504.
 The code has not been reviewed by me yet.
 ================================================
+================================================
+Date: 2026-11-16
+Student: Eyad Alsayed
+Tool: Claude Code
+Related Requirement: HTL-23, HTL-24, HTL-02, GEN-09, GEN-10, A-49, A-505
+Prompt:
+OK, start PR 4 (reviews). When you get to Member 8's moderation tests, stop before editing their files and show me
+the exact change and why, as a short message I can send to Member 8. (After Member 8 approved:) Include the exact
+change to their moderation tests in a separate commit that says they approved it, run the full suite, finish the
+docs, push and open PR 4.
+How the output was used:
+Claude Code generated ReviewsService and controllers (POST /api/hotel-bookings/:id/review for the owner of a
+Completed reservation, PATCH/DELETE /api/reviews/:id for the author, GET /api/hotels/:id/reviews newest first and
+paginated, the 5 newest reviews on the hotel page), rating recalculation inside the same transaction with a hotel
+version bump, and ReviewModeration (the REVIEW handler for Member 8's registry, registered via ModuleRef to avoid a
+module cycle). It added 18 e2e tests in backend/test/e2e/hotels-reviews.e2e-spec.ts (status checks, validation,
+ownership, parallel duplicate reviews, 6 parallel reviews with an exact average, hidden reviews, Deleted user,
+report/hide/unhide/admin delete). It stopped before touching Member 8's test file and drafted the message and diff;
+after Member 8 approved, it applied exactly that change in a separate commit. Full suite: 40 suites, 544 tests
+passed; build succeeded; endpoints appear in Swagger. Added A-505. The code has not been reviewed by me yet.
+================================================

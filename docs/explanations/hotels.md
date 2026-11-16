@@ -1,4 +1,4 @@
-# Hotels module (Member 5: Eyad)
+# Hotels module (Member 5: Eyad Alsayed)
 
 Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 

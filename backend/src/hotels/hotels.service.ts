@@ -10,13 +10,10 @@ import { City } from '../reference-data/schemas/city.schema';
 import { Country } from '../reference-data/schemas/country.schema';
 import { UploadsService } from '../uploads/uploads.service';
 import { CreateHotelDto, SetHotelPoliciesDto, UpdateHotelDto } from './dto/hotel.dto';
+import { hotelNotFound } from './hotel-errors';
 import { canManageHotel, toRoomView } from './hotel-views';
 import { Hotel, HotelDocument } from './schemas/hotel.schema';
 import { Room } from './schemas/room.schema';
-
-export function hotelNotFound(): NotFoundException {
-  return new NotFoundException({ code: 'HOTEL_NOT_FOUND', message: 'Hotel not found' });
-}
 
 @Injectable()
 export class HotelsService {

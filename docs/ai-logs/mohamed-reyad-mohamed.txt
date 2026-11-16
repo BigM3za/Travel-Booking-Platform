@@ -11,10 +11,10 @@ Created feature/HTL-16-hotel-booking and implemented multi-room hotel holds, own
 the hotel moderator reservations view, scheduled expiry/completion jobs, and Member 6's hotel-booking tests.
 Added e2e cases for atomic holds, rollback, concurrency, ownership, moderator access,
 adult/child occupancy, and expiry releasing inventory. Updated only Member 6's relevant hotel traceability rows.
-The payment implementation from this Member 6 effort is isolated on the follow-up feature/PAY-01-stripe-payments branch; it is not part of the hotel-booking PR. Added five payment e2e tests using in-memory MongoDB and mocked Stripe, including traveller-role enforcement.
-On the payment branch based on the merged develop, typecheck, build and all 5 payment e2e tests passed. The full suite had 33 of 34 suites pass (422 of 423 tests); one unrelated notifications Swagger request got ECONNRESET. Rerunning the notifications suite by itself passed all 8 tests.
-After the hotel review fixes, typecheck and build passed; all 8 hotel-booking e2e tests passed.
-The full test run had 26 of 27 suites pass (293 of 294 tests); one unrelated reference-data Swagger request got ECONNRESET. Rerunning that reference-data suite by itself passed all 13 tests.
+Payment creation, webhook, cancellation and refunds are not part of this PR.
+After the review fixes, typecheck and build passed; all 8 hotel-booking e2e tests passed.
+The full test run had 26 of 27 suites pass (293 of 294 tests); one unrelated reference-data Swagger request got ECONNRESET.
+Rerunning that reference-data suite by itself passed all 13 tests.
  No shared source files or other members' module files were edited.
 ================================================
 Date: 2026-11-16
@@ -22,9 +22,19 @@ Student: Mohamed Reyad Mohamed
 Tool: OpenAI Codex
 Related Requirement: PAY-01, PAY-02, PAY-03, PAY-04, HTL-17, HTL-21
 Prompt:
-Apply the pasted reviewer-requested fixes to Member 6's payment PR only. PR1 is already merged; keep the payment work on its own branch, and prepare the requested fixes for re-review.
+“now lets do the second pr”; “keep in mind already merged pr1”; “look I just merged pr1 I but this project is still the same as the last edits as I just want to make at least 3 pulls so in the code we are still where we left off and started the PRs”.
 
 How the output was used:
-Added duplicate-payment protection and full refunds for distinct duplicate successes; fixed Cairo/New York hotel calendar-date comparisons; required complete flight passenger details before payment; and added illegal transition tests. Added card-only PaymentIntents, shared FlightBookingsService.assertPayable usage, conditional expired-seat release, policy matchedCount validation, handled canceled/succeeded expired intents, response DTO schemas, contract reference formats, and Member 6's flight cancellation refund hook. Restored this original 2026-11-11 hotel-only entry unchanged.
-Typecheck and build passed; the payment e2e suite passed 14/14 and the hotel-booking suite passed 10/10. The full backend suite passed 32/34 suites (432/434 tests); two unrelated Accounts and Notifications Swagger requests failed with ECONNRESET. Rerunning those two suites together passed 2/2 suites and 34/34 tests. The live Stripe test-mode/CLI flow was not run because the CLI and local test credentials are unavailable; no secret values were accessed. Member 4 still needs to call the exposed FLT-26 refund hook in their route.
+Created the payment implementation on feature/PAY-01-stripe-payments: policy acceptance, Stripe PaymentIntents, signed idempotent webhooks, hotel cancellation and refunds, payment/refund records, and Member 6 e2e tests. Kept PR1 merged into develop and isolated payment work in its own PR. Added payment explanation and traceability updates.
+
+================================================
+Date: 2026-11-16
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: PAY-01, PAY-02, PAY-03, PAY-04, HTL-17, HTL-21
+Prompt:
+The reviewer approved the code fixes and asked to restore the Nov 11 AI log exactly, add a separate implementation entry with the actual prompt, list requirement IDs and done/open work in the PR description, then push these documentation-only changes.
+
+How the output was used:
+Restored the Nov 11 hotel-only entry from origin/develop unchanged. Added a separate entry for payment implementation commit 3932731 and this entry for the documentation follow-up. The live Stripe run, refund-failure/notification tests, and Member 4's FLT-26 refund-hook integration remain open.
 ================================================

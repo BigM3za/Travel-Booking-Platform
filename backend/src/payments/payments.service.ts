@@ -110,7 +110,7 @@ export class PaymentsService {
         if (!current) throw new ConflictException({ code: 'BOOKING_NOT_CANCELLABLE', message: 'Reservation state changed; refresh and try again.' });
         let payment: (Payment & { _id: Types.ObjectId }) | null = null;
         if (refundAmount > 0) {
-          payment = await this.payments.findOne({ bookingType: BookingType.HOTEL, bookingId: bookingIdObject, status: PaymentStatus.SUCCEEDED }).sort({ createdAt: -1 }).session(session).lean() as (Payment & { _id: Types.ObjectId }) | null;
+          payment = await this.findRefundablePayment(BookingType.HOTEL, bookingIdObject, refundAmount, session);
           if (!payment) throw new ConflictException({ code: 'SUCCESSFUL_PAYMENT_NOT_FOUND', message: 'The successful payment for this reservation could not be found.' });
           const [refund] = await this.refunds.create([{
             paymentId: payment._id, bookingType: BookingType.HOTEL, bookingId: bookingIdObject, userId: owner,
@@ -150,7 +150,7 @@ export class PaymentsService {
     const userId = new Types.ObjectId(input.userId);
     const booking = await this.flightBookings.findOne({ _id: bookingId, userId, status: BookingStatus.CANCELLED }).session(session).lean();
     if (!booking) throw new ConflictException({ code: 'FLIGHT_BOOKING_NOT_CANCELLED', message: 'Cancel the flight booking before requesting its refund.' });
-    const payment = await this.payments.findOne({ bookingType: BookingType.FLIGHT, bookingId, status: PaymentStatus.SUCCEEDED }).sort({ createdAt: -1 }).session(session).lean() as (Payment & { _id: Types.ObjectId }) | null;
+    const payment = await this.findRefundablePayment(BookingType.FLIGHT, bookingId, amount, session);
     if (!payment) throw new ConflictException({ code: 'SUCCESSFUL_PAYMENT_NOT_FOUND', message: 'The successful payment for this flight booking could not be found.' });
     const [refund] = await this.refunds.create([{
       paymentId: payment._id, bookingType: BookingType.FLIGHT, bookingId, userId,
@@ -384,6 +384,20 @@ export class PaymentsService {
     }], { session });
     await this.notifications.notify({ userId: payment.userId, type: NotificationType.REFUND_CREATED, title: 'Late payment refund', message: 'Your payment arrived after the booking hold expired. The booking was not confirmed and a full refund was requested.', link: { resourceType: 'REFUND', resourceId: refund._id.toString() } }, session);
     return refund._id;
+  }
+
+  /** Choose the newest successful charge with enough unrefunded balance for this cancellation. */
+  private async findRefundablePayment(type: BookingType, bookingId: Types.ObjectId, amount: number, session: ClientSession): Promise<(Payment & { _id: Types.ObjectId }) | null> {
+    const successful = await this.payments.find({ bookingType: type, bookingId, status: PaymentStatus.SUCCEEDED }).sort({ createdAt: -1 }).session(session).lean() as (Payment & { _id: Types.ObjectId })[];
+    for (const payment of successful) {
+      const prior = await this.refunds.aggregate<{ total: number }>([
+        { $match: { paymentId: payment._id, status: { $in: [RefundStatus.PENDING, RefundStatus.REFUNDED] } } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]).session(session);
+      const alreadyRefunded = prior[0]?.total ?? 0;
+      if (payment.amount - alreadyRefunded + 0.001 >= amount) return payment;
+    }
+    return null;
   }
 
   private async createLateRefundForExpiredPayment(payment: Payment & { _id: Types.ObjectId }): Promise<Types.ObjectId | undefined> {

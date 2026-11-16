@@ -38,3 +38,15 @@ The reviewer approved the code fixes and asked to restore the Nov 11 AI log exac
 How the output was used:
 Restored the Nov 11 hotel-only entry from origin/develop unchanged. Added a separate entry for payment implementation commit 3932731 and this entry for the documentation follow-up. The live Stripe run, refund-failure/notification tests, and Member 4's FLT-26 refund-hook integration remain open.
 ================================================
+================================================
+Date: 2026-11-16
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: PAY-01, PAY-03, HTL-17, HTL-21
+Prompt:
+“finally merged now lets finish this project to make the final pr” and the reviewer follow-up requesting the AI-log correction, final requirement status, and Member 6 remaining follow-ups.
+
+How the output was used:
+Created the final Member 6 follow-up branch from the latest develop. Updated cancellation refund selection to skip charges whose refundable balance is exhausted, added an e2e case proving a previously refunded duplicate charge is not chosen again, and added failure-webhook, refund-failure, and notification assertions. Updated Member 6 traceability and payment docs. Member 4's FLT-26 route wiring and real Stripe test-mode verification remain external follow-ups.
+Verification: typecheck and build passed; payment e2e passed 16/16; full suite passed 33/34 suites (435/436 tests) with one unrelated Member 4 Swagger ECONNRESET, and that suite passed 7/7 on isolated rerun.
+================================================

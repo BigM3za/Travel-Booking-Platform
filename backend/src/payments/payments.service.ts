@@ -1,4 +1,13 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  forwardRef,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -51,6 +60,7 @@ export class PaymentsService {
     private readonly config: ConfigService<AppEnv, true>,
     private readonly inventory: CabinInventoryService,
     private readonly notifications: NotificationsService,
+    @Inject(forwardRef(() => FlightBookingsService))
     private readonly flightBookingService: FlightBookingsService,
   ) {}
 

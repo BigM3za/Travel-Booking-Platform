@@ -38,21 +38,18 @@ describe('FlightBookingsService payability guard', () => {
     expect((error as ConflictException).getResponse()).toMatchObject({ code: 'HOLD_EXPIRED' });
   });
 
-  it.each([BookingStatus.CONFIRMED, BookingStatus.CANCELLED])(
-    'rejects a %s booking as not payable',
-    (status) => {
-      const error = capture(() =>
-        makeService().assertPayable({
-          status,
-          expiresAt: new Date(Date.now() + 60_000),
-        }),
-      );
+  it.each([BookingStatus.CONFIRMED, BookingStatus.CANCELLED])('rejects a %s booking as not payable', (status) => {
+    const error = capture(() =>
+      makeService().assertPayable({
+        status,
+        expiresAt: new Date(Date.now() + 60_000),
+      }),
+    );
 
-      expect(error).toBeInstanceOf(ConflictException);
-      expect((error as ConflictException).getStatus()).toBe(409);
-      expect((error as ConflictException).getResponse()).toMatchObject({ code: 'BOOKING_NOT_PAYABLE' });
-    },
-  );
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getStatus()).toBe(409);
+    expect((error as ConflictException).getResponse()).toMatchObject({ code: 'BOOKING_NOT_PAYABLE' });
+  });
 });
 
 describe('FlightBookingsService completion', () => {
@@ -61,6 +58,7 @@ describe('FlightBookingsService completion', () => {
     const updateMany = jest.fn().mockResolvedValue({ modifiedCount: 1 });
     const service = new FlightBookingsService(
       { updateMany } as unknown as Model<FlightBookingDocument>,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,
@@ -95,9 +93,11 @@ describe('FlightBookingsService moderator CSV', () => {
 describe('FlightBookingsService local booking times (GEN-06)', () => {
   it('formats local times in different airport zones, including daylight saving time', () => {
     const service = makeService();
-    const localTime = (service as unknown as {
-      localTime: (date: Date, airportCode: string, timezones: Map<string, string>) => string | null;
-    }).localTime;
+    const localTime = (
+      service as unknown as {
+        localTime: (date: Date, airportCode: string, timezones: Map<string, string>) => string | null;
+      }
+    ).localTime;
     const timezones = new Map([
       ['CAI', 'Africa/Cairo'],
       ['JFK', 'America/New_York'],
@@ -113,6 +113,7 @@ describe('FlightBookingsService local booking times (GEN-06)', () => {
 function makeService(): FlightBookingsService {
   return new FlightBookingsService(
     {} as Model<FlightBookingDocument>,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,

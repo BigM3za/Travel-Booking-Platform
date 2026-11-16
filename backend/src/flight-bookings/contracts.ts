@@ -16,4 +16,5 @@ export const FLIGHT_BOOKING_CONTRACT = {
   },
   states: BookingStatus,
   expiryReasons: ExpiryReason,
+  providerCancellation: 'cancelBookingsForFlight',
 } as const;

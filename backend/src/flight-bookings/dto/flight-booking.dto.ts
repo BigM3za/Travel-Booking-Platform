@@ -4,17 +4,21 @@ import {
   ArrayMinSize,
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
   IsIn,
   IsMongoId,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
+  ValidateIf,
 } from 'class-validator';
 import { ListQueryDto } from '../../common/dto/list-query.dto';
 import { BookingStatus, CabinClass, PassengerType, TripType } from '../../common/enums';
@@ -140,6 +144,65 @@ export class BookingIdParamDto {
   @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
   @IsMongoId()
   id: string;
+}
+
+export class CancelFlightBookingDto {
+  @ApiProperty({
+    description: 'Send false to preview the refund, then confirm with the exact preview amount and percent.',
+    example: false,
+  })
+  @IsBoolean()
+  confirm: boolean;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    example: 100,
+    description: 'Required on confirmation; must match the preview amount.',
+  })
+  @ValidateIf((dto: CancelFlightBookingDto) => dto.confirm)
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  expectedRefundAmount?: number;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 100,
+    example: 50,
+    description: 'Required on confirmation; must match the preview percent.',
+  })
+  @ValidateIf((dto: CancelFlightBookingDto) => dto.confirm)
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  expectedRefundPercent?: number;
+}
+
+export class FlightBookingCancellationResponseDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  bookingId: string;
+
+  @ApiProperty({ enum: BookingStatus, example: BookingStatus.CONFIRMED })
+  status: BookingStatus;
+
+  @ApiProperty({ example: false, description: 'True when cancellation still requires explicit confirmation.' })
+  confirmationRequired: boolean;
+
+  @ApiProperty({ example: 75 })
+  refundPercent: number;
+
+  @ApiProperty({ example: 315.5 })
+  refundAmount: number;
+
+  @ApiProperty({ example: 'USD' })
+  currency: string;
+
+  @ApiPropertyOptional({ example: 10 })
+  daysBefore?: number;
+
+  @ApiPropertyOptional({ example: '665f1c2a8b7e4f0012345680' })
+  refundId?: string;
 }
 
 export class FlightBookingSegmentSummaryDto {

@@ -8,7 +8,9 @@ import { COOKIE_AUTH } from '../app.setup';
 import { ApiPaginatedResponse, ApiStandardErrors } from '../common/swagger/decorators';
 import {
   BookingIdParamDto,
+  CancelFlightBookingDto,
   CompleteFlightBookingDto,
+  FlightBookingCancellationResponseDto,
   FlightBookingDetailDto,
   FlightBookingHoldResponseDto,
   FlightBookingListItemDto,
@@ -16,7 +18,10 @@ import {
   HoldFlightBookingDto,
 } from './dto/flight-booking.dto';
 import { FlightBookingsService } from './flight-bookings.service';
-import { FlightModeratorBookingListQueryDto, FlightModeratorBookingsResponseDto } from './dto/flight-moderator-booking.dto';
+import {
+  FlightModeratorBookingListQueryDto,
+  FlightModeratorBookingsResponseDto,
+} from './dto/flight-moderator-booking.dto';
 
 @ApiTags('Flight bookings')
 @ApiCookieAuth(COOKIE_AUTH)
@@ -45,10 +50,7 @@ export class FlightBookingsController {
   })
   @ApiOkResponse({ type: FlightBookingDetailDto })
   @ApiStandardErrors(400, 401, 403, 404, 409)
-  addPassengers(
-    @CurrentUser() user: AuthUser,
-    @Body() dto: CompleteFlightBookingDto,
-  ) {
+  addPassengers(@CurrentUser() user: AuthUser, @Body() dto: CompleteFlightBookingDto) {
     return this.flightBookings.addPassengers(user.id, dto);
   }
 
@@ -75,6 +77,38 @@ export class FlightBookingsController {
   get(@CurrentUser() user: AuthUser, @Param() params: BookingIdParamDto) {
     return this.flightBookings.getForUser(user.id, params.id);
   }
+
+  @Get(':id/e-ticket')
+  @Roles(Role.USER)
+  @ApiOperation({
+    summary: 'FLT-23: Download my flight e-ticket',
+    description: 'Returns a PDF ticket for a confirmed or completed booking, with local and UTC flight times.',
+  })
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ description: 'PDF e-ticket.', schema: { type: 'string', format: 'binary' } })
+  @ApiStandardErrors(400, 401, 403, 404, 409)
+  async eTicket(@CurrentUser() user: AuthUser, @Param() params: BookingIdParamDto, @Res() response: Response) {
+    const ticket = await this.flightBookings.getETicketForUser(user.id, params.id);
+    response
+      .status(HttpStatus.OK)
+      .setHeader('Content-Type', 'application/pdf')
+      .setHeader('Content-Disposition', `attachment; filename="${ticket.filename}"`)
+      .send(ticket.content);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @Roles(Role.USER)
+  @ApiOperation({
+    summary: 'FLT-26: Preview or confirm my flight booking cancellation',
+    description:
+      'Preview with confirm=false. Confirm with confirm=true and the exact refund amount and percent from the preview.',
+  })
+  @ApiOkResponse({ type: FlightBookingCancellationResponseDto })
+  @ApiStandardErrors(400, 401, 403, 404, 409)
+  cancel(@CurrentUser() user: AuthUser, @Param() params: BookingIdParamDto, @Body() dto: CancelFlightBookingDto) {
+    return this.flightBookings.cancelForUser(user.id, params.id, dto);
+  }
 }
 
 @ApiTags('Flight bookings')
@@ -87,7 +121,8 @@ export class FlightReservationsController {
   @Roles(Role.AIRLINE_MODERATOR)
   @ApiOperation({
     summary: 'FLT-29: View flight bookings',
-    description: 'Lists confirmed, completed and cancelled bookings for a flight owned by the assigned airline moderator.',
+    description:
+      'Lists confirmed, completed and cancelled bookings for a flight owned by the assigned airline moderator.',
   })
   @ApiOkResponse({ type: FlightModeratorBookingsResponseDto })
   @ApiStandardErrors(400, 401, 403, 404)

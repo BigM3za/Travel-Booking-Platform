@@ -1,7 +1,7 @@
 // Owner: Member 5. HTL-03, HTL-05, HTL-06: request and response DTOs for rooms.
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -39,7 +39,7 @@ export class CreateRoomDto {
   pricePerNight: number;
 }
 
-/** HTL-05: edit beds, occupancy and price. Price changes never touch existing reservations. */
+/** HTL-05: edit beds, occupancy and price (existing reservations keep their price). HTL-06: deactivate or reactivate. */
 export class UpdateRoomDto {
   @ApiPropertyOptional({ example: 2, minimum: 1 })
   @IsOptional()
@@ -61,6 +61,15 @@ export class UpdateRoomDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
   pricePerNight?: number;
+
+  @ApiPropertyOptional({
+    example: false,
+    description:
+      "HTL-06: false deactivates the room (excluded from search, can't be booked). Refused with 409 while it has a Confirmed or Pending Payment reservation from today on. true reactivates it.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }
 
 export class AvailabilityRangeDto {

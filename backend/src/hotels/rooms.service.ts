@@ -1,27 +1,26 @@
-// Owner: Member 5. HTL-03 add a room, HTL-05 edit a room.
-// (Availability ranges, blocks, deactivation and deletion: HTL-04, HTL-05, HTL-06.)
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+// Owner: Member 5. HTL-03 add a room, HTL-05 edit a room, HTL-06 deactivate or delete a room.
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { RoomNightKind } from '../common/enums';
+import { dateOnlyToUtc, todayIn } from '../common/time';
+import { HotelBooking } from '../hotel-bookings/schemas/hotel-booking.schema';
+import { City } from '../reference-data/schemas/city.schema';
 import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
-import { toRoomView } from './hotel-views';
-import { hotelNotFound } from './hotels.service';
+import { activeClaimFilter, hotelNotFound, isDuplicateKey, roomNotFound } from './hotel-errors';
+import { toDateOnly, toRoomView } from './hotel-views';
 import { Hotel } from './schemas/hotel.schema';
-import { Room, RoomDocument } from './schemas/room.schema';
-
-export function roomNotFound(): NotFoundException {
-  return new NotFoundException({ code: 'ROOM_NOT_FOUND', message: 'Room not found in this hotel' });
-}
-
-function isDuplicateKey(error: unknown): boolean {
-  return (error as { code?: unknown })?.code === 11000;
-}
+import { RoomNight } from './schemas/room-night.schema';
+import { Room } from './schemas/room.schema';
 
 @Injectable()
 export class RoomsService {
   constructor(
     @InjectModel(Hotel.name) private readonly hotels: Model<Hotel>,
     @InjectModel(Room.name) private readonly rooms: Model<Room>,
+    @InjectModel(RoomNight.name) private readonly nights: Model<RoomNight>,
+    @InjectModel(HotelBooking.name) private readonly bookings: Model<HotelBooking>,
+    @InjectModel(City.name) private readonly cities: Model<City>,
   ) {}
 
   /** HTL-03: room name unique within the hotel (unique index on hotelId + name gives 409). */
@@ -38,7 +37,13 @@ export class RoomsService {
       });
       return toRoomView(room.toObject());
     } catch (error) {
-      if (isDuplicateKey(error)) throw this.nameTaken(dto.name);
+      if (isDuplicateKey(error)) {
+        throw new ConflictException({
+          code: 'ROOM_NAME_TAKEN',
+          message: `A room named "${dto.name}" already exists in this hotel`,
+          details: [{ field: 'name', messages: ['already exists in this hotel'] }],
+        });
+      }
       throw error;
     }
   }
@@ -46,47 +51,66 @@ export class RoomsService {
   /**
    * HTL-05: edit beds, occupancy and price. Reservations copy the price at hold time (HotelBooking.rooms[].pricePerNight),
    * so a price change never touches an existing reservation (A-27).
+   * HTL-06: isActive false deactivates the room. Refused (409) while it has a Confirmed or unexpired Pending Payment
+   * reservation from today onwards. isActive true reactivates it.
    */
   async update(hotelId: string, roomId: string, dto: UpdateRoomDto) {
     const changes: Partial<Room> = {};
     if (dto.beds !== undefined) changes.beds = dto.beds;
     if (dto.maxOccupancy !== undefined) changes.maxOccupancy = dto.maxOccupancy;
     if (dto.pricePerNight !== undefined) changes.pricePerNight = dto.pricePerNight;
+    if (dto.isActive !== undefined) changes.isActive = dto.isActive;
     if (Object.keys(changes).length === 0) {
       throw new BadRequestException({ code: 'NOTHING_TO_UPDATE', message: 'Send at least one field to change' });
     }
-    const room = await this.rooms.findOneAndUpdate(
-      this.roomFilter(hotelId, roomId),
-      { $set: changes },
-      { returnDocument: 'after', runValidators: true },
-    );
-    if (!room) throw await this.missing(hotelId);
-    return toRoomView(room.toObject());
-  }
-
-  /** The room, only if it belongs to this hotel. */
-  async findInHotel(hotelId: string, roomId: string): Promise<RoomDocument> {
-    const room = await this.rooms.findOne(this.roomFilter(hotelId, roomId));
-    if (!room) throw await this.missing(hotelId);
-    return room;
-  }
-
-  protected roomFilter(hotelId: string, roomId: string) {
-    if (!Types.ObjectId.isValid(roomId)) {
-      throw new BadRequestException({ code: 'INVALID_ID', message: 'Invalid value for roomId' });
+    const hotel = await this.hotels.findById(hotelId).lean();
+    if (!hotel) throw hotelNotFound();
+    const filter = { _id: new Types.ObjectId(roomId), hotelId: hotel._id };
+    if (dto.isActive === false) {
+      const today = dateOnlyToUtc(todayIn((await this.cities.findById(hotel.cityId).lean())?.timezone ?? 'UTC'));
+      const taken = await this.nights
+        .findOne({ roomId: filter._id, date: { $gte: today }, ...activeClaimFilter(new Date()) })
+        .sort({ date: 1 })
+        .lean();
+      if (taken) {
+        throw new ConflictException({
+          code: 'ROOM_HAS_RESERVATIONS',
+          message: `The room can't be deactivated: it has a Confirmed or Pending Payment reservation on ${toDateOnly(taken.date)}`,
+        });
+      }
     }
-    return { _id: new Types.ObjectId(roomId), hotelId: new Types.ObjectId(hotelId) };
+    const room = await this.rooms.findOneAndUpdate(
+      filter,
+      { $set: changes },
+      { returnDocument: 'after', runValidators: true, lean: true },
+    );
+    if (!room) throw roomNotFound();
+    return toRoomView(room);
   }
 
-  protected async missing(hotelId: string): Promise<NotFoundException> {
-    return (await this.hotels.exists({ _id: hotelId })) ? roomNotFound() : hotelNotFound();
-  }
-
-  private nameTaken(name: string): ConflictException {
-    return new ConflictException({
-      code: 'ROOM_NAME_TAKEN',
-      message: `A room named "${name}" already exists in this hotel`,
-      details: [{ field: 'name', messages: ['already exists in this hotel'] }],
-    });
+  /**
+   * HTL-06, A-25: delete only a room that was never part of any reservation, in any state. Its blocks go with it.
+   * Otherwise 409: deactivate it instead, which keeps booking history intact.
+   */
+  async remove(hotelId: string, roomId: string): Promise<void> {
+    if (!(await this.hotels.exists({ _id: hotelId }))) throw hotelNotFound();
+    const id = new Types.ObjectId(roomId);
+    const room = await this.rooms.findOne({ _id: id, hotelId: new Types.ObjectId(hotelId) }).lean();
+    if (!room) throw roomNotFound();
+    if (await this.bookings.exists({ 'rooms.roomId': id })) {
+      throw new ConflictException({
+        code: 'ROOM_HAS_BEEN_RESERVED',
+        message: 'This room has been part of a reservation, so it can only be deactivated (PATCH with isActive: false)',
+      });
+    }
+    const session = await this.rooms.db.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.rooms.deleteOne({ _id: id }, { session });
+        await this.nights.deleteMany({ roomId: id, kind: RoomNightKind.BLOCKED }, { session });
+      });
+    } finally {
+      await session.endSession();
+    }
   }
 }

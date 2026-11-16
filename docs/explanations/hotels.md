@@ -1,0 +1,58 @@
+# Hotels module (Member 5: Eyad)
+
+Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
+
+| PR | Requirements | Status |
+|---|---|---|
+| 1. Hotel profile | HTL-01, HTL-02 (profile part), HTL-03, HTL-05 (room fields), HTL-09, HTL-10 | Done |
+| 2. Rooms availability | HTL-04, HTL-05 (availability), HTL-06, HTL-08 | To come |
+| 3. Hotel search | HTL-11, HTL-12, HTL-15, HTL-02 (available rooms), ITN-25 | To come |
+| 4. Reviews | HTL-23, HTL-24, review moderation (GEN-10) | To come |
+
+## How it works
+- **Hotels** (`hotels.controller.ts`, `hotels.service.ts`):
+  - An admin creates a hotel: name, address, city and country, description, star class 1-5 and amenities.
+  - The city and country must exist in the seeded reference data, and the city must be in that country.
+  - From then on, only the hotel moderator assigned to that hotel can change it: the profile, up to 5 photos, and the policies.
+- **Policies** (`PUT /api/hotels/:id/policies`):
+  - Standard check-in and check-out times as `HH:mm` (hotel local time).
+  - A list of refund tiers: "cancel at least N days before check-in and get P% back". Each N is used once.
+  - The policy is embedded in the hotel. Member 6 copies it onto each reservation when it is held, so changing it later never changes an existing booking.
+- **Rooms** (`rooms.controller.ts`, `rooms.service.ts`):
+  - Each room is its own document in `rooms`, with a name unique within its hotel, type, beds, max occupancy (≥ 1) and price per night (> 0).
+  - A new room can't be booked until it has availability dates (A-24).
+- **Hotel page** (`GET /api/hotels/:id`): public. It shows the profile, photos, amenities, policies, average rating and rooms.
+  - A hotel deactivated by an admin (ACC-15) is a 404 for the public. Admins and its moderator still see it (A-500).
+- **Who uses this module:**
+  - Member 2 calls `HotelsService.setActive()` to deactivate and reactivate hotels.
+  - Member 6 reads the Hotel, Room and RoomNight models to hold, pay for and cancel reservations.
+
+## Key design decisions
+1. **Access is checked on the server, with the shared guards.**
+   - `@Roles(Role.HOTEL_MODERATOR)` checks the role.
+   - `@AssignedProvider(ProviderType.HOTEL)` checks that the `:id` in the URL is the moderator's own hotel. Otherwise the answer is 403 `PROVIDER_NOT_ASSIGNED`.
+   - Admins create hotels but don't edit them (A-501), like airlines.
+2. **Photos are embedded and the 5-photo limit is atomic.** The photo is added with one conditional update: "push only if `images[4]` doesn't exist yet". Two parallel uploads can never make a 6th photo; the test fires 6 uploads at once on a hotel with 3 photos and exactly 2 succeed. A rejected upload deletes its file, so nothing is left on disk.
+3. **Rooms are a separate collection.** Rooms are created, edited, deactivated and booked on their own, and reservations point at them by id. Uniqueness of the room name is a database unique index on (hotelId, name), so it also holds under concurrency (409 `ROOM_NAME_TAKEN`).
+4. **Price edits don't touch reservations.** A reservation stores the price per night it was made at. The test makes a hold at $100, changes the price to $300, and checks that the booking still says $100 × 2 nights = $200.
+5. **No module cycle.** AccountsModule, PaymentsModule and HotelBookingsModule import HotelsModule, so HotelsModule never imports them back. City and Country are registered here with `forFeature` and only read.
+6. **Malformed ids are 400, not 500.** Route params are validated with `@IsMongoId()` DTOs.
+
+## Likely TA questions
+**Q1. How do you stop a hotel moderator from editing another hotel?**
+Every write endpoint has `@Roles(HOTEL_MODERATOR)` and `@AssignedProvider(HOTEL)`. The guard compares the hotel id in the URL with the hotel saved on the moderator's account (`moderatorAssignment.providerId`). If they differ, the answer is 403 `PROVIDER_NOT_ASSIGNED`. Rooms are always looked up with both `_id` and `hotelId`, so a moderator can't reach another hotel's room through their own hotel's URL (404).
+
+**Q2. How is "at most 5 photos" enforced, even with two uploads at the same time?**
+The upload is saved with `findOneAndUpdate({ _id, 'images.4': { $exists: false } }, { $push: ... })`. MongoDB applies that update atomically, so it only succeeds while there are fewer than 5 photos. If it fails, the uploaded file is deleted and the answer is 409 `IMAGE_LIMIT_REACHED`. A test fires 6 parallel uploads at a hotel with 3 photos: exactly 2 succeed and the hotel ends with 5.
+
+**Q3. If the moderator changes the room price, what happens to existing bookings?**
+Nothing. Each reservation copies the room's price per night (and the hotel's policies) when it is created. Totals and refunds use that copy. The e2e test proves it.
+
+**Q4. How do the cancellation tiers work?**
+Each tier is "N days before check-in → P% refund", with N a whole number ≥ 0 used only once and P from 0 to 100. When a guest cancels, the refund uses the tier with the highest N that is still ≤ the days left before check-in; if none applies, the refund is 0% (same rule as FLT-09, A-22). Tiers are stored highest N first. An empty list means no refund.
+
+**Q5. Why validate city and country against the reference data?**
+Search filters hotels by city or country, and the hotel's "today" comes from its city's time zone (A-02). A free-text city would break both. So `cityId` must be a seeded city, `countryCode` a seeded country, and the city must be in that country (400 `INVALID_LOCATION`).
+
+**Q6. What happens to a hotel that an admin deactivates?**
+Member 2's endpoint calls `HotelsService.setActive(id, false)`. The public hotel page then answers 404 and search leaves the hotel out. Its moderator and admins can still open it, and existing confirmed bookings stay valid.

@@ -5,7 +5,7 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 | PR | Requirements | Status |
 |---|---|---|
 | 1. Hotel profile | HTL-01, HTL-02 (profile part), HTL-03, HTL-05 (room fields), HTL-09, HTL-10 | Done |
-| 2. Rooms availability | HTL-04, HTL-05 (availability), HTL-06, HTL-08 | To come |
+| 2. Rooms availability | HTL-04, HTL-05 (availability), HTL-06, HTL-08 | Done |
 | 3. Hotel search | HTL-11, HTL-12, HTL-15, HTL-02 (available rooms), ITN-25 | To come |
 | 4. Reviews | HTL-23, HTL-24, review moderation (GEN-10) | To come |
 
@@ -21,6 +21,14 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 - **Rooms** (`rooms.controller.ts`, `rooms.service.ts`):
   - Each room is its own document in `rooms`, with a name unique within its hotel, type, beds, max occupancy (≥ 1) and price per night (> 0).
   - A new room can't be booked until it has availability dates (A-24).
+- **Availability** (`room-availability.service.ts`):
+  - **Bookable ranges (HTL-04)** are stored on the room as half-open ranges `[startDate, endDate)`: `startDate` is the first bookable night and `endDate` is the day after the last one, like check-in and check-out. They must not overlap. Ranges that touch are merged into one (A-502).
+  - **Editing or removing a range (HTL-05)** is refused if a night that stops being bookable has a Confirmed or Pending Payment reservation.
+  - **Blocking (HTL-06)** writes one `BLOCKED` document per night into `room_nights`, the same collection Member 6 uses for held and booked nights. Unblocking deletes them by their `blockId`.
+  - **The status view (HTL-08)** shows each night of each room as AVAILABLE, BOOKED (with the reservation reference, or the id of an unpaid hold) or BLOCKED (a moderator block, or `NOT_OPEN` outside every range) (A-48).
+- **Deactivating and deleting rooms** (`rooms.service.ts`, HTL-06):
+  - Deactivating is refused while the room has an upcoming Confirmed or Pending Payment night.
+  - Deleting is allowed only if the room was never part of any reservation (A-25); otherwise the moderator deactivates it.
 - **Hotel page** (`GET /api/hotels/:id`): public. It shows the profile, photos, amenities, policies, average rating and rooms.
   - A hotel deactivated by an admin (ACC-15) is a 404 for the public. Admins and its moderator still see it (A-500).
 - **Who uses this module:**
@@ -36,7 +44,13 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 3. **Rooms are a separate collection.** Rooms are created, edited, deactivated and booked on their own, and reservations point at them by id. Uniqueness of the room name is a database unique index on (hotelId, name), so it also holds under concurrency (409 `ROOM_NAME_TAKEN`).
 4. **Price edits don't touch reservations.** A reservation stores the price per night it was made at. The test makes a hold at $100, changes the price to $300, and checks that the booking still says $100 × 2 nights = $200.
 5. **No module cycle.** AccountsModule, PaymentsModule and HotelBookingsModule import HotelsModule, so HotelsModule never imports them back. City and Country are registered here with `forFeature` and only read.
-6. **Malformed ids are 400, not 500.** Route params are validated with `@IsMongoId()` DTOs.
+6. **One night = one document, and the database guarantees no double claim (A-45).**
+   - `room_nights` has a unique index on (roomId, date). A block inserts all its nights in one transaction.
+   - If any night is already held, booked or blocked, the insert hits a duplicate key, the whole block rolls back and the answer is 409 `DATES_NOT_FREE`.
+   - The same index decides races between a block and a guest's hold: tests send a block and two holds for the same night at once, and exactly one wins.
+7. **Range edits use an optimistic version check.** The new list of ranges is saved only if the room's version hasn't changed since it was read; otherwise it is re-checked against the new list. Three parallel overlapping ranges therefore end with exactly one saved.
+8. **Expired holds don't count.** A HELD night whose `expiresAt` has passed is free for blocking, removing availability, deactivating and the status view, even before Member 6's expiry job deletes it.
+9. **Malformed ids are 400, not 500.** Route params are validated with `@IsMongoId()` DTOs.
 
 ## Likely TA questions
 **Q1. How do you stop a hotel moderator from editing another hotel?**
@@ -56,3 +70,9 @@ Search filters hotels by city or country, and the hotel's "today" comes from its
 
 **Q6. What happens to a hotel that an admin deactivates?**
 Member 2's endpoint calls `HotelsService.setActive(id, false)`. The public hotel page then answers 404 and search leaves the hotel out. Its moderator and admins can still open it, and existing confirmed bookings stay valid.
+
+**Q7. How do you make sure a block never overlaps a reservation, even if a guest books at the same moment?**
+Held, booked and blocked nights all live in `room_nights`, one document per room per night, with a unique index on (roomId, date). A block inserts its nights in a transaction. If a guest already holds one of them, the duplicate key error rolls back the whole block (409). If both happen at the same moment, the database lets exactly one of them insert that night. The test fires a block and two holds together and checks that exactly one succeeds and the night has exactly one document.
+
+**Q8. Why can a room with an expired booking not be deleted?**
+HTL-06 says delete only rooms that were "never reserved". We read that as any reservation in any state, including expired or cancelled ones (A-25). Bookings keep a reference to the room for their history and receipts, so deleting the room would break them. The moderator deactivates it instead, which hides it from search but keeps the history.

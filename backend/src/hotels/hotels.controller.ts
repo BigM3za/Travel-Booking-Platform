@@ -1,6 +1,18 @@
 /// <reference types="multer" />
 // Owner: Member 5. HTL-01 hotel profile and photos, HTL-02 hotel details, HTL-09/HTL-10 policies.
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, UploadedFile, UseInterceptors } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { AssignedProvider, CurrentUser, Roles } from '../accounts/decorators/access.decorators';
 import { COOKIE_AUTH } from '../app.setup';
@@ -9,10 +21,12 @@ import { Public } from '../common/decorators/public.decorator';
 import { ProviderType, Role } from '../common/enums';
 import { ApiStandardErrors } from '../common/swagger/decorators';
 import { ApiImageUpload, ImageUploadInterceptor } from '../uploads/image-upload';
+import { HotelStatusViewDto, RoomStatusQueryDto } from './dto/availability.dto';
 import { CreateHotelDto, HotelDto, SetHotelPoliciesDto, UpdateHotelDto } from './dto/hotel.dto';
 import { HotelIdParamDto, HotelImageParamsDto } from './dto/params.dto';
 import { RoomDto } from './dto/room.dto';
 import { HotelsService } from './hotels.service';
+import { RoomAvailabilityService } from './room-availability.service';
 
 class HotelDetailsDto extends HotelDto {
   @ApiProperty({
@@ -25,7 +39,10 @@ class HotelDetailsDto extends HotelDto {
 @ApiTags('Hotels')
 @Controller('hotels')
 export class HotelsController {
-  constructor(private readonly hotels: HotelsService) {}
+  constructor(
+    private readonly hotels: HotelsService,
+    private readonly availability: RoomAvailabilityService,
+  ) {}
 
   @Post()
   @Roles(Role.ADMIN)
@@ -109,5 +126,20 @@ export class HotelsController {
   @ApiStandardErrors(400, 401, 403, 404)
   setPolicies(@Param() { id }: HotelIdParamDto, @Body() dto: SetHotelPoliciesDto) {
     return this.hotels.setPolicies(id, dto);
+  }
+
+  @Get(':id/availability')
+  @Roles(Role.HOTEL_MODERATOR)
+  @AssignedProvider(ProviderType.HOTEL)
+  @ApiCookieAuth(COOKIE_AUTH)
+  @ApiOperation({
+    summary: 'HTL-08: Room status for a date range (assigned moderator)',
+    description:
+      'For each room and each night in [from, to) (at most 62 nights): AVAILABLE; BOOKED with the reservation reference (a Pending Payment hold has no reference yet, so it shows its bookingId and bookingStatus); or BLOCKED with reason BLOCKED_RANGE (a moderator block) or NOT_OPEN (outside every availability range) (A-48). Deactivated rooms are included with isActive false.',
+  })
+  @ApiOkResponse({ type: HotelStatusViewDto })
+  @ApiStandardErrors(400, 401, 403, 404)
+  statusView(@Param() { id }: HotelIdParamDto, @Query() query: RoomStatusQueryDto) {
+    return this.availability.statusView(id, query);
   }
 }

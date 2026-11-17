@@ -44,7 +44,8 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 ## Status
 
 - PR 1 (feature/HTL-01-hotel-profile): HTL-01, HTL-02 (profile), HTL-03, HTL-05 (room fields), HTL-09, HTL-10 done.
-- Next: availability (HTL-04, HTL-05, HTL-06, HTL-08), search (HTL-11, HTL-12, HTL-15, ITN-25), reviews (HTL-23, HTL-24).
+- PR 2 (feature/HTL-03-rooms-availability): HTL-04, HTL-05 (availability), HTL-06, HTL-08 done.
+- Next: search (HTL-11, HTL-12, HTL-15, ITN-25), reviews (HTL-23, HTL-24).
 - How it works and design decisions: [docs/explanations/hotels.md](../../../docs/explanations/hotels.md).
 
 ## Notes

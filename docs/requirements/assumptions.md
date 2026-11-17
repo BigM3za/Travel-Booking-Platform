@@ -917,3 +917,19 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - These checks can't fully close a race with Member 6's hold, which reads the room's ranges and `isActive` before its transaction. Blocks and holds can't race, because both claim `room_nights` and the unique index lets exactly one win.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** proposed
+
+### A-504: Hotel search details
+- **Sources:** HTL-11, HTL-12, HTL-15, HTL-02, ITN-25, A-02, A-26
+- **Ambiguity:** HTL-12 filters on "the price of the cheapest qualifying room" without defining "qualifying". The requirements also don't say how "check-in not in the past" applies to a country with several time zones, how rooms relate to guests, or how to pick a city group for ITN-25.
+- **Interpretation:**
+  - **Qualifying room:** a free room qualifies if it can be one of the requested rooms in a combination that fits the guests: its max occupancy plus the largest (rooms − 1) other free rooms is at least the guest count. With rooms = 1, that is a free room big enough for all guests. The search result's `pricePerNight` is the cheapest qualifying room's price, and minPrice/maxPrice (inclusive) apply to it.
+  - **Rooms and guests:** each room needs at least one guest (as in Member 6's booking), so `guests` must be at least `rooms` (400 `TOO_FEW_GUESTS`). `rooms` defaults to 1.
+  - **Location:** search uses `cityId` or `countryCode`, not both (400 `ONE_LOCATION_ONLY`). Both must exist in the reference data (400 `INVALID_LOCATION`).
+  - **"Today":**
+    - For a city search, check-in before today in that city's time zone is 400 `CHECK_IN_IN_PAST`.
+    - For a country search, the 400 is returned only if check-in is past in every city of the country. Otherwise, cities where it is already past are left out of the results.
+  - **Sort:** `price` (default) or `rating`, with `-` for descending. Unrated hotels are always last when sorting by rating. Ties are broken by price, then id. Results are paginated (`page`, `limit`).
+  - **Available rooms:** `GET /api/hotels/:id/rooms/available` and the hotel page's `availableRooms` return every free room, cheapest first, as a plain list (a hotel's rooms are few, and all are needed to choose). `totalPrice` = price per night × nights, rounded to cents.
+  - **ITN-25:** the caller picks `group`, the 1-based position in the itinerary's `cityGroups` (as returned by `GET /api/itineraries/:id`). Check-in is the group's first date, and check-out is the day after its last date. Only the itinerary owner (role USER) can use it. Another user's itinerary is 404, like Member 7's endpoints.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed

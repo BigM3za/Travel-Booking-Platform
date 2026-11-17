@@ -1,5 +1,6 @@
 /// <reference types="multer" />
-// Owner: Member 5. HTL-01 hotel profile and photos, HTL-02 hotel details, HTL-09/HTL-10 policies.
+// Owner: Member 5. HTL-01 hotel profile and photos, HTL-02 hotel details, HTL-09/HTL-10 policies,
+// HTL-11/HTL-12 search, HTL-15 available rooms, HTL-08 room status view.
 import {
   Body,
   Controller,
@@ -19,12 +20,21 @@ import { COOKIE_AUTH } from '../app.setup';
 import type { AuthUser } from '../common/auth/auth-user';
 import { Public } from '../common/decorators/public.decorator';
 import { ProviderType, Role } from '../common/enums';
-import { ApiStandardErrors } from '../common/swagger/decorators';
+import { ApiPaginatedResponse, ApiStandardErrors } from '../common/swagger/decorators';
 import { ApiImageUpload, ImageUploadInterceptor } from '../uploads/image-upload';
 import { HotelStatusViewDto, RoomStatusQueryDto } from './dto/availability.dto';
 import { CreateHotelDto, HotelDto, SetHotelPoliciesDto, UpdateHotelDto } from './dto/hotel.dto';
 import { HotelIdParamDto, HotelImageParamsDto } from './dto/params.dto';
 import { RoomDto } from './dto/room.dto';
+import {
+  AvailableRoomDto,
+  AvailableRoomsDto,
+  HotelDetailsQueryDto,
+  HotelSearchQueryDto,
+  HotelSearchResultDto,
+  StayDatesQueryDto,
+} from './dto/search.dto';
+import { HotelSearchService } from './hotel-search.service';
 import { HotelsService } from './hotels.service';
 import { RoomAvailabilityService } from './room-availability.service';
 
@@ -34,6 +44,13 @@ class HotelDetailsDto extends HotelDto {
     description: 'Active rooms. Admins and the hotel moderator also see deactivated rooms.',
   })
   rooms: RoomDto[];
+
+  @ApiProperty({
+    type: [AvailableRoomDto],
+    required: false,
+    description: 'Only when checkIn and checkOut are given: the rooms free for those dates, with the total stay price.',
+  })
+  availableRooms?: AvailableRoomDto[];
 }
 
 @ApiTags('Hotels')
@@ -42,6 +59,7 @@ export class HotelsController {
   constructor(
     private readonly hotels: HotelsService,
     private readonly availability: RoomAvailabilityService,
+    private readonly search: HotelSearchService,
   ) {}
 
   @Post()
@@ -58,17 +76,55 @@ export class HotelsController {
     return this.hotels.create(dto);
   }
 
+  // Declared before GET :id so "search" is never read as a hotel id.
+  @Get('search')
+  @Public()
+  @ApiOperation({
+    summary: 'HTL-11, HTL-12: Search hotels',
+    description: [
+      'By cityId or countryCode (not both), checkIn, checkOut, guests and rooms (default 1). Lists active hotels that have at least `rooms` rooms free for the whole stay whose largest `rooms` rooms together fit the guests (A-26).',
+      "Check-out must be after check-in, and check-in can't be before today in the hotel city (400 CHECK_IN_IN_PAST).",
+      'pricePerNight is the price of the cheapest qualifying room (A-504); minPrice/maxPrice are inclusive on it. minRating (1-5) excludes unrated hotels.',
+      'sort: price (default), -price, rating or -rating (unrated hotels last). Paginated (page, limit).',
+    ].join('\n\n'),
+  })
+  @ApiPaginatedResponse(HotelSearchResultDto)
+  @ApiStandardErrors(400)
+  searchHotels(@Query() query: HotelSearchQueryDto) {
+    return this.search.search(query);
+  }
+
   @Get(':id')
   @Public()
   @ApiOperation({
     summary: 'HTL-02: Hotel details',
     description:
-      'Profile, photos, amenities, check-in/out times, cancellation tiers, average rating and rooms. A deactivated hotel is 404 except for admins and its moderator.',
+      'Profile, photos, amenities, check-in/out times, cancellation tiers, average rating and rooms. With checkIn and checkOut it also lists the rooms free for those dates (availableRooms). A deactivated hotel is 404 except for admins and its moderator.',
   })
   @ApiOkResponse({ type: HotelDetailsDto })
   @ApiStandardErrors(400, 404)
-  findOne(@Param() { id }: HotelIdParamDto, @CurrentUser() user?: AuthUser) {
-    return this.hotels.findDetails(id, user);
+  async findOne(
+    @Param() { id }: HotelIdParamDto,
+    @Query() query: HotelDetailsQueryDto,
+    @CurrentUser() user?: AuthUser,
+  ) {
+    const details = await this.hotels.findDetails(id, user);
+    if (query.checkIn === undefined || query.checkOut === undefined) return details;
+    const available = await this.search.availableRooms(id, query.checkIn, query.checkOut, user);
+    return { ...details, availableRooms: available.rooms };
+  }
+
+  @Get(':id/rooms/available')
+  @Public()
+  @ApiOperation({
+    summary: 'HTL-15: Rooms free for my dates',
+    description:
+      'Every room free for the whole stay, cheapest first, with type, beds, max occupancy, price per night and the total stay price. Pick one or more roomIds for POST /api/hotel-bookings.',
+  })
+  @ApiOkResponse({ type: AvailableRoomsDto })
+  @ApiStandardErrors(400, 404)
+  availableRooms(@Param() { id }: HotelIdParamDto, @Query() query: StayDatesQueryDto, @CurrentUser() user?: AuthUser) {
+    return this.search.availableRooms(id, query.checkIn, query.checkOut, user);
   }
 
   @Patch(':id')

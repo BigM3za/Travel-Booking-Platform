@@ -40,3 +40,21 @@ blocks, a block racing two holds, deletion of a previously reserved room, every 
 suite (38 suites, 504 tests) passed, the build succeeded and the endpoints appear in Swagger. Added A-502, A-503.
 The code has not been reviewed by me yet.
 ================================================
+================================================
+Date: 2026-11-16
+Student: Eyad Alsayed
+Tool: Claude Code
+Related Requirement: HTL-11, HTL-12, HTL-15, HTL-02, ITN-25, A-02, A-24, A-26, A-504
+Prompt:
+OK, start PR 3 (hotel search with filters and sorting, available rooms for dates, and the itinerary hotel search).
+How the output was used:
+Claude Code generated AvailabilityService.findFreeRooms (the shared availability function from the room-availability
+contract, exported for Member 6), HotelSearchService (city or country search with the A-26 capacity rule, check-in
+not in the past in the hotel city's time zone, cheapest qualifying room price, inclusive price and min rating
+filters, price/rating sort, pagination), GET /api/hotels/:id/rooms/available, availableRooms on GET /api/hotels/:id
+when dates are given, and GET /api/itineraries/:id/hotels (owner only, group dates, reusing the search). It added 21
+e2e tests in backend/test/e2e/hotels-search.e2e-spec.ts, including booked/blocked/held/expired nights, the capacity
+rule, two cities 25 hours apart for the time zone rule, every filter and sort, and ITN-25 access and group dates.
+The full suite (39 suites, 525 tests) passed, the build succeeded and the endpoints appear in Swagger. Added A-504.
+The code has not been reviewed by me yet.
+================================================

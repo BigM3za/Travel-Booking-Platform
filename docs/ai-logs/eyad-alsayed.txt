@@ -1,0 +1,21 @@
+================================================
+Date: 2026-11-16
+Student: Eyad Alsayed
+Tool: Claude Code
+Related Requirement: HTL-01, HTL-02, HTL-03, HTL-05, HTL-09, HTL-10, GEN-08, A-500, A-501
+Prompt:
+I am Eyad Alsayed, Member 5 (Hotels Catalog, Search & Reviews). Read CLAUDE.md, the work plan, traceability.md,
+assumptions.md, data-model.md and the hotels README. List my mandatory requirements, acceptance criteria and
+assumptions, check what other modules (Member 2 setActive, Member 6 hotel-bookings and payments) already use
+from hotels, and propose small PRs. After my OK, implement PR 1 (hotel profile, photos, policies, rooms) with
+e2e tests for every acceptance criterion, update traceability, write docs/explanations/hotels.md and open a PR.
+How the output was used:
+Claude Code planned 4 stacked PRs, which I approved (decisions: ask the Team Leader for hotel AuditAction values;
+stack branches). For PR 1 it generated HotelsController/HotelsService (create, public details, moderator edit,
+up to 5 photos with an atomic limit, policies), RoomsController/RoomsService (add room with unique name, edit
+beds/occupancy/price), DTOs with class-validator and Swagger docs, and 34 e2e tests in
+backend/test/e2e/hotels-profile.e2e-spec.ts (including 403/401/400/404/409 cases, parallel photo uploads and a
+price change not affecting an existing reservation). It kept HotelsService.setActive unchanged for Member 2 and
+avoided module cycles with Accounts/Payments/HotelBookings. The full e2e suite (26 suites, 372 tests) passed,
+the build succeeded and the 8 endpoints appear in Swagger. Added A-500, A-501.
+================================================

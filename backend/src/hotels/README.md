@@ -1,6 +1,6 @@
 # `hotels/`: Hotels catalog, search & reviews
 
-**Owner: Member 5.** Only the owner changes this folder; anyone else asks the owner or the Team Leader (CLAUDE.md).
+**Owner: Member 5 (Eyad Alsayed).** Only the owner changes this folder; anyone else asks the owner or the Team Leader (CLAUDE.md).
 
 **Requirements:** HTL-01, HTL-02, HTL-03, HTL-04, HTL-05, HTL-06, HTL-08, HTL-09, HTL-10, HTL-11, HTL-12, HTL-15, HTL-23, HTL-24, ITN-25, A-24 to A-27, A-45, A-48, A-49 (full rows in [traceability.md](../../../docs/requirements/traceability.md)).
 
@@ -43,7 +43,9 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Schemas registered. Room availability model to agree with Member 6 by Tue 3 Nov.
+- PR 1 (feature/HTL-01-hotel-profile): HTL-01, HTL-02 (profile), HTL-03, HTL-05 (room fields), HTL-09, HTL-10 done.
+- Next: availability (HTL-04, HTL-05, HTL-06, HTL-08), search (HTL-11, HTL-12, HTL-15, ITN-25), reviews (HTL-23, HTL-24).
+- How it works and design decisions: [docs/explanations/hotels.md](../../../docs/explanations/hotels.md).
 
 ## Notes
 

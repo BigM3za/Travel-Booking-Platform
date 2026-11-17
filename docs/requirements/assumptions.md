@@ -878,3 +878,21 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** `POST /api/flight-bookings/:id/cancel` accepts `confirm: false` to return the current refund quote without changing the booking. To confirm, the client repeats the request with `confirm: true`, `expectedRefundAmount` and `expectedRefundPercent` from that quote. The server recalculates from the stored policy snapshot and current time; if either value changed, it returns `409 REFUND_QUOTE_CHANGED` with the current quote and makes no change. A matching quote is cancelled atomically with seat release and refund-record creation.
 - **Owner:** Member 4 (Mohamed Nasr)
 - **Status:** confirmed by Member 4 for FLT-26 implementation
+
+### A-500: Hotel details for a deactivated hotel
+- **Sources:** HTL-02, ACC-15, A-19, docs/contracts/provider-status.md §3
+- **Ambiguity:** ACC-15 hides a deactivated hotel from search, but doesn't say whether its details page (`GET /api/hotels/:id`) is still public. The contract says admin views still list it.
+- **Interpretation:** for guests and users, a deactivated hotel answers `404 HOTEL_NOT_FOUND`, the same as a missing hotel. Admins and the moderator assigned to that hotel still get it, with `isActive: false`, so they can manage it. The details page lists only active rooms, except for admins and the hotel's moderator, who also see deactivated rooms (HTL-06).
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed
+
+### A-501: Who edits a hotel, and what a hotel is created with
+- **Sources:** HTL-01, HTL-09, HTL-10, ACC-13
+- **Ambiguity:** HTL-01 says an admin creates the profile and the hotel moderator edits it. It doesn't say whether admins can also edit, or which policies a new hotel has.
+- **Interpretation:**
+  - Only an admin creates a hotel (`POST /api/hotels`). Only the moderator assigned to that hotel edits its profile, photos, policies and rooms; admins get 403, like airlines (Member 3).
+  - A new hotel has check-in 14:00, check-out 12:00 and no refund tiers (no refund) until its moderator sets the policies with `PUT /api/hotels/:id/policies`.
+  - City and country must exist in the reference data, and the city must be in that country (400 `INVALID_LOCATION`).
+  - Amenities are free text, max 50, de-duplicated without regard to case.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed

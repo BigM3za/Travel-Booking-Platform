@@ -36,6 +36,12 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
   let refunds: Model<Refund>;
   const alice: AuthUser = { id: new Types.ObjectId().toString(), email: 'alice@travel.test', role: Role.USER };
   const bob: AuthUser = { id: new Types.ObjectId().toString(), email: 'bob@travel.test', role: Role.USER };
+  const moderator: AuthUser = {
+    id: new Types.ObjectId().toString(),
+    email: 'moderator@travel.test',
+    role: Role.AIRLINE_MODERATOR,
+  };
+  const admin: AuthUser = { id: new Types.ObjectId().toString(), email: 'admin@travel.test', role: Role.ADMIN };
 
   beforeAll(async () => {
     t = await createTestApp({ fakeAuth: true });
@@ -136,6 +142,66 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
     expect(saved?.cancellation?.refundId?.toString()).toBe(cancelled.body.refundId);
     const flight = await flights.findById(confirmed.flight._id).lean();
     expect(flight?.cabins[0]).toMatchObject({ seatsAvailable: 1, seatsBooked: 0, seatsHeld: 0, seatsTotal: 1 });
+  });
+
+  it('returns 404 when another user tries to cancel a booking', async () => {
+    const confirmed = await createBooking(alice.id, BookingStatus.CONFIRMED);
+
+    await t.http
+      .post(`/api/flight-bookings/${confirmed.booking._id}/cancel`)
+      .set(...asUser(bob))
+      .send({ confirm: false })
+      .expect(404);
+  });
+
+  it.each([moderator, admin])('returns 403 when a non-customer role tries to cancel a booking (%s)', async (actor) => {
+    const confirmed = await createBooking(alice.id, BookingStatus.CONFIRMED);
+
+    await t.http
+      .post(`/api/flight-bookings/${confirmed.booking._id}/cancel`)
+      .set(...asUser(actor))
+      .send({ confirm: false })
+      .expect(403);
+  });
+
+  it('returns 400 when confirmation omits the quoted refund amounts', async () => {
+    const confirmed = await createBooking(alice.id, BookingStatus.CONFIRMED);
+
+    await t.http
+      .post(`/api/flight-bookings/${confirmed.booking._id}/cancel`)
+      .set(...asUser(alice))
+      .send({ confirm: true })
+      .expect(400);
+  });
+
+  it('allows only one of two parallel confirmed cancellations and creates one refund', async () => {
+    const confirmed = await createBooking(alice.id, BookingStatus.CONFIRMED, 20);
+    await payments.create({
+      bookingType: BookingType.FLIGHT,
+      bookingId: confirmed.booking._id,
+      userId: new Types.ObjectId(alice.id),
+      amount: 200,
+      currency: 'USD',
+      stripePaymentIntentId: `pi_test_${new Types.ObjectId().toString()}`,
+      activeAttempt: false,
+      status: PaymentStatus.SUCCEEDED,
+      attempt: 1,
+    });
+
+    const [first, second] = await Promise.all([
+      t.http
+        .post(`/api/flight-bookings/${confirmed.booking._id}/cancel`)
+        .set(...asUser(alice))
+        .send({ confirm: true, expectedRefundPercent: 50, expectedRefundAmount: 100 }),
+      t.http
+        .post(`/api/flight-bookings/${confirmed.booking._id}/cancel`)
+        .set(...asUser(alice))
+        .send({ confirm: true, expectedRefundPercent: 50, expectedRefundAmount: 100 }),
+    ]);
+
+    expect([first.status, second.status].sort()).toEqual([200, 409]);
+    expect(await refunds.countDocuments({ bookingId: confirmed.booking._id })).toBe(1);
+    expect((await bookings.findById(confirmed.booking._id).lean())?.status).toBe(BookingStatus.CANCELLED);
   });
 
   it('rejects cancellation after the outbound departure', async () => {

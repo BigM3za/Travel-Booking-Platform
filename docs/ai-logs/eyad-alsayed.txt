@@ -79,3 +79,13 @@ report/hide/unhide/admin delete). It stopped before touching Member 8's test fil
 after Member 8 approved, it applied exactly that change in a separate commit. Full suite: 40 suites, 544 tests
 passed; build succeeded; endpoints appear in Swagger. Added A-505. The code has not been reviewed by me yet.
 ================================================
+================================================
+Date: 2026-11-18
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-06, A-503
+Prompt:
+In his review of PR #31 the leader said room deactivation in rooms.service.ts is still check-then-write and asked me to make it conditional on the room version (__v) that Member 6's hold now bumps. Guide me through the fix in my Codespace.
+How the output was used:
+Claude explained the race (a hold landing between the reservation check and the save) and drafted the change: a deactivate() method that reads __v, checks for upcoming reservations, saves only if __v is unchanged (bumping it) and otherwise checks again, plus 2 e2e tests that force a version change into that gap (with a hold: 409; without: retry and 200). It also drafted the updates to A-503, hotels.md (new Q15) and the HTL-06 traceability row. I applied them, ran typecheck, the availability suite (27 passed), the full suite (40 suites, 551 tests passed) and the build.
+================================================

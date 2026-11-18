@@ -79,3 +79,13 @@ report/hide/unhide/admin delete). It stopped before touching Member 8's test fil
 after Member 8 approved, it applied exactly that change in a separate commit. Full suite: 40 suites, 544 tests
 passed; build succeeded; endpoints appear in Swagger. Added A-505. The code has not been reviewed by me yet.
 ================================================
+================================================
+Date: 2026-11-18
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-02, A-500
+Prompt:
+The leader's review of PR #28 said hotels.service.ts and hotels-profile.e2e-spec.ts cite A-502 for deactivated hotel visibility, but the rule is A-500. Walk me through fixing it in my Codespace.
+How the output was used:
+Claude checked every A-502 reference: only these two were wrong (the others are about merged ranges and are correct). It gave me the git and sed commands. I changed both lines to A-500, checked git diff and ran test/e2e/hotels-profile: 34 tests passed.
+================================================

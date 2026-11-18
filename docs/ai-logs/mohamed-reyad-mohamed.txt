@@ -59,4 +59,14 @@ Apply the pasted reviewer-requested fixes to Member 6's payment PR only. PR1 is 
 How the output was used:
 Added duplicate-payment protection and full refunds for distinct duplicate successes; fixed Cairo/New York hotel calendar-date comparisons; required complete flight passenger details before payment; and added illegal transition tests. Added card-only PaymentIntents, shared FlightBookingsService.assertPayable usage, conditional expired-seat release, policy matchedCount validation, handled canceled/succeeded expired intents, response DTO schemas, contract reference formats, and Member 6's flight cancellation refund hook. Restored this original 2026-11-11 hotel-only entry unchanged.
 Typecheck and build passed; the payment e2e suite passed 14/14 and the hotel-booking suite passed 10/10. The full backend suite passed 32/34 suites (432/434 tests); two unrelated Accounts and Notifications Swagger requests failed with ECONNRESET. Rerunning those two suites together passed 2/2 suites and 34/34 tests. The live Stripe test-mode/CLI flow was not run because the CLI and local test credentials are unavailable; no secret values were accessed. Member 4 still needs to call the exposed FLT-26 refund hook in their route.
+================================================================================================
+Date: 2026-11-18
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: HTL-16, HTL-18
+Prompt:
+Apply Member 1's requested changes to PR #31: fix the `__v` type error, preserve 404 for inactive rooms, add a hold-versus-range-removal regression test, run typecheck, build and the full suite, include the requirement IDs in the PR and commit, and push the fixes for review.
+
+How the output was used:
+Used the room version from the active-room snapshot read in the transaction and restored `isActive: true` to the room lookup. Added a five-round e2e race check between a hotel hold and range removal. Updated the hotel-booking explanation, traceability and this AI log. Typecheck and build passed. The full backend run passed 39/40 suites (549/550 tests); its only failure was an Accounts Swagger request with ECONNRESET. The Accounts suite passed 26/26 on isolated rerun, and the hotel-booking suite passed 11/11. OpenAI Codex generated the edits, which were reviewed and tested before pushing.
 ================================================

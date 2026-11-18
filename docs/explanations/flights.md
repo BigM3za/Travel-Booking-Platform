@@ -48,3 +48,12 @@ Both use the same rule: each infant pays `roundMoney(10% of the fare)` and takes
 
 **Q8. How does a round-trip search work?**
 With `returnDate`, search runs the same query for the outbound route on the departure date and for the reverse route on the return date, and answers `{ tripType, outbound, return }`. The traveler picks one flight from each list and Member 4 creates one booking with two segments. A return date before the departure date is a 400. With the same date for both, the lists are independent, so a return flight that leaves before the outbound lands can appear (A-307).
+
+## Itinerary flights (ITN-26)
+`GET /api/itineraries/:id/flights` finds flights from an airport the traveller picks (`from`) to the city of day 1 of their itinerary. It does not repeat the search logic. It calls the same `FlightSearchService.search` as the public flight search, once for each airport in that city, and returns one result per airport.
+
+- **Dates:** the outbound date is the itinerary start date. For a round trip the return date is the date of the last day (start date + days - 1). The traveller can override both.
+- **One way or round trip:** the default is one way. `tripType=ROUND_TRIP` or a `returnDate` makes it a round trip (A-313).
+- **Access:** only the owner can use it. Someone else's itinerary is 404, like the hotel search for itineraries (ITN-25). Member 7's code is only read (the date helpers and the itinerary model), never changed.
+- **Edge cases:** no days, no airport in the city, or the origin being the only airport in the city give a clear 400 (A-312). An airport equal to the origin is skipped.
+- **Limit:** `page` and `limit` apply inside each airport's list, not across all airports.

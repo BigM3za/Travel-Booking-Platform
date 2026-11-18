@@ -947,3 +947,25 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - **Reporting:** a review can be reported if it is not hidden, or if it is the reporter's own; Member 8 then refuses own content. The admin report list shows the rating and the first 100 characters of the text.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** proposed
+
+### A-312: Itinerary flights, destination airports and dates
+- **Sources:** ITN-26, FLT-11, FLT-12, A-44, A-307, A-504
+- **Ambiguity:** "any airport in the first day's city" does not say how the airports are searched, what the default dates are, or what happens when the itinerary has no days, the city has no airport, or the origin is itself in that city.
+- **Interpretation:**
+  - **Destinations:** every airport whose city is the city of day 1 is searched with the same code as `GET /api/flights/search` (FLT-11, FLT-12, FLT-15). The answer has one entry per destination airport, ordered by IATA code. `page` and `limit` apply inside each entry, not across airports.
+  - **Dates:** the outbound date defaults to the itinerary start date. The return date defaults to the date of the last day, which is the start date plus (number of days - 1), worked out from the days like Member 7's `endDate` (A-44). Both can be overridden with `departureDate` and `returnDate`.
+  - **Origin:** an airport equal to `from` is skipped. If it is the only airport in the city, the answer is 400 `ORIGIN_IS_DESTINATION`.
+  - **Errors:** an itinerary with no days is 400 `ITINERARY_HAS_NO_DAYS`. A first-day city with no airport is 400 `NO_AIRPORT_IN_CITY`.
+  - **Access:** only the itinerary owner (role USER) can use it. Another user's itinerary is 404 `ITINERARY_NOT_FOUND`, like ITN-25 (A-504).
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed
+
+### A-313: Itinerary flights, one way or round trip
+- **Sources:** ITN-26, FLT-12 (a), A-307
+- **Ambiguity:** ITN-26 says "one-way or round-trip" but not which one is the default or how the caller chooses.
+- **Interpretation:**
+  - The default is `ONE_WAY`. The search is a round trip only if the caller sends `tripType=ROUND_TRIP` or a `returnDate`.
+  - `tripType=ONE_WAY` together with a `returnDate` is 400 `INVALID_TRIP_TYPE`.
+  - The return date defaults to the last day's date only for a round trip. For a one-day itinerary this equals the outbound date, so the lists are independent as in A-307.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed

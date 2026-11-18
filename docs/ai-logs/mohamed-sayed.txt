@@ -113,3 +113,13 @@ Write a first draft of the cancel flight endpoint (checks and status change only
 How the output was used:
 A draft of FlightsService.cancel and the POST /api/flights/:id/cancel route was accidentally included in PR #14. I removed it from this PR after review. It is incomplete (no booking release, refunds, notifications, audit entry or tests), so FLT-06 will be rewritten and tested in a separate PR.
 ================================================
+================================================
+Date: 2026-11-18
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: ITN-26
+Prompt:
+Build GET /api/itineraries/:id/flights step by step: read the traceability row, assumptions, Member 7's itinerary helpers and Member 5's ITN-25 code, then write the code and the e2e test, the assumptions, traceability row and explanation.
+How the output was used:
+Added ItineraryFlightsController, ItineraryFlightsService and the query DTO in the flights module (reusing FlightSearchService and Member 7's date helpers read-only), registered the Itinerary model with forFeature, and added test/e2e/itinerary-flights.e2e-spec.ts. Recorded A-312 and A-313. One test failed because I used airport codes with digits, and I renamed them. I ran typecheck, build and the full e2e suite before committing.
+================================================

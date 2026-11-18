@@ -7,7 +7,7 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 | 1. Hotel profile | HTL-01, HTL-02 (profile part), HTL-03, HTL-05 (room fields), HTL-09, HTL-10 | Done |
 | 2. Rooms availability | HTL-04, HTL-05 (availability), HTL-06, HTL-08 | Done |
 | 3. Hotel search | HTL-11, HTL-12, HTL-15, HTL-02 (available rooms), ITN-25 | Done |
-| 4. Reviews | HTL-23, HTL-24, review moderation (GEN-10) | To come |
+| 4. Reviews | HTL-23, HTL-24, review moderation (GEN-10) | Done |
 
 ## How it works
 - **Hotels** (`hotels.controller.ts`, `hotels.service.ts`):
@@ -43,6 +43,13 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 - **Itinerary hotels** (`GET /api/itineraries/:id/hotels?group=N`, ITN-25):
   - The owner picks a city group of their itinerary. Groups come from Member 7's `buildCityGroups`, so they are exactly the groups the itinerary page shows.
   - Check-in is the group's first day and check-out the day after its last day. The same search then runs for that city.
+- **Reviews** (`reviews.service.ts`, `reviews.controller.ts`, HTL-23 and HTL-24):
+  - The owner of a Completed reservation posts one rating (1-5) and optional text (≤ 1000 characters) with `POST /api/hotel-bookings/:id/review`. They can edit it (`PATCH /api/reviews/:id`) or delete it (`DELETE /api/reviews/:id`).
+  - Each change recalculates the hotel's `ratingAvg` and `ratingCount` in the same transaction.
+  - `GET /api/hotels/:id/reviews` is public. It shows the average, the count and the reviews, newest first and paginated. The hotel page shows the 5 newest.
+- **Review moderation** (`review-moderation.ts`, GEN-10): the REVIEW handler for Member 8's report, hide and delete system.
+  - Hiding or deleting a review recalculates the rating, because hidden reviews don't count (A-49).
+  - Hidden reviews are shown only to their author and admins.
 - **Hotel page** (`GET /api/hotels/:id`): public. It shows the profile, photos, amenities, policies, average rating and rooms.
   - A hotel deactivated by an admin (ACC-15) is a 404 for the public. Admins and its moderator still see it (A-500).
 - **Who uses this module:**
@@ -66,7 +73,9 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 8. **Expired holds don't count.** A HELD night whose `expiresAt` has passed is free for blocking, removing availability, deactivating and the status view, even before Member 6's expiry job deletes it.
 9. **Search is computed, not stored.** Availability changes every time someone books or blocks, so search works it out per request: one query for the hotels, one for their rooms, and one `distinct` on `room_nights` for the taken rooms. Price and rating sorting and pagination then happen in memory, because the price depends on the guests and dates.
 10. **One rule for search and booking.** Search uses the same free-room rule as `findFreeRooms`. Because touching ranges are merged (A-502), "one range covers the stay" means the same thing here and in Member 6's hold. A hotel that search shows can therefore be booked.
-11. **Malformed ids are 400, not 500.** Route params are validated with `@IsMongoId()` DTOs.
+11. **The rating can't go stale under concurrency.** The average is recalculated from the reviews in the same transaction that changes a review, and that update always increments the hotel's version. Two transactions changing reviews of the same hotel therefore write-conflict, and MongoDB retries the later one, which then sees both reviews. The test sends 6 reviews at once and gets exactly count 6 with the right average. One review per reservation is a unique index, so 5 parallel reviews of one stay give exactly 1 success.
+12. **The moderation handler registers itself without a module cycle.** ModerationModule → AccountsModule → HotelsModule already exists, so HotelsModule can't import ModerationModule. The handler gets the registry once at startup with `ModuleRef.get(ModerationRegistry, { strict: false })`. Member 8's two tests that expected reviews to be "not available yet" (501) were changed to expect 404 for a missing review, with Member 8's approval.
+13. **Malformed ids are 400, not 500.** Route params are validated with `@IsMongoId()` DTOs.
 
 ## Likely TA questions
 **Q1. How do you stop a hotel moderator from editing another hotel?**
@@ -101,3 +110,12 @@ It takes the hotel's free rooms for the whole stay and sorts them by max occupan
 
 **Q11. How does the itinerary hotel search reuse hotel search?**
 It loads the owner's itinerary (anyone else gets 404) and builds the city groups with Member 7's own function. It takes group N's city and dates: check-in is the first day, check-out the day after the last. It then calls the same private search method as `GET /api/hotels/search`, so filters, sorting and pagination behave the same way.
+
+**Q12. Who can review a hotel, and how do you stop two reviews for one stay?**
+Only a traveller whose reservation is Completed (Member 6 marks it after check-out) can review it. Anything else is 409, and someone else's reservation is 404. There is a unique index on `bookingId` in `reviews`, so a second review fails with 409 `REVIEW_ALREADY_EXISTS` even if two requests arrive at the same time (tested with 5 in parallel).
+
+**Q13. How is the average rating kept correct?**
+It is never adjusted by adding or subtracting. Every create, edit, delete, hide or unhide recalculates it with an aggregation over the hotel's visible reviews, inside the same transaction, and stores it on the hotel together with the count. Hidden reviews are excluded (A-49). Concurrent changes to one hotel are serialized by a version bump on the hotel document.
+
+**Q14. What happens when an admin hides a review?**
+Member 8's endpoint calls my handler. It flips `isHidden` with a conditional update, so of two admins acting at once exactly one "changes" it, and it recalculates the rating in the same transaction. The review disappears from the public list and the average. Its author and admins still see it, marked `isHidden: true`.

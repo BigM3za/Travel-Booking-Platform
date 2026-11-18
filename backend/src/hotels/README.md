@@ -46,7 +46,7 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 - PR 1 (feature/HTL-01-hotel-profile): HTL-01, HTL-02 (profile), HTL-03, HTL-05 (room fields), HTL-09, HTL-10 done.
 - PR 2 (feature/HTL-03-rooms-availability): HTL-04, HTL-05 (availability), HTL-06, HTL-08 done.
 - PR 3 (feature/HTL-11-hotel-search): HTL-11, HTL-12, HTL-15, HTL-02 (available rooms), ITN-25 done; `AvailabilityService.findFreeRooms` exported.
-- Next: reviews (HTL-23, HTL-24).
+- PR 4 (feature/HTL-23-reviews): HTL-23, HTL-24, HTL-02 (reviews) done; REVIEW moderation handler registered (GEN-10).
 - How it works and design decisions: [docs/explanations/hotels.md](../../../docs/explanations/hotels.md).
 
 ## Notes

@@ -1,6 +1,6 @@
 /// <reference types="multer" />
 // Owner: Member 5. HTL-01 hotel profile and photos, HTL-02 hotel details, HTL-09/HTL-10 policies,
-// HTL-11/HTL-12 search, HTL-15 available rooms, HTL-08 room status view.
+// HTL-11/HTL-12 search, HTL-15 available rooms, HTL-08 room status view, HTL-24 reviews.
 import {
   Body,
   Controller,
@@ -25,6 +25,7 @@ import { ApiImageUpload, ImageUploadInterceptor } from '../uploads/image-upload'
 import { HotelStatusViewDto, RoomStatusQueryDto } from './dto/availability.dto';
 import { CreateHotelDto, HotelDto, SetHotelPoliciesDto, UpdateHotelDto } from './dto/hotel.dto';
 import { HotelIdParamDto, HotelImageParamsDto } from './dto/params.dto';
+import { HotelReviewsDto, ReviewDto, ReviewListQueryDto } from './dto/review.dto';
 import { RoomDto } from './dto/room.dto';
 import {
   AvailableRoomDto,
@@ -36,7 +37,11 @@ import {
 } from './dto/search.dto';
 import { HotelSearchService } from './hotel-search.service';
 import { HotelsService } from './hotels.service';
+import { ReviewsService } from './reviews.service';
 import { RoomAvailabilityService } from './room-availability.service';
+
+/** HTL-02: how many of the newest reviews the hotel page shows. */
+const HOTEL_PAGE_REVIEWS = 5;
 
 class HotelDetailsDto extends HotelDto {
   @ApiProperty({
@@ -51,6 +56,12 @@ class HotelDetailsDto extends HotelDto {
     description: 'Only when checkIn and checkOut are given: the rooms free for those dates, with the total stay price.',
   })
   availableRooms?: AvailableRoomDto[];
+
+  @ApiProperty({
+    type: [ReviewDto],
+    description: `The ${HOTEL_PAGE_REVIEWS} newest reviews. All of them: GET /api/hotels/:id/reviews.`,
+  })
+  reviews: ReviewDto[];
 }
 
 @ApiTags('Hotels')
@@ -60,6 +71,7 @@ export class HotelsController {
     private readonly hotels: HotelsService,
     private readonly availability: RoomAvailabilityService,
     private readonly search: HotelSearchService,
+    private readonly reviews: ReviewsService,
   ) {}
 
   @Post()
@@ -99,7 +111,7 @@ export class HotelsController {
   @ApiOperation({
     summary: 'HTL-02: Hotel details',
     description:
-      'Profile, photos, amenities, check-in/out times, cancellation tiers, average rating and rooms. With checkIn and checkOut it also lists the rooms free for those dates (availableRooms). A deactivated hotel is 404 except for admins and its moderator.',
+      'Profile, photos, amenities, check-in/out times, cancellation tiers, average rating and number of ratings, the newest reviews, and rooms. With checkIn and checkOut it also lists the rooms free for those dates (availableRooms). A deactivated hotel is 404 except for admins and its moderator.',
   })
   @ApiOkResponse({ type: HotelDetailsDto })
   @ApiStandardErrors(400, 404)
@@ -109,9 +121,11 @@ export class HotelsController {
     @CurrentUser() user?: AuthUser,
   ) {
     const details = await this.hotels.findDetails(id, user);
-    if (query.checkIn === undefined || query.checkOut === undefined) return details;
+    const latest = await this.reviews.listForHotel(id, { page: 1, limit: HOTEL_PAGE_REVIEWS }, user);
+    const page = { ...details, reviews: latest.items };
+    if (query.checkIn === undefined || query.checkOut === undefined) return page;
     const available = await this.search.availableRooms(id, query.checkIn, query.checkOut, user);
-    return { ...details, availableRooms: available.rooms };
+    return { ...page, availableRooms: available.rooms };
   }
 
   @Get(':id/rooms/available')
@@ -197,5 +211,18 @@ export class HotelsController {
   @ApiStandardErrors(400, 401, 403, 404)
   statusView(@Param() { id }: HotelIdParamDto, @Query() query: RoomStatusQueryDto) {
     return this.availability.statusView(id, query);
+  }
+
+  @Get(':id/reviews')
+  @Public()
+  @ApiOperation({
+    summary: "HTL-24: A hotel's rating and reviews",
+    description:
+      'Average rating, number of ratings and the reviews, newest first, paginated (page, limit). Reviews hidden by an admin are left out of the list and the average (A-49), except that their author and admins still see them.',
+  })
+  @ApiOkResponse({ type: HotelReviewsDto })
+  @ApiStandardErrors(400, 404)
+  listReviews(@Param() { id }: HotelIdParamDto, @Query() query: ReviewListQueryDto, @CurrentUser() user?: AuthUser) {
+    return this.reviews.listForHotel(id, query, user);
   }
 }

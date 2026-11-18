@@ -933,3 +933,17 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - **ITN-25:** the caller picks `group`, the 1-based position in the itinerary's `cityGroups` (as returned by `GET /api/itineraries/:id`). Check-in is the group's first date, and check-out is the day after its last date. Only the itinerary owner (role USER) can use it. Another user's itinerary is 404, like Member 7's endpoints.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** proposed
+
+### A-505: Review details
+- **Sources:** HTL-23, HTL-24, HTL-02, GEN-10, ACC-12, A-32, A-49, docs/contracts/content-moderation.md
+- **Ambiguity:** the requirements don't say who may write or see reviews in edge cases, how the average is rounded, or how many reviews the hotel page shows.
+- **Interpretation:**
+  - **Who reviews:** only a USER who owns a reservation with status `COMPLETED` can review it. Member 6's job sets COMPLETED after the check-out date. A reservation in any other state is 409 `BOOKING_NOT_COMPLETED`. Another user's reservation is 404, so it stays invisible. Admins and moderators get 403; admins act through the moderation endpoints.
+  - **One review per reservation:** a unique index on `bookingId` enforces it (409 `REVIEW_ALREADY_EXISTS`). If the author deletes the review, the stay can be reviewed again.
+  - **Average:** `ratingAvg` is the mean of the visible reviews, rounded to 2 decimals, and `null` while there are none. It is recalculated in the same transaction as every create, edit, delete, hide and unhide. Each recalculation increments the hotel's version, so concurrent reviews of one hotel are serialized and the average is never computed from a stale set.
+  - **Visibility:** hidden reviews (GEN-10) are listed only for their author and for admins, with `isHidden: true`. They are always left out of the average (A-49), even after the author edits them.
+  - **Hotel page:** the page shows the 5 newest visible reviews. `GET /api/hotels/:id/reviews` lists all of them, newest first and paginated, with the average and count. A deactivated hotel's reviews are 404 for the public, like its page (A-500).
+  - **Deactivated authors:** a review whose author deactivated their account stays, shown with author "Deleted user" (ACC-12).
+  - **Reporting:** a review can be reported if it is not hidden, or if it is the reporter's own; Member 8 then refuses own content. The admin report list shows the rating and the first 100 characters of the text.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed

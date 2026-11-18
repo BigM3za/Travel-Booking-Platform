@@ -113,3 +113,18 @@ Write a first draft of the cancel flight endpoint (checks and status change only
 How the output was used:
 A draft of FlightsService.cancel and the POST /api/flights/:id/cancel route was accidentally included in PR #14. I removed it from this PR after review. It is incomplete (no booking release, refunds, notifications, audit entry or tests), so FLT-06 will be rewritten and tested in a separate PR.
 ================================================
+================================================
+Date: 2026-11-18
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-06
+Prompt:
+Write POST /api/flights/:id/cancel using Member 4's cancelBookingsForFlight and processProviderCancellationRefires the Pending Payment bookings and releases their seats, then cancels the Confirmed bookings with a 100% refund, returns their seats, and creates the refund records through Member 6.
+3. Every affected passenger gets a FLIGHT_CANCELLED notification.
+4. A FLIGHT_CANCELLED audit entry is written.
+
+If any step fails, everything is rolled back. After the commit, the refunds are sent to Stripe. If Stripe fails, the cancellation stays and the refund stays PENDING.
+
+Likely question: what if someone pays during the cancellation? The booking write conflicts with the transaction, MongoDB retries it, and the retry sees the booking as Confirmed, so it is cancelled and refunded. A payment that arrives after the commit finds an expired booking and Member 6 refunds it (A-309).
+
+Why FlightCancellationService is a separate file: it needs Member 4's service, but FlightBookingsModule already imports FlightsModule. It looks the service up when needed (ModuleRef) so the two modules do not import each other.

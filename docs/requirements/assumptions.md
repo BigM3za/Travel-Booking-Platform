@@ -969,3 +969,14 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - The return date defaults to the last day's date only for a round trip. For a one-day itinerary this equals the outbound date, so the lists are independent as in A-307.
 - **Owner:** Member 3 (Mohamed Sayed)
 - **Status:** proposed
+
+### A-314: Search infant fare uses the booking formula
+- **Sources:** FLT-12 (b), FLT-19, A-42, A-308
+- **Ambiguity:** The whole-party price in flight search and the total of a booking could round differently, so a user might see one price in search and a different one at booking.
+- **Interpretation:**
+  - Each infant pays 10% of the fare, rounded to cents. The party total is then summed and rounded once.
+  - This is the same rule as booking (A-42, Member 4's `calculateFlightPricing`). Search now uses the same formula (`fare * 0.1`) so both round the same way.
+  - Checked by reading Member 4's code only. Not tested with a fare that lands exactly on half a cent. If booking's formula changes, search must change too.
+  - This settles A-308. Booking code was not changed.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed

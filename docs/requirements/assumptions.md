@@ -947,3 +947,21 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - **Reporting:** a review can be reported if it is not hidden, or if it is the reporter's own; Member 8 then refuses own content. The admin report list shows the rating and the first 100 characters of the text.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** proposed
+
+### A-309: Flight cancellation runs in one transaction
+- **Sources:** FLT-06, FLT-22, FLT-26, GEN-11, A-09
+- **Interpretation:** POST /api/flights/:id/cancel sets the flight to CANCELLED (only if it is still SCHEDULED), then calls Member 4's cancelBookingsForFlight, writes the FLIGHT_CANCELLED notifications and the FLIGHT_CANCELLED audit entry, all in one MongoDB transaction. If any step fails, nothing is kept. A payment that confirms a booking while the transaction runs causes a write conflict, and the transaction is retried and then sees the booking as CONFIRMED, so it is cancelled and refunded. A payment that arrives after the commit finds an EXPIRED booking and is refunded by Member 6 (booking-states contract). The e2e test checks the result but cannot create this race.
+- **Owner:** Member 3 (Mohamed Sayed), with Member 4
+- **Status:** open question for Member 4 and Mazen: cancelBookingsForFlight reads PENDING_PAYMENT and CONFIRMED bookings in one query instead of two steps; I rely on the transaction retry instead of changing their code
+
+### A-310: Who is notified when a flight is cancelled
+- **Sources:** FLT-06, GEN-01
+- **Interpretation:** Every user with a Pending Payment or Confirmed booking on the flight gets one FLIGHT_CANCELLED notification, even if they hold several bookings. The text is the same for all of them (notifyMany sends one message), so it says that paid bookings are refunded in full and unpaid holds were released. The notification links to the FLIGHT, not to a single booking.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+
+### A-311: A failed refund submission does not undo the cancellation
+- **Sources:** FLT-06, PAY-03
+- **Interpretation:** The refund records are created inside the transaction. Sending them to Stripe happens after the commit (processProviderCancellationRefunds). If that step fails, the error is logged, the flight and bookings stay cancelled, the endpoint still answers 200 and the refund stays PENDING. Only Scheduled flights can be cancelled (409 FLIGHT_NOT_CANCELLABLE otherwise), so a second request does not notify or audit again.
+- **Owner:** Member 3 (Mohamed Sayed), with Member 6
+- **Status:** open question for Member 6: how is a PENDING refund retried?

@@ -123,3 +123,13 @@ Build GET /api/itineraries/:id/flights step by step: read the traceability row, 
 How the output was used:
 Added ItineraryFlightsController, ItineraryFlightsService and the query DTO in the flights module (reusing FlightSearchService and Member 7's date helpers read-only), registered the Itinerary model with forFeature, and added test/e2e/itinerary-flights.e2e-spec.ts. Recorded A-312 and A-313. One test failed because I used airport codes with digits, and I renamed them. I ran typecheck, build and the full e2e suite before committing.
 ================================================
+================================================
+Date: 2026-11-19
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-12, ITN-26
+Prompt:
+Check whether the infant fare rounding in flight search matches the booking total (A-308) by reading Member 4's code only, and check that my flights code never writes to bookings (A-304).
+How the output was used:
+Claude compared Member 4's calculateFlightPricing (A-42) with my search code. Both round each infant fare first and then the total, so I did not need to ask Member 4. I changed totalFare in flight-search.service.ts to use the same formula as booking (fare * 0.1) and recorded A-314. A search for the word "booking" in my flights code showed only read-only lookups, so A-304 stays as written. Member 4's code was only read, not changed. I ran typecheck and the flight e2e tests. I did not test a fare that lands exactly on half a cent, so the formula change is a safety step and not a confirmed bug fix.
+================================================

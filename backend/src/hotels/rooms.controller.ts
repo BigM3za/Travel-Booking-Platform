@@ -11,8 +11,9 @@ import {
   ApiTags,
   getSchemaPath,
 } from '@nestjs/swagger';
-import { AssignedProvider, Roles } from '../accounts/decorators/access.decorators';
+import { AssignedProvider, CurrentUser, Roles } from '../accounts/decorators/access.decorators';
 import { COOKIE_AUTH } from '../app.setup';
+import type { AuthUser } from '../common/auth/auth-user';
 import { ProviderType, Role } from '../common/enums';
 import { ApiStandardErrors } from '../common/swagger/decorators';
 import { AddAvailabilityRangeDto, BlockResultDto, UpdateAvailabilityDto } from './dto/availability.dto';
@@ -52,8 +53,8 @@ export class RoomsController {
   })
   @ApiOkResponse({ type: RoomDto })
   @ApiStandardErrors(400, 401, 403, 404, 409)
-  update(@Param() { id, roomId }: RoomParamsDto, @Body() dto: UpdateRoomDto) {
-    return this.rooms.update(id, roomId, dto);
+  update(@Param() { id, roomId }: RoomParamsDto, @Body() dto: UpdateRoomDto, @CurrentUser() user: AuthUser) {
+    return this.rooms.update(id, roomId, dto, user);
   }
 
   @Delete(':roomId')
@@ -65,8 +66,8 @@ export class RoomsController {
   })
   @ApiNoContentResponse({ description: 'Deleted, with its blocks.' })
   @ApiStandardErrors(400, 401, 403, 404, 409)
-  async remove(@Param() { id, roomId }: RoomParamsDto): Promise<void> {
-    await this.rooms.remove(id, roomId);
+  async remove(@Param() { id, roomId }: RoomParamsDto, @CurrentUser() user: AuthUser): Promise<void> {
+    await this.rooms.remove(id, roomId, user);
   }
 
   @Post(':roomId/availability')
@@ -101,7 +102,11 @@ export class RoomsController {
     },
   })
   @ApiStandardErrors(400, 401, 403, 404, 409)
-  updateAvailability(@Param() { id, roomId }: RoomParamsDto, @Body() dto: UpdateAvailabilityDto) {
-    return this.availability.update(id, roomId, dto);
+  updateAvailability(
+    @Param() { id, roomId }: RoomParamsDto,
+    @Body() dto: UpdateAvailabilityDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.availability.update(id, roomId, dto, user);
   }
 }

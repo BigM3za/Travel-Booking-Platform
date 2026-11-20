@@ -84,8 +84,8 @@ export class HotelsController {
   })
   @ApiCreatedResponse({ type: HotelDto })
   @ApiStandardErrors(400, 401, 403)
-  create(@Body() dto: CreateHotelDto) {
-    return this.hotels.create(dto);
+  create(@Body() dto: CreateHotelDto, @CurrentUser() user: AuthUser) {
+    return this.hotels.create(dto, user);
   }
 
   // Declared before GET :id so "search" is never read as a hotel id.

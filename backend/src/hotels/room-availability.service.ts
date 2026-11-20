@@ -4,6 +4,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
+import { AuditLogService } from '../audit/audit-log.service';
+import { AuditAction } from '../audit/schemas/audit-log.schema';
+import type { AuthUser } from '../common/auth/auth-user';
 import { BookingStatus, RoomNightKind } from '../common/enums';
 import { dateOnlyToUtc, todayIn } from '../common/time';
 import { HotelBooking } from '../hotel-bookings/schemas/hotel-booking.schema';
@@ -40,6 +43,7 @@ export class RoomAvailabilityService {
     @InjectModel(RoomNight.name) private readonly nights: Model<RoomNight>,
     @InjectModel(HotelBooking.name) private readonly bookings: Model<HotelBooking>,
     @InjectModel(City.name) private readonly cities: Model<City>,
+    private readonly audit: AuditLogService,
   ) {}
 
   /** HTL-04: add a bookable range. It must not overlap another range of the room (409 RANGE_OVERLAP). */
@@ -53,16 +57,16 @@ export class RoomAvailabilityService {
   }
 
   /** HTL-05, HTL-06: edit or remove a range, or block or unblock dates. */
-  async update(hotelId: string, roomId: string, dto: UpdateAvailabilityDto) {
+  async update(hotelId: string, roomId: string, dto: UpdateAvailabilityDto, moderator: AuthUser) {
     switch (dto.action) {
       case AvailabilityAction.UPDATE_RANGE:
         return this.updateRange(hotelId, roomId, dto.rangeId!, dto.startDate!, dto.endDate!);
       case AvailabilityAction.REMOVE_RANGE:
         return this.removeRange(hotelId, roomId, dto.rangeId!);
       case AvailabilityAction.BLOCK:
-        return this.block(hotelId, roomId, dto.startDate!, dto.endDate!);
+        return this.block(hotelId, roomId, dto.startDate!, dto.endDate!, moderator);
       case AvailabilityAction.UNBLOCK:
-        return this.unblock(hotelId, roomId, dto.blockId!);
+        return this.unblock(hotelId, roomId, dto.blockId!, moderator);
     }
   }
 
@@ -101,8 +105,9 @@ export class RoomAvailabilityService {
    * night as BLOCKED. If any night is booked, held or already blocked, the unique index on (roomId, date) rejects the
    * insert and the whole block rolls back (409 DATES_NOT_FREE). The same index also makes a block and a hold racing for
    * the same night end with exactly one winner.
+   * GEN-07: the ROOM_DATES_BLOCKED entry is written in the same transaction, so a refused block leaves no entry.
    */
-  private async block(hotelId: string, roomId: string, startDate: string, endDate: string) {
+  private async block(hotelId: string, roomId: string, startDate: string, endDate: string, moderator: AuthUser) {
     const { start, end, nights } = parseRange(startDate, endDate);
     if (nights > MAX_BLOCK_NIGHTS) {
       throw new BadRequestException({
@@ -137,6 +142,14 @@ export class RoomAvailabilityService {
           })),
           { session, ordered: true },
         );
+        await this.logDates(
+          moderator,
+          AuditAction.ROOM_DATES_BLOCKED,
+          hotelId,
+          roomId,
+          { blockId: String(blockId), startDate, endDate, nights },
+          session,
+        );
       });
     } catch (error) {
       if (isDuplicateKey(error)) {
@@ -151,18 +164,51 @@ export class RoomAvailabilityService {
     return { blockId: String(blockId), startDate, endDate, nights };
   }
 
-  /** HTL-06: lift a block by its id. */
-  private async unblock(hotelId: string, roomId: string, blockId: string) {
+  /** HTL-06: lift a block by its id. GEN-07: ROOM_DATES_UNBLOCKED in the same transaction. */
+  private async unblock(hotelId: string, roomId: string, blockId: string, moderator: AuthUser) {
     await this.loadRoom(hotelId, roomId);
-    const result = await this.nights.deleteMany({
+    const block = {
       roomId: new Types.ObjectId(roomId),
       blockId: new Types.ObjectId(blockId),
       kind: RoomNightKind.BLOCKED,
+    };
+    let nightsReleased = 0;
+    await this.inTransaction(async (session) => {
+      const nights = await this.nights.find(block).session(session).sort({ date: 1 }).select('date').lean();
+      if (nights.length === 0) {
+        throw new NotFoundException({ code: 'BLOCK_NOT_FOUND', message: 'No such block on this room' });
+      }
+      nightsReleased = (await this.nights.deleteMany(block, { session })).deletedCount;
+      await this.logDates(
+        moderator,
+        AuditAction.ROOM_DATES_UNBLOCKED,
+        hotelId,
+        roomId,
+        {
+          blockId,
+          startDate: toDateOnly(nights[0].date),
+          endDate: toDateOnly(new Date(nights[nights.length - 1].date.getTime() + 86_400_000)),
+          nights: nightsReleased,
+        },
+        session,
+      );
     });
-    if (result.deletedCount === 0) {
-      throw new NotFoundException({ code: 'BLOCK_NOT_FOUND', message: 'No such block on this room' });
-    }
-    return { blockId, nightsReleased: result.deletedCount };
+    return { blockId, nightsReleased };
+  }
+
+  /** GEN-07: one audit entry for a block or unblock (target ROOM, with hotelId and the dates in details, contract §3). */
+  private logDates(
+    moderator: AuthUser,
+    action: AuditAction,
+    hotelId: string,
+    roomId: string,
+    details: Record<string, unknown>,
+    session: ClientSession,
+  ): Promise<void> {
+    return this.audit.log(
+      { actor: moderator, action, targetType: 'ROOM', targetId: roomId, details: { hotelId, ...details } },
+      session,
+    );
   }
 
   /**

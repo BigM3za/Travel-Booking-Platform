@@ -368,3 +368,28 @@ summary, so it added them to the flight search, flight details and hotel
 hold summaries. It also replaced the stale "auth wiring pending Member 2"
 note on 13 itinerary rows. The full suite passed (48 suites, 604 tests).
 ================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-02, GEN-05, FLT-11, HTL-11, PAY-01, PAY-03 (Swagger usability before evaluation)
+Prompt:
+Are you sure you haven't missed anything and everything is working fine and organized as in the requirements sheet?
+How the output was used:
+Claude Code merged Member 6's PR #52, which records a live Stripe test-mode
+run (pay, webhook confirm, declined card then retry, refund REFUNDED), and
+acted on its notes. It called every GET endpoint with the values Swagger UI
+pre-fills, as a grader pressing Execute would: 9 answered 400. The shared
+list DTO's sort example "name" is not an allowed sort field for most lists,
+and flight search pre-filled 2030 dates (outside the seeded flights), a
+return date and price limits. Hotel search pre-filled both cityId and
+countryCode, which the API rejects together. It removed those query
+examples, computed the date examples at server start (10 and 13 days ahead,
+common/swagger/examples.ts), and removed examples that filtered out all
+seeded data. It extended swagger-entry.e2e-spec.ts with a check that every
+GET endpoint's pre-filled query never answers 400 or 5xx for any role; the
+check fails without the fix. It also added --events to the stripe listen
+command in .env.example and the demo guide. The full suite passed
+(48 suites, 605 tests), and on seeded data the pre-filled flight and hotel
+searches return results.
+================================================

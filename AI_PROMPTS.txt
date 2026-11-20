@@ -374,6 +374,31 @@ summary, so it added them to the flight search, flight details and hotel
 hold summaries. It also replaced the stale "auth wiring pending Member 2"
 note on 13 itinerary rows. The full suite passed (48 suites, 604 tests).
 ================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-02, GEN-05, FLT-11, HTL-11, PAY-01, PAY-03 (Swagger usability before evaluation)
+Prompt:
+Are you sure you haven't missed anything and everything is working fine and organized as in the requirements sheet?
+How the output was used:
+Claude Code merged Member 6's PR #52, which records a live Stripe test-mode
+run (pay, webhook confirm, declined card then retry, refund REFUNDED), and
+acted on its notes. It called every GET endpoint with the values Swagger UI
+pre-fills, as a grader pressing Execute would: 9 answered 400. The shared
+list DTO's sort example "name" is not an allowed sort field for most lists,
+and flight search pre-filled 2030 dates (outside the seeded flights), a
+return date and price limits. Hotel search pre-filled both cityId and
+countryCode, which the API rejects together. It removed those query
+examples, computed the date examples at server start (10 and 13 days ahead,
+common/swagger/examples.ts), and removed examples that filtered out all
+seeded data. It extended swagger-entry.e2e-spec.ts with a check that every
+GET endpoint's pre-filled query never answers 400 or 5xx for any role; the
+check fails without the fix. It also added --events to the stripe listen
+command in .env.example and the demo guide. The full suite passed
+(48 suites, 605 tests), and on seeded data the pre-filled flight and hotel
+searches return results.
+================================================
 
 ================================================
 MEMBER 2 (ziad-abdou.txt)
@@ -947,6 +972,16 @@ Prompt:
 Finish the work Codex left unfinished for the team leader's Member 6 follow-up: a refund preview before hotel cancellation (HTL-21, like flights), my own listed missing tests, and set my rows to Done honestly. The Stripe automatic_payment_methods change was already made by me.
 How the output was used:
 Moved the uncommitted Codex work onto feature/HTL-21-refund-preview from the latest develop and ran it: the two-step hotel cancellation and Codex's new tests passed. Added payment e2e tests for webhook amount/currency mismatch and a late success after hold expiry. Added hotel-booking e2e tests for booking-time pricing, occupancy/child-age/duplicate/foreign-room rejection, the 10-minute hold, overlap with Confirmed nights and live holds, elapsed-hold replacement, invalid and out-of-range dates, the Completed transition, grouping and filters, and pagination for the owner and moderator lists. Recorded A-600, updated traceability rows to Done (noting the live Stripe test-mode run is still to be done), the explanations, the READMEs and this log. Typecheck and build pass; payments 22/22 and hotel-bookings 22/22. Full parallel runs pass 571-574/576. The failures are read ECONNRESET on Swagger/robustness requests in several members' suites, and each passes when rerun alone. Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-11-20
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: PAY-01, PAY-03, HTL-17, HTL-21
+Prompt:
+Act on the team leader's follow-ups (indentation nit, live Stripe check) and guide me through a live Stripe test-mode run from Swagger.
+How the output was used:
+Claude Code fixed the stray indentation on the automatic_payment_methods lines and walked me through the live run. Problems along the way: the new Stripe CLI needs --events (quoted in PowerShell), a TLS certificate error to Atlas (fixed with NODE_OPTIONS=--use-system-ca), the 15-minute access cookie and 10-minute hold expiring between steps, and Swagger's pre-filled search parameters. I ran the run myself: a pm_card_visa PaymentIntent was confirmed by the signed webhook, the two-step cancellation refund reached REFUNDED, pm_card_chargeDeclined failed with a notification, the retry (attempt 2) confirmed, and refund.updated webhooks returned 200. I cancelled the test bookings afterwards. Claude Code updated the PAY-01 and PAY-03 rows, the payments explanation and the README to record the live verification.
 ================================================
 
 ================================================

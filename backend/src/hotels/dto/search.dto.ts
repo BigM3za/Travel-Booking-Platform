@@ -4,6 +4,7 @@ import { Transform, Type } from 'class-transformer';
 import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, Min, ValidateIf } from 'class-validator';
 import { ListQueryDto } from '../../common/dto/list-query.dto';
 import { DATE_ONLY } from './availability.dto';
+import { exampleDate } from '../../common/swagger/examples';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const trimUpper = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value);
@@ -30,7 +31,6 @@ export class HotelSearchFiltersDto extends ListQueryDto {
   rooms: number = 1;
 
   @ApiPropertyOptional({
-    example: 50,
     description: 'Inclusive minimum price per night (USD) of the cheapest qualifying room.',
   })
   @IsOptional()
@@ -40,7 +40,6 @@ export class HotelSearchFiltersDto extends ListQueryDto {
   minPrice?: number;
 
   @ApiPropertyOptional({
-    example: 200,
     description: 'Inclusive maximum price per night (USD) of the cheapest qualifying room.',
   })
   @IsOptional()
@@ -50,7 +49,6 @@ export class HotelSearchFiltersDto extends ListQueryDto {
   maxPrice?: number;
 
   @ApiPropertyOptional({
-    example: 4,
     minimum: 1,
     maximum: 5,
     description: 'Minimum average rating 1-5. Unrated hotels are excluded when set.',
@@ -76,8 +74,7 @@ export class HotelSearchQueryDto extends HotelSearchFiltersDto {
   cityId?: string;
 
   @ApiPropertyOptional({
-    example: 'EG',
-    description: 'Country code (GET /api/countries). Send cityId or countryCode, not both.',
+    description: 'Country code (GET /api/countries), e.g. EG. Send cityId or countryCode, not both.',
   })
   @IsOptional()
   @Transform(trimUpper)
@@ -86,24 +83,24 @@ export class HotelSearchQueryDto extends HotelSearchFiltersDto {
   countryCode?: string;
 
   @ApiProperty({
-    example: '2026-12-20',
+    example: exampleDate(10),
     description: 'Check-in date (YYYY-MM-DD). Not before today in the hotel city.',
   })
   @Matches(DATE_ONLY, { message: 'checkIn must be a date in YYYY-MM-DD format' })
   checkIn: string;
 
-  @ApiProperty({ example: '2026-12-23', description: 'Check-out date (YYYY-MM-DD), after check-in.' })
+  @ApiProperty({ example: exampleDate(13), description: 'Check-out date (YYYY-MM-DD), after check-in.' })
   @Matches(DATE_ONLY, { message: 'checkOut must be a date in YYYY-MM-DD format' })
   checkOut: string;
 }
 
 /** HTL-15, HTL-02: the dates of a stay. */
 export class StayDatesQueryDto {
-  @ApiProperty({ example: '2026-12-20', description: 'Check-in date (YYYY-MM-DD).' })
+  @ApiProperty({ example: exampleDate(10), description: 'Check-in date (YYYY-MM-DD).' })
   @Matches(DATE_ONLY, { message: 'checkIn must be a date in YYYY-MM-DD format' })
   checkIn: string;
 
-  @ApiProperty({ example: '2026-12-23', description: 'Check-out date (YYYY-MM-DD), after check-in.' })
+  @ApiProperty({ example: exampleDate(13), description: 'Check-out date (YYYY-MM-DD), after check-in.' })
   @Matches(DATE_ONLY, { message: 'checkOut must be a date in YYYY-MM-DD format' })
   checkOut: string;
 }
@@ -111,14 +108,14 @@ export class StayDatesQueryDto {
 /** HTL-02: dates are optional on the hotel page; with both, the page also lists the free rooms. */
 export class HotelDetailsQueryDto {
   @ApiPropertyOptional({
-    example: '2026-12-20',
+    example: exampleDate(10),
     description: 'With checkOut: also list the rooms free for these dates.',
   })
   @ValidateIf((o: HotelDetailsQueryDto) => o.checkOut !== undefined || o.checkIn !== undefined)
   @Matches(DATE_ONLY, { message: 'checkIn must be a date in YYYY-MM-DD format' })
   checkIn?: string;
 
-  @ApiPropertyOptional({ example: '2026-12-23' })
+  @ApiPropertyOptional({ example: exampleDate(13) })
   @ValidateIf((o: HotelDetailsQueryDto) => o.checkOut !== undefined || o.checkIn !== undefined)
   @Matches(DATE_ONLY, { message: 'checkOut must be a date in YYYY-MM-DD format' })
   checkOut?: string;

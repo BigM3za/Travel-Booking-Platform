@@ -133,29 +133,29 @@ export class BudgetSummaryQueryDto {
 // ---------- Public Search (ITN-21) ----------
 
 export class PublicItinerarySearchQueryDto extends ListQueryDto {
-  @ApiPropertyOptional({ example: 'Egypt', description: 'Keyword search matching title, country or city' })
+  @ApiPropertyOptional({ description: 'Keyword search matching title, country or city, e.g. Cairo' })
   @IsOptional()
   @IsString()
   q?: string;
 
-  @ApiPropertyOptional({ example: 'EG', description: 'Country code from GET /api/countries' })
+  @ApiPropertyOptional({ description: 'Country code from GET /api/countries, e.g. EG' })
   @IsOptional()
   @IsString()
   country?: string;
 
-  @ApiPropertyOptional({ example: 'cairo', description: 'City ID from GET /api/cities' })
+  @ApiPropertyOptional({ description: 'City ID from GET /api/cities, e.g. cairo' })
   @IsOptional()
   @IsString()
   city?: string;
 
-  @ApiPropertyOptional({ example: 3, minimum: 1, description: 'Minimum number of days' })
+  @ApiPropertyOptional({ minimum: 1, description: 'Minimum number of days' })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   minDays?: number;
 
-  @ApiPropertyOptional({ example: 14, maximum: LIMITS.itineraryMaxDays, description: 'Maximum number of days' })
+  @ApiPropertyOptional({ maximum: LIMITS.itineraryMaxDays, description: 'Maximum number of days' })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

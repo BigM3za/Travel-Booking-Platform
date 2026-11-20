@@ -6,6 +6,7 @@ import { IsEnum, IsInt, IsNumber, IsOptional, Matches, Min } from 'class-validat
 import { CabinClass, TripType } from '../../common/enums';
 import { ListQueryDto } from '../../common/dto/list-query.dto';
 import { FlightAirlineDto, FlightEndpointDto } from './flight-details.dto';
+import { exampleDate } from '../../common/swagger/examples';
 
 const trimUpper = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value);
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -22,12 +23,12 @@ export class FlightSearchQueryDto extends ListQueryDto {
   @Matches(/^[A-Z]{3}$/, { message: 'to must be a 3-letter IATA code, e.g. DXB' })
   to: string;
 
-  @ApiProperty({ example: '2030-06-10', description: 'Local date at the departure airport, YYYY-MM-DD.' })
+  @ApiProperty({ example: exampleDate(10), description: 'Local date at the departure airport, YYYY-MM-DD.' })
   @Transform(trim)
   @Matches(DATE, { message: 'departureDate must look like 2030-06-10' })
   departureDate: string;
 
-  @ApiPropertyOptional({ example: '2030-06-17', description: 'Local date at the return departure airport. Makes it a round trip (FLT-12a).' })
+  @ApiPropertyOptional({ description: 'Local date at the return departure airport, YYYY-MM-DD. Makes it a round trip (FLT-12a).' })
   @IsOptional()
   @Transform(trim)
   @Matches(DATE, { message: 'returnDate must look like 2030-06-17' })
@@ -59,14 +60,14 @@ export class FlightSearchQueryDto extends ListQueryDto {
   @IsEnum(CabinClass)
   cabinClass?: CabinClass;
 
-  @ApiPropertyOptional({ example: 100, description: 'Inclusive minimum total price for the whole party, USD (FLT-15).' })
+  @ApiPropertyOptional({ description: 'Inclusive minimum total price for the whole party, USD (FLT-15).' })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0)
   minPrice?: number;
 
-  @ApiPropertyOptional({ example: 500, description: 'Inclusive maximum total price for the whole party, USD (FLT-15).' })
+  @ApiPropertyOptional({ description: 'Inclusive maximum total price for the whole party, USD (FLT-15).' })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()

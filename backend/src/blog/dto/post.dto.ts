@@ -99,7 +99,7 @@ export class UpdatePostDto {
 }
 
 export class PostsQueryDto extends ListQueryDto {
-  @ApiPropertyOptional({ description: 'BLG-02: only posts with this tag (case-insensitive).', example: 'egypt' })
+  @ApiPropertyOptional({ description: 'BLG-02: only posts with this tag (case-insensitive), e.g. egypt.' })
   @IsOptional()
   @Transform(trim)
   @IsString()
@@ -111,7 +111,6 @@ export class PostsQueryDto extends ListQueryDto {
     description:
       'BLG-09: keyword searched in title, tags and author name (case-insensitive, part of a word is enough). ' +
       'Results are ordered by interaction score (likes + comments), newest first on ties. No match gives items: [].',
-    example: 'luxor',
   })
   @IsOptional()
   @Transform(trim)

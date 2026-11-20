@@ -4,6 +4,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AccountsModule } from '../accounts/accounts.module';
 import { ExchangeRatesModule } from '../exchange-rates/exchange-rates.module';
+import { ModerationModule } from '../moderation/moderation.module';
 import { ReferenceDataModule } from '../reference-data/reference-data.module';
 import { Country, CountrySchema } from '../reference-data/schemas/country.schema';
 import { City, CitySchema } from '../reference-data/schemas/city.schema';
@@ -11,6 +12,7 @@ import { UploadsModule } from '../uploads/uploads.module';
 import { ActivitiesController } from './activities.controller';
 import { BudgetsController } from './budgets.controller';
 import { ItinerariesController } from './itineraries.controller';
+import { ItineraryModeration } from './itinerary-moderation';
 import { ItinerariesService } from './itineraries.service';
 import { Itinerary, ItinerarySchema } from './schemas/itinerary.schema';
 import { TransportCostsController } from './transport-costs.controller';
@@ -23,6 +25,7 @@ import { TransportCostsController } from './transport-costs.controller';
       { name: City.name, schema: CitySchema },
     ]),
     AccountsModule,
+    ModerationModule,
     ReferenceDataModule,
     UploadsModule,
     ExchangeRatesModule,
@@ -33,7 +36,7 @@ import { TransportCostsController } from './transport-costs.controller';
     BudgetsController,
     TransportCostsController,
   ],
-  providers: [ItinerariesService],
+  providers: [ItinerariesService, ItineraryModeration],
   exports: [MongooseModule, ItinerariesService],
 })
 export class ItinerariesModule {}

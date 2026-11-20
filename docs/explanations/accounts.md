@@ -1,6 +1,6 @@
 # Member 2: Accounts and administration
 
-Owner: **Ziad Abdou**. Implementation branch: `member-2`. This document describes the implementation in that branch; merge its prerequisite integration PR and implementation PR before using these endpoints on `develop`.
+Owner: **Ziad Abdou**. The Member 2 implementation and documentation are merged into `develop`. Requirement statuses and cross-module integration were rechecked against `develop` commit `8003bd5` on 2026-11-20; see [traceability.md](../requirements/traceability.md).
 
 ## What is implemented
 
@@ -52,15 +52,19 @@ The self-deactivation query checks confirmed flight segments with future departu
 
 A-50 reserves `isHidden` for moderator decisions. Deactivation changes the account status; public content readers exclude DEACTIVATED authors. The existing itinerary search needed a narrow fix to exclude both historical string owner IDs and ObjectIds. An end-to-end test creates, publishes and then deactivates an author's itinerary to prove it disappears without touching `isHidden`.
 
-Remaining team integration work is explicit:
-- Member 8 must apply A-50 to posts/comments; Member 5 must show deactivated review authors as `Deleted user`. Their endpoints are still skeletons in the checked-out `develop` baseline.
-- Members 3/5 must exclude inactive providers in catalogue search/details; Members 4/6 must reject new holds/payments for inactive providers. This PR supplies provider status changes, not those members' booking/search workflows.
+Integration status as of 2026-11-20:
+- **ACC-10: Done for the backend.** The global `JwtAuthGuard` protects restricted actions. The login/return redirect remains Milestone 2 frontend work. Existing guest checks include `notifications-auth.e2e-spec.ts`, `blog-posts.e2e-spec.ts` and `hotels-reviews.e2e-spec.ts`.
+- **ACC-11: Done.** Flight/hotel booking queries and private itinerary queries restrict access by owner. Admins use the combined booking list; airline and hotel moderator views enforce their assigned provider. Existing coverage includes `flight-bookings.e2e-spec.ts`, `hotel-bookings.e2e-spec.ts`, `flight-booking-moderator.e2e-spec.ts`, `itineraries.e2e-spec.ts` and `accounts.e2e-spec.ts`.
+- **ACC-12: Done.** Member 8's public post queries exclude deactivated authors and comments display `Deleted user`; Member 5's review responses also display `Deleted user`. Existing coverage includes `blog-posts.e2e-spec.ts`, `blog-discovery.e2e-spec.ts`, `hotels-reviews.e2e-spec.ts` and the account deactivation tests.
+- **ACC-15: In progress.** Flight/hotel search filters inactive providers and both booking modules reject new holds for them. Existing confirmed bookings are preserved by the admin status change. However, `PaymentsService.startPayment` and `confirmBooking` do not recheck provider status for an existing hold; `FlightBookingsService.assertPayable` checks only booking status and expiry. Member 6 must finish this payment integration before ACC-15 is marked Done.
 - Booking/payment owners must coordinate account eligibility checks with confirmation to prevent a new confirmation racing self-deactivation. Member 2 checks currently confirmed bookings; it does not take ownership of payment confirmation.
 - Other modules' ObjectId property declarations should use `SchemaTypes.ObjectId` for `@Prop` metadata. Member 2 corrects its own Session/User fields; no Atlas migration or collection cleanup was run.
 
 The provider-owned `setActive(id, isActive, session?)` methods retain the agreed two-argument contract and add an optional transaction session. They live in their owners' modules. The shared registry change only fixes a TypeScript return type for heterogeneous models. These supporting changes were explicitly authorized by Ziad in this session and remain separately reviewable.
 
 ## Validation performed
+
+The 2026-11-20 paperwork update checked the merged source and existing test assertions; it did not rerun runtime tests or change application code. The results below describe the original implementation validation.
 
 Node **26** was installed in a temporary runtime because the machine's default Node is 25. The lockfile was installed unchanged. Checks: TypeScript typecheck, Nest build, and the complete Jest suite: **12 suites, 157 tests passed**. Tests use `mongodb-memory-server` replica sets, never the shared Atlas database. The new account coverage includes concurrency, expiry, role/ownership failures, input rejection, rollback, public-content deactivation and all 18 Swagger operations. Expected simulated-audit/FX error logs are part of negative tests.
 

@@ -216,7 +216,7 @@ describe('Hotels: profile, photos, policies and rooms (HTL-01, HTL-02, HTL-03, H
       expect(bad.body.code).toBe('VALIDATION_FAILED');
     });
 
-    it('hides a deactivated hotel from the public but shows it to admins and its moderator (A-502)', async () => {
+    it('hides a deactivated hotel from the public but shows it to admins and its moderator (A-500)', async () => {
       const { id, moderator } = await makeHotel();
       await hotels.updateOne({ _id: id }, { $set: { isActive: false } });
       await t.http.get(`/api/hotels/${id}`).expect(404);

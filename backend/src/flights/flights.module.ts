@@ -2,6 +2,7 @@
 // Exporting MongooseModule lets other modules inject these models (see docs/data-model.md, section 5).
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AuditModule } from '../audit/audit.module';
 import { FlightBooking, FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
 import { Itinerary, ItinerarySchema } from '../itineraries/schemas/itinerary.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -13,6 +14,7 @@ import { AirlinesService } from './airlines.service';
 import { AirportsController } from './airports.controller';
 import { AirportsService } from './airports.service';
 import { CabinInventoryService } from './cabin-inventory.service';
+import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightDetailsService } from './flight-details.service';
 import { FlightSearchService } from './flight-search.service';
 import { FlightStatusJob } from './flight-status.job';
@@ -26,6 +28,7 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
 @Module({
   imports: [
     ReferenceDataModule,
+    AuditModule,
     NotificationsModule,
     UploadsModule,
     MongooseModule.forFeature([
@@ -43,6 +46,7 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
     AirlineLogoService,
     AirportsService,
     CabinInventoryService,
+    FlightCancellationService,
     FlightsService,
     FlightDetailsService,
     FlightSearchService,

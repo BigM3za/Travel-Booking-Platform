@@ -85,6 +85,7 @@ await this.audit.log(
   - Member 2: `MODERATOR_CREATED`, `ACCOUNT_SUSPENDED`, `ACCOUNT_REACTIVATED`, `PASSWORD_RESET_BY_ADMIN`, `PROVIDER_DEACTIVATED`, `PROVIDER_REACTIVATED`
   - Member 8: `REPORT_DISMISSED`, `CONTENT_HIDDEN`, `CONTENT_UNHIDDEN`, `CONTENT_DELETED`
   - Member 3: `FLIGHT_CANCELLED`
+  - Member 5: `HOTEL_CREATED` (target `HOTEL`), `ROOM_DEACTIVATED`, `ROOM_REACTIVATED`, `ROOM_DELETED`, `ROOM_DATES_BLOCKED`, `ROOM_DATES_UNBLOCKED` (target `ROOM`, with `hotelId` and, for blocks, the dates in `details`)
 - **Member 2's `GET /api/admin/audit-logs`** (admin only) is one call:
   ```ts
   @Get('audit-logs')

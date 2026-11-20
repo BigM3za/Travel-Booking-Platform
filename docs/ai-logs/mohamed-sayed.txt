@@ -117,6 +117,16 @@ A draft of FlightsService.cancel and the POST /api/flights/:id/cancel route was 
 Date: 2026-11-18
 Student: Mohamed Sayed
 Tool: Claude (claude.ai chat)
+Related Requirement: FLT-06
+Prompt:
+Write POST /api/flights/:id/cancel using Member 4's cancelBookingsForFlight and processProviderCancellationRefunds: cancel a Scheduled flight, release or refund its bookings, notify the passengers and write the audit entry in one transaction.
+How the output was used:
+(Entry repaired by the Team Leader, Mazen Osama, on 2026-11-20: the original text was damaged by a bad paste during the PR #33 merge. The prompt is completed from its surviving first line; this section is rebuilt from the PR #33 description and the merged code.) Claude drafted FlightCancellationService and the cancel route in the flights module. In one MongoDB transaction the flight becomes CANCELLED only if it is still SCHEDULED, Member 4's cancelBookingsForFlight expires Pending Payment bookings and cancels Confirmed ones with a 100% refund, FLIGHT_CANCELLED notifications are sent and the FLIGHT_CANCELLED audit entry is written; refunds are submitted to Stripe after the commit. PR #33 added test/e2e/flights-cancel.e2e-spec.ts (6 tests), assumptions A-309 to A-311, the traceability row and the explanation section; the Team Leader reviewed and merged it after the full suite passed. Member 4's code was only called, not changed.
+================================================
+================================================
+Date: 2026-11-18
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
 Related Requirement: ITN-26
 Prompt:
 Build GET /api/itineraries/:id/flights step by step: read the traceability row, assumptions, Member 7's itinerary helpers and Member 5's ITN-25 code, then write the code and the e2e test, the assumptions, traceability row and explanation.

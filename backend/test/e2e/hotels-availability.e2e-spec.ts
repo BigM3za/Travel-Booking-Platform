@@ -465,6 +465,53 @@ describe('Hotels: availability, blocks, deactivation, deletion and status view (
         .send({ isActive: false })
         .expect(200);
     });
+
+    /** Runs `between` just before the deactivation's first save, i.e. right after its reservation check found nothing. */
+    function beforeFirstSave(between: () => Promise<void>) {
+      const original = rooms.findOneAndUpdate.bind(rooms) as (...args: unknown[]) => unknown;
+      return jest
+        .spyOn(rooms, 'findOneAndUpdate')
+        .mockImplementationOnce(((...args: unknown[]) => between().then(() => original(...args))) as never);
+    }
+
+    it('concurrency: a hold that lands between the check and the save makes it re-check and refuse (409)', async () => {
+      const { hotelId, roomId, base, moderator } = await setup();
+      let holdStatus = 0;
+      // A hold claims the nights and bumps the room's version, as Member 6's hold does inside its transaction.
+      const spy = beforeFirstSave(async () => {
+        holdStatus = (await hold(hotelId, roomId, '2030-01-10', '2030-01-12')).status;
+        await rooms.updateOne({ _id: roomId }, { $inc: { __v: 1 } });
+      });
+      try {
+        const res = await t.http
+          .patch(base)
+          .set(...moderator)
+          .send({ isActive: false })
+          .expect(409);
+        expect(res.body.code).toBe('ROOM_HAS_RESERVATIONS');
+      } finally {
+        spy.mockRestore();
+      }
+      expect(holdStatus).toBe(201);
+      expect((await rooms.findById(roomId).lean())!.isActive).toBe(true);
+    });
+
+    it('concurrency: if the room only changed in between (no reservation), it re-checks and deactivates', async () => {
+      const { roomId, base, moderator } = await setup();
+      const spy = beforeFirstSave(async () => {
+        await rooms.updateOne({ _id: roomId }, { $inc: { __v: 1 } });
+      });
+      try {
+        const res = await t.http
+          .patch(base)
+          .set(...moderator)
+          .send({ isActive: false })
+          .expect(200);
+        expect(res.body.isActive).toBe(false);
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 
   describe('DELETE .../rooms/:roomId (HTL-06, A-25)', () => {

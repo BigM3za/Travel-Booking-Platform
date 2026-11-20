@@ -376,9 +376,10 @@ Entries still marked `proposed` are the working interpretation (decision of 2026
   - report resolution
   - hide, unhide and delete of content
   - flight cancellation by a moderator
+  - hotel creation by an admin, and a hotel moderator deactivating, reactivating or deleting a room, or blocking or unblocking its dates (added 2026-11-20 for Member 5, HTL-01 and HTL-06)
 
   Each entry stores the actor, action, target type and ID, a short details object, and a timestamp.
-- **Owner:** Member 1 (service), Members 2, 3, 8
+- **Owner:** Member 1 (service), Members 2, 3, 5, 8
 - **Status:** proposed
 
 ### A-34: Which events send notifications
@@ -914,7 +915,7 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - Deactivating a room (`PATCH .../rooms/:roomId` with `isActive: false`) is refused with 409 `ROOM_HAS_RESERVATIONS` while it has a BOOKED or unexpired HELD night from today on. Past stays don't block it. `isActive: true` reactivates it.
   - Deleting a room deletes its blocks too.
   - The status view (`GET /api/hotels/:id/availability?from&to[&roomId]`) shows at most 62 nights per request. It includes deactivated rooms, with `isActive: false`.
-  - These checks can't fully close a race with Member 6's hold, which reads the room's ranges and `isActive` before its transaction. Blocks and holds can't race, because both claim `room_nights` and the unique index lets exactly one win.
+  - Deactivating and range edits save only if the room's version (`__v`) hasn't changed since their check, and bump it; otherwise they check again. Member 6's hold bumps the same version inside its transaction (PR #31), so a hold can't slip in between the check and the save. Blocks and holds can't race, because both claim `room_nights` and the unique index lets exactly one win.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** proposed
 
@@ -947,6 +948,24 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - **Reporting:** a review can be reported if it is not hidden, or if it is the reporter's own; Member 8 then refuses own content. The admin report list shows the rating and the first 100 characters of the text.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** proposed
+
+### A-309: Flight cancellation runs in one transaction
+- **Sources:** FLT-06, FLT-22, FLT-26, GEN-11, A-09
+- **Interpretation:** POST /api/flights/:id/cancel sets the flight to CANCELLED (only if it is still SCHEDULED), then calls Member 4's cancelBookingsForFlight, writes the FLIGHT_CANCELLED notifications and the FLIGHT_CANCELLED audit entry, all in one MongoDB transaction. If any step fails, nothing is kept. A payment that confirms a booking while the transaction runs causes a write conflict, and the transaction is retried and then sees the booking as CONFIRMED, so it is cancelled and refunded. A payment that arrives after the commit finds an EXPIRED booking and is refunded by Member 6 (booking-states contract). The e2e test checks the result but cannot create this race.
+- **Owner:** Member 3 (Mohamed Sayed), with Member 4
+- **Status:** open question for Member 4 and Mazen: cancelBookingsForFlight reads PENDING_PAYMENT and CONFIRMED bookings in one query instead of two steps; I rely on the transaction retry instead of changing their code
+
+### A-310: Who is notified when a flight is cancelled
+- **Sources:** FLT-06, GEN-01
+- **Interpretation:** Every user with a Pending Payment or Confirmed booking on the flight gets one FLIGHT_CANCELLED notification, even if they hold several bookings. The text is the same for all of them (notifyMany sends one message), so it says that paid bookings are refunded in full and unpaid holds were released. The notification links to the FLIGHT, not to a single booking.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+
+### A-311: A failed refund submission does not undo the cancellation
+- **Sources:** FLT-06, PAY-03
+- **Interpretation:** The refund records are created inside the transaction. Sending them to Stripe happens after the commit (processProviderCancellationRefunds). If that step fails, the error is logged, the flight and bookings stay cancelled, the endpoint still answers 200 and the refund stays PENDING. Only Scheduled flights can be cancelled (409 FLIGHT_NOT_CANCELLABLE otherwise), so a second request does not notify or audit again.
+- **Owner:** Member 3 (Mohamed Sayed), with Member 6
+- **Status:** open question for Member 6: how is a PENDING refund retried?
 
 ### A-312: Itinerary flights, destination airports and dates
 - **Sources:** ITN-26, FLT-11, FLT-12, A-44, A-307, A-504

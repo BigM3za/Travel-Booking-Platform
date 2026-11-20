@@ -176,9 +176,11 @@ When a member starts work, they read their rows in `traceability.md`, the full t
 5. **Can a user read or mark someone else's notifications?**
    No. Both the list and mark-as-read are filtered by the logged-in user's ID, and another user's notification answers 404, exactly like a missing one.
 6. **How does the notifications endpoint know who is logged in?**
-   Member 2's guard verifies the httpOnly cookie and puts the user on `request.user`. The notifications code only reads that. Until the guard is merged, the endpoint returns 401.
+   Member 2's global guard verifies the httpOnly cookie and puts the user on the request; the controller reads it with Member 2's `@CurrentUser()` and allows every role with `@Roles(...)`. A guest gets 401, even with a forged test header (`notifications-auth.e2e-spec.ts` runs the real guard).
 7. **Can an admin change the audit log?**
    No. There's no update or delete anywhere. Entries are only appended, and sensitive values are stripped before saving.
+8. **Which actions are audit-logged, and why those?**
+   The ones in A-33: account and provider status changes, moderator creation, admin password resets, report handling, hiding and deleting content, flight cancellation, and (since 2026-11-20) hotel creation plus a hotel moderator deactivating, reactivating or deleting a room, or blocking or unblocking its dates. They are the admin and moderator actions that change what other people can see or book. Each module calls the one shared `AuditLogService`; the list of allowed actions is the `AuditAction` enum, so a typo can't create a new kind of entry.
 
 ## Phase 4: Official data update (2026-11-03)
 
@@ -216,3 +218,22 @@ When a member starts work, they read their rows in `traceability.md`, the full t
 7. **How do you know exactly what changed between versions?**
    Both workbooks were compared cell by cell against the versions in git history, and both PDFs were converted to text and diffed. The full list is in assumptions.md A-57.
 
+## Phase 5: Release readiness (2026-11-20)
+
+### How it works, in plain English
+- **Robustness test** (`test/e2e/robustness.e2e-spec.ts`). It reads the Swagger document, so it always covers every route, including ones added later. For each operation and each of the four roles it sends a malformed ID and a missing ID for every path parameter, malformed `page`, `limit`, `sort` and date queries, and empty or unknown bodies. It fails if any answer is a 500. About 4,400 requests run in roughly 10 seconds.
+- **Notifications on Member 2's decorators.** The temporary `require-auth-user.ts` helper (A-53) is gone; the controller uses `@CurrentUser()` and `@Roles()` like every other module.
+- **AI log combiner** (`scripts/combine_ai_logs.py`). Members keep writing only their own `docs/ai-logs/<name>.txt`. Right before the release, the Team Leader runs `python scripts/combine_ai_logs.py` to write `AI_PROMPTS.txt` in member order. `--check` only reports problems: an entry missing a section, a missing closing `====` line or newline, or a log file that isn't mapped to a member.
+
+### Key decisions and why
+- **Generate the robustness cases from Swagger instead of listing routes by hand.** A hand-written list goes stale as members add endpoints; the Swagger document can't, because it is built from the controllers.
+- **One test app per test file.** `createTestApp()` loads `AppModule` once per file, so a second app in the same file would reuse the first one's (stopped) database settings. Tests that need the real guard and tests that use `fakeAuth` live in separate files.
+- **Combine the AI logs with a script, at the very end.** Combining earlier would freeze logs that members are still appending to, and copying by hand risks dropping entries.
+
+### Questions a TA is likely to ask
+1. **How do you know no endpoint crashes on bad input?**
+   `robustness.e2e-spec.ts` sends malformed input to every route as every role and asserts that none answers 500. Malformed IDs become 400 through the ValidationPipe or the global filter (which maps Mongoose cast errors), and missing ones become 404.
+2. **Why is the notifications endpoint open to every role?**
+   GEN-01 notifications go to users and to moderators (for example a provider deactivation), and admins may receive them too. Each person only ever sees their own notifications.
+3. **Who writes AI_PROMPTS.txt?**
+   Nobody by hand. Each member logs to their own file, and the leader runs the combiner once before submission, so the file is complete and each entry is verbatim.

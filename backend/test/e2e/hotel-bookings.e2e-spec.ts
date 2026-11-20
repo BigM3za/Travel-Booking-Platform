@@ -79,6 +79,31 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     expect(await roomNights.countDocuments({ kind: RoomNightKind.HELD })).toBe(2);
   });
 
+  it('never lets a hold and concurrent availability-range removal both succeed', async () => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const { hotel, roomA } = await createHotelWithRooms();
+      const moderator: AuthUser = {
+        id: new Types.ObjectId().toString(),
+        email: `mod-${attempt}@travel.test`,
+        role: Role.HOTEL_MODERATOR,
+        moderatorAssignment: { providerType: ProviderType.HOTEL, providerId: hotel._id.toString() },
+      };
+      const rangeId = String(roomA.availabilityRanges[0]._id);
+
+      const [holdResult, removalResult] = await Promise.all([
+        t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(holdBody(hotel, [roomA])),
+        t.http
+          .patch(`/api/hotels/${hotel._id}/rooms/${roomA._id}/availability`)
+          .set(...asUser(moderator))
+          .send({ action: 'REMOVE_RANGE', rangeId }),
+      ]);
+
+      expect([201, 409]).toContain(holdResult.status);
+      expect([200, 404, 409]).toContain(removalResult.status);
+      expect(holdResult.status === 201 && removalResult.status === 200).toBe(false);
+    }
+  });
+
   it('allows a children-only room when the reservation has an adult in another room', async () => {
     const { hotel, roomA, roomB } = await createHotelWithRooms();
     const body = holdBody(hotel, [roomA, roomB]);

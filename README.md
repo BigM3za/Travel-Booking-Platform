@@ -63,7 +63,8 @@ npm run typecheck
 ```
 - Tests run on an **in-memory MongoDB replica set** (transactions work) and ignore `backend/.env`.
 - The first run downloads a MongoDB binary.
-- Copy `backend/test/e2e/reference-data.e2e-spec.ts` for your module's tests. `createTestApp({ fakeAuth: true })` overrides authentication only for isolated module tests (`backend/test/e2e/notifications.e2e-spec.ts`).
+- Copy `backend/test/e2e/reference-data.e2e-spec.ts` for your module's tests. `createTestApp({ fakeAuth: true })` overrides authentication only for isolated module tests (`backend/test/e2e/notifications.e2e-spec.ts`); `notifications-auth.e2e-spec.ts` shows the same endpoints behind the real guard. Use one `createTestApp()` per test file.
+- `backend/test/e2e/robustness.e2e-spec.ts` sends malformed IDs, queries and bodies to every route in Swagger as every role and fails if any answers 500. It covers new endpoints automatically.
 - Tests never call FXRatesAPI. The Team Leader can check the real API once with `npm run fx:check` (it prints rates, never the key, and writes nothing).
 
 ## 6. Seeding: Team Leader only
@@ -113,9 +114,10 @@ Each folder has a README naming its owner, requirement IDs and endpoints.
 | [docs/requirements/requirements.md](docs/requirements/requirements.md) | The full Excel text (generated) |
 | [docs/requirements/assumptions.md](docs/requirements/assumptions.md) | Every interpretation (A-01…) |
 | [docs/data-model.md](docs/data-model.md) | All entities, embed vs reference, indexes |
+| [docs/api/evaluation-demo.md](docs/api/evaluation-demo.md) | **The Swagger walkthrough for the evaluation**: every module, in order, with example bodies |
 | [docs/contracts/](docs/contracts/) | Agreements between modules, plus [api-conventions.md](docs/contracts/api-conventions.md) and [shared-services.md](docs/contracts/shared-services.md) (audit, notifications, uploads, exchange rates) |
 | `docs/explanations/` | How each module works and what a TA may ask |
-| `docs/ai-logs/` | Each member's AI prompt log (combined into `AI_PROMPTS.txt` before submission) |
+| `docs/ai-logs/` | Each member's AI prompt log (combined into `AI_PROMPTS.txt` before submission by `python scripts/combine_ai_logs.py`) |
 
 ## 9. Git workflow
 - `main` is for releases only. `develop` is for integration.
@@ -124,6 +126,9 @@ Each folder has a README naming its owner, requirement IDs and endpoints.
 - Open a PR to `develop`; the Team Leader reviews and merges.
 - Line endings are LF for everyone (`.gitattributes`).
 
-## Member 2 account implementation
-
-Ziad Abdou's `member-2` branch implements the 18 mandatory account/admin endpoints. See [the explanation](docs/explanations/accounts.md), [auth integration contract](docs/contracts/auth.md), and [Swagger walkthrough](docs/api/accounts-demo.md). These documents describe that branch until its implementation PR is merged. All account authentication tests use real cookies and isolated MongoDB replica sets.
+## 10. Release (Team Leader)
+1. Every mandatory row in [traceability.md](docs/requirements/traceability.md) is Done (or Milestone 2 for UI-only IDs).
+2. `cd backend && npm ci && npm run typecheck && npm run build && npm test`: all green.
+3. `python scripts/combine_ai_logs.py --check` reports nothing, then `python scripts/combine_ai_logs.py` writes `AI_PROMPTS.txt`.
+4. Reseed Atlas (section 6) and walk through [docs/api/evaluation-demo.md](docs/api/evaluation-demo.md) in Swagger.
+5. Merge `develop` into `main` and tag `milestone-1`.

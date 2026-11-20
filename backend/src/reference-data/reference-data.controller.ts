@@ -62,8 +62,8 @@ export class ReferenceDataController {
 
   @Get('attractions')
   @ApiOperation({
-    summary: 'A-11: List attractions',
-    description: 'The official attractions, optionally of one city; usable as itinerary activity names. Sort: name, attractionId.',
+    summary: 'GEN-12: List attractions',
+    description: 'A-11. The official attractions, optionally of one city; usable as itinerary activity names. Sort: name, attractionId.',
   })
   @ApiPaginatedResponse(AttractionDto)
   @ApiStandardErrors(400)

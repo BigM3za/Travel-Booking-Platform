@@ -78,4 +78,25 @@ describe('AuditLogService (GEN-07)', () => {
     const when = new Date();
     expect(sanitizeDetails({ items: [{ password: 'x', ok: 1 }], id, when })).toEqual({ items: [{ ok: 1 }], id, when });
   });
+
+  it('accepts the hotel and room actions Member 5 writes (A-33) and filters on them', async () => {
+    const moderator = { id: new Types.ObjectId().toString(), role: Role.HOTEL_MODERATOR };
+    const hotelId = new Types.ObjectId().toString();
+    const roomId = new Types.ObjectId().toString();
+    await audit.log({ actor: admin, action: AuditAction.HOTEL_CREATED, targetType: 'HOTEL', targetId: hotelId });
+    for (const action of [
+      AuditAction.ROOM_DEACTIVATED,
+      AuditAction.ROOM_REACTIVATED,
+      AuditAction.ROOM_DELETED,
+      AuditAction.ROOM_DATES_BLOCKED,
+      AuditAction.ROOM_DATES_UNBLOCKED,
+    ]) {
+      await audit.log({ actor: moderator, action, targetType: 'ROOM', targetId: roomId, details: { hotelId } });
+    }
+
+    expect((await audit.list({ page: 1, limit: 10, action: AuditAction.HOTEL_CREATED })).total).toBe(1);
+    const roomEntries = await audit.list({ page: 1, limit: 10, targetType: 'ROOM', targetId: roomId });
+    expect(roomEntries.total).toBe(5);
+    expect(roomEntries.items.every((e) => e.actorRole === Role.HOTEL_MODERATOR)).toBe(true);
+  });
 });

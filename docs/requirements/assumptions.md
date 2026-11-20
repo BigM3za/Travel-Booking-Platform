@@ -376,9 +376,10 @@ Entries still marked `proposed` are the working interpretation (decision of 2026
   - report resolution
   - hide, unhide and delete of content
   - flight cancellation by a moderator
+  - hotel creation by an admin, and a hotel moderator deactivating, reactivating or deleting a room, or blocking or unblocking its dates (added 2026-11-20 for Member 5, HTL-01 and HTL-06)
 
   Each entry stores the actor, action, target type and ID, a short details object, and a timestamp.
-- **Owner:** Member 1 (service), Members 2, 3, 8
+- **Owner:** Member 1 (service), Members 2, 3, 5, 8
 - **Status:** proposed
 
 ### A-34: Which events send notifications

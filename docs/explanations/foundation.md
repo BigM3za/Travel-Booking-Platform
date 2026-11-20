@@ -179,6 +179,8 @@ When a member starts work, they read their rows in `traceability.md`, the full t
    Member 2's guard verifies the httpOnly cookie and puts the user on `request.user`. The notifications code only reads that. Until the guard is merged, the endpoint returns 401.
 7. **Can an admin change the audit log?**
    No. There's no update or delete anywhere. Entries are only appended, and sensitive values are stripped before saving.
+8. **Which actions are audit-logged, and why those?**
+   The ones in A-33: account and provider status changes, moderator creation, admin password resets, report handling, hiding and deleting content, flight cancellation, and (since 2026-11-20) hotel creation plus a hotel moderator deactivating, reactivating or deleting a room, or blocking or unblocking its dates. They are the admin and moderator actions that change what other people can see or book. Each module calls the one shared `AuditLogService`; the list of allowed actions is the `AuditAction` enum, so a typo can't create a new kind of entry.
 
 ## Phase 4: Official data update (2026-11-03)
 

@@ -249,3 +249,26 @@ added. Docs only; no code or tests changed. On the student's
 instruction, Claude Code merged the PR itself as the Team Leader's own
 docs-only PR; the student reviews the merged rule afterwards.
 ================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-07, GEN-12, HTL-01, HTL-06, A-33
+Prompt:
+After the review of PR #34 and the "what's left" audit, finish step 2:
+add the AuditAction values Member 5 is waiting for (hotel creation, room
+delete, deactivate and block) and change the attractions endpoint's
+Swagger summary from "A-11" to a requirement ID.
+How the output was used:
+Claude Code added six values to AuditAction: HOTEL_CREATED,
+ROOM_DEACTIVATED, ROOM_REACTIVATED, ROOM_DELETED, ROOM_DATES_BLOCKED and
+ROOM_DATES_UNBLOCKED (reactivate and unblock added for symmetry with the
+existing PROVIDER_* and CONTENT_HIDDEN/UNHIDDEN pairs). It updated A-33,
+the "who logs what" list in shared-services.md, the enum list in
+data-model.md, the GEN-07 traceability row and foundation.md (new Q8),
+and added a unit test that logs and filters the new actions. The
+attractions summary is now "GEN-12: List attractions" with A-11 in the
+description. It did not touch Member 5's hotels module: Member 5 writes
+the audit calls. Typecheck, build and the full test suite were run before
+the PR.
+================================================

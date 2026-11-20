@@ -29,7 +29,7 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Policy, Stripe PaymentIntent, webhook, two-step hotel cancellation (refund preview, then confirm) and refund routes are implemented. 22 payment e2e tests pass with Stripe mocked; see docs/explanations/payments.md for coverage. Member 4's flight cancellation calls `createFlightCancellationRefund()` in its transaction and `processCancellationRefund()` after commit. A live Stripe test-mode run and a Stripe CLI webhook run are still to be done.
+Policy, Stripe PaymentIntent, webhook, two-step hotel cancellation (refund preview, then confirm) and refund routes are implemented. 22 payment e2e tests pass with Stripe mocked; see docs/explanations/payments.md for coverage. Member 4's flight cancellation calls `createFlightCancellationRefund()` in its transaction and `processCancellationRefund()` after commit. Verified live in Stripe test mode from Swagger with `stripe listen` on 2026-11-20 (payment, webhook confirmation, declined card and retry, cancellation refund).
 
 ## Notes
 

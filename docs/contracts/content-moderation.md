@@ -67,8 +67,8 @@ In every case, also close the item's open reports.
 
 ## 4. To confirm
 - [x] Member 8: endpoint payloads, report statuses and the interface (implemented 2026-11-12; A-806)
-- [ ] Member 5: the `ModeratableContentService` for REVIEW, and leaving hidden reviews out of the rating
-- [ ] Member 7: the `ModeratableContentService` for ITINERARY, and hiding from public search
+- [x] Member 5: the `ModeratableContentService` for REVIEW, and leaving hidden reviews out of the rating
+- [x] Member 7: the `ModeratableContentService` for ITINERARY, and hiding from public search (handler written by Member 1 as Team Leader on 2026-11-20, A-62)
 
 ## 5. How Members 5 and 7 plug in (about 30 lines each)
 

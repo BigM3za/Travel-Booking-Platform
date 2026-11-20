@@ -13,6 +13,7 @@
 //   imports: [...]   -> extra Nest modules for the test (e.g. a test-only controller).
 import { INestApplication, Type } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { NextFunction, Request, Response } from 'express';
@@ -81,6 +82,10 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   }
   configureApp(app);
   await app.init();
+  // Scheduled jobs (hold expiry, completion, Departed, payment expiry) never run on their own in tests:
+  // a job firing mid-test would race the test's own data and mocked Stripe answers. Tests call the job
+  // methods directly when they need them.
+  app.get(SchedulerRegistry).getCronJobs().forEach((job) => job.stop());
 
   const connection = app.get<Connection>(getConnectionToken());
   return {

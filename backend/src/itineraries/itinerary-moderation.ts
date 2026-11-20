@@ -1,18 +1,11 @@
-// Owner: Member 7 (written by Member 1 as Team Leader on deadline day, A-62). GEN-09, GEN-10, A-32, A-50:
-// the ITINERARY handler of docs/contracts/content-moderation.md §3.
-//
-// Registration works like Member 5's ReviewModeration: ModerationModule imports AccountsModule, so importing
-// ModerationModule here could form a module cycle. Instead the handler finds the registry once at startup with
-// ModuleRef (strict: false looks in every module). Every provider exists before onModuleInit runs.
+// Owner: Member 7. GEN-09 and GEN-10: ITINERARY moderation handler (content-moderation.md §3 and §5).
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
 import { InjectModel } from '@nestjs/mongoose';
-import { isValidObjectId, Model, Types } from 'mongoose';
+import { isValidObjectId, Model } from 'mongoose';
 import { User } from '../accounts/schemas/user.schema';
 import { AccountStatus, ContentType, Visibility } from '../common/enums';
 import { ModeratableContentService, ModerationRegistry } from '../moderation/moderatable-content';
 import { ItinerariesService } from './itineraries.service';
-import { itineraryNotFound } from './itinerary-access';
 import { Itinerary } from './schemas/itinerary.schema';
 
 @Injectable()
@@ -20,60 +13,47 @@ export class ItineraryModeration implements ModeratableContentService, OnModuleI
   readonly contentType = ContentType.ITINERARY;
 
   constructor(
-    @InjectModel(Itinerary.name) private readonly itineraries: Model<Itinerary>,
-    @InjectModel(User.name) private readonly users: Model<User>,
-    private readonly service: ItinerariesService,
-    private readonly moduleRef: ModuleRef,
+    @InjectModel(Itinerary.name) private readonly itineraryModel: Model<Itinerary>,
+    @InjectModel(User.name) private readonly userModel: Model<User>,
+    private readonly itineraries: ItinerariesService,
+    private readonly registry: ModerationRegistry,
   ) {}
 
   onModuleInit(): void {
-    this.moduleRef.get(ModerationRegistry, { strict: false }).register(this);
+    this.registry.register(this);
   }
 
-  /**
-   * An itinerary can be reported when the reporter can see it: its owner always can (Member 8 then refuses own
-   * content), anyone else only if it is Public, not hidden (GEN-10) and its author is not deactivated (A-50).
-   * A Private itinerary looks missing to others, as in GET /api/itineraries/public/:id.
-   */
+  /** A report is allowed only when this user can see the itinerary; ReportsService rejects its author. */
   async isReportable(id: string, userId: string): Promise<boolean> {
     if (!isValidObjectId(id)) return false;
-    const it = await this.itineraries.findById(id, { ownerId: 1, visibility: 1, isHidden: 1 }).lean();
-    if (!it) return false;
-    if (String(it.ownerId) === userId) return true;
-    if (it.visibility !== Visibility.PUBLIC || it.isHidden) return false;
-    const author = await this.users.findById(it.ownerId, { status: 1 }).lean();
-    return !!author && author.status !== AccountStatus.DEACTIVATED;
+    const itinerary = await this.itineraryModel.findById(id, { ownerId: 1, visibility: 1, isHidden: 1 }).lean();
+    if (!itinerary) return false;
+    if (String(itinerary.ownerId) === userId) return true;
+    if (itinerary.visibility !== Visibility.PUBLIC || itinerary.isHidden) return false;
+
+    const owner = await this.userModel.findById(itinerary.ownerId, { status: 1 }).lean();
+    return !!owner && owner.status !== AccountStatus.DEACTIVATED;
   }
 
   async getAuthorId(id: string): Promise<string | null> {
     if (!isValidObjectId(id)) return null;
-    const it = await this.itineraries.findById(id, { ownerId: 1 }).lean();
-    return it ? String(it.ownerId) : null;
+    const itinerary = await this.itineraryModel.findById(id, { ownerId: 1 }).lean();
+    return itinerary ? String(itinerary.ownerId) : null;
   }
 
-  /** Conditional update, so that when two admins act at once exactly one gets true (contract §3). 404 if missing. */
-  async setHidden(id: string, hidden: boolean): Promise<boolean> {
-    if (!isValidObjectId(id)) throw itineraryNotFound();
-    const changed = await this.itineraries.updateOne(
-      { _id: new Types.ObjectId(id), isHidden: !hidden },
-      { $set: { isHidden: hidden } },
-    );
-    if (changed.modifiedCount === 1) return true;
-    if (!(await this.itineraries.exists({ _id: new Types.ObjectId(id) }))) throw itineraryNotFound();
-    return false;
+  /** ItinerariesService uses a conditional update and distinguishes no-op from missing content. */
+  setHidden(id: string, hidden: boolean): Promise<boolean> {
+    return this.itineraries.setHidden(id, hidden);
   }
 
-  /** Contract §3 cleanup for ITINERARY: delete the document; clones are independent copies (ITN-21). */
-  async deleteByAdmin(id: string): Promise<void> {
-    if (!isValidObjectId(id)) throw itineraryNotFound();
-    await this.service.deleteByAdmin(id);
+  /** The owner service removes only this itinerary and cleans up images no longer used by its clones. */
+  deleteByAdmin(id: string): Promise<void> {
+    return this.itineraries.deleteByAdmin(id);
   }
 
-  /** Shown to admins in the report list. */
   async preview(id: string): Promise<string | null> {
     if (!isValidObjectId(id)) return null;
-    const it = await this.itineraries.findById(id, { title: 1, dayCount: 1 }).lean();
-    if (!it) return null;
-    return `${it.title} (${it.dayCount ?? 0} days)`;
+    const itinerary = await this.itineraryModel.findById(id, { title: 1 }).lean();
+    return itinerary?.title ?? null;
   }
 }

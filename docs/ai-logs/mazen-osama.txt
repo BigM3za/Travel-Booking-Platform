@@ -323,8 +323,11 @@ handler so reporting, hiding and deleting itineraries no longer answer 501
 payment for holds whose provider was deactivated (#44, ACC-15, A-63, 2 e2e
 tests that fail without the fix). It marked GEN-07 and GEN-11 Done after
 checking that all 17 audit actions are written, and regenerated
-AI_PROMPTS.txt. Every merge was followed by a full run on develop; the final
-run passed 47 suites and 602 tests. The Atlas reseed, the Swagger demo
+AI_PROMPTS.txt. When Member 7 opened #46 with their own itinerary moderation
+handler, it adopted the owner's handler and tests in place of #43 through a
+Team Leader merge branch (#46 merged with develop), and moved Member 7's AI
+log entry from Member 5's file into eyad.txt. Every merge was followed by a full run on develop; the final
+run passed 47 suites and 600 tests. The Atlas reseed, the Swagger demo
 walkthrough, a live Stripe test-mode payment and the merge to main are left
 for me to do personally.
 ================================================

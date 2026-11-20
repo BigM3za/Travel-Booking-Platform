@@ -1,139 +1,216 @@
-// Owner: Member 7 (written by Member 1 as Team Leader, A-62). GEN-09, GEN-10: reporting and moderating itineraries
-// through Member 8's endpoints, with the ITINERARY handler in backend/src/itineraries/itinerary-moderation.ts.
+// Owner: Member 7. E2E coverage for itinerary reporting and moderation (GEN-09, GEN-10).
 import { Types } from 'mongoose';
 import { AuthUser } from '../../src/common/auth/auth-user';
 import { AccountStatus, Role } from '../../src/common/enums';
 import { seedReferenceData } from '../../src/seed/reference-data.seed';
 import { asUser, createTestApp, TestApp } from '../utils/test-app';
 
-describe('Itinerary moderation (GEN-09, GEN-10, A-62)', () => {
+function makeUser(email: string, role = Role.USER): AuthUser {
+  return { id: new Types.ObjectId().toString(), email, role };
+}
+
+describe('Itinerary moderation (GEN-09, GEN-10)', () => {
   let t: TestApp;
-  let alice: AuthUser;
-  let bob: AuthUser;
-  let admin: AuthUser;
-  let counter = 0;
+  const alice = makeUser('alice@itinerary-moderation.test');
+  const bob = makeUser('bob@itinerary-moderation.test');
+  const carol = makeUser('carol@itinerary-moderation.test');
+  const admin = makeUser('admin@itinerary-moderation.test', Role.ADMIN);
 
-  async function makeUser(name: string, role = Role.USER): Promise<AuthUser> {
-    const email = `${name.toLowerCase()}${++counter}@itnmod.test`;
-    const user = await t.connection
-      .model('User')
-      .create({ name, email, passwordHash: 'x', role, status: AccountStatus.ACTIVE });
-    return { id: String(user._id), email, role };
-  }
-
-  async function makeItinerary(owner: AuthUser, title: string, visibility: 'PUBLIC' | 'PRIVATE' = 'PUBLIC') {
+  async function createItinerary(owner: AuthUser, title: string, visibility: 'PUBLIC' | 'PRIVATE' = 'PUBLIC') {
     const res = await t.http
       .post('/api/itineraries')
       .set(...asUser(owner))
-      .send({ title, countries: ['EG'], startDate: '2030-05-01', visibility })
-      .expect(201);
-    await t.http
-      .post(`/api/itineraries/${res.body._id}/days`)
-      .set(...asUser(owner))
-      .send({ cityId: 'cairo' })
+      .send({ title, countries: ['EG'], startDate: '2030-04-01', visibility })
       .expect(201);
     return res.body._id as string;
   }
 
-  const report = (as: AuthUser, targetId: string) =>
-    t.http.post('/api/reports').set(...asUser(as)).send({ targetType: 'ITINERARY', targetId, reason: 'Spam' });
+  async function report(user: AuthUser, itineraryId: string, expectedStatus = 201) {
+    return t.http
+      .post('/api/reports')
+      .set(...asUser(user))
+      .send({ targetType: 'ITINERARY', targetId: itineraryId, reason: 'Inappropriate itinerary content' })
+      .expect(expectedStatus);
+  }
 
-  const publicSearchIds = async (q: string) =>
-    (await t.http.get(`/api/itineraries/public/search?q=${encodeURIComponent(q)}`).expect(200)).body.items.map(
-      (i: { _id: string }) => i._id,
-    );
+  const reports = () => t.connection.collection('reports');
+  const audit = () => t.connection.collection('audit_logs');
 
   beforeAll(async () => {
     t = await createTestApp({ fakeAuth: true });
     await seedReferenceData(t.connection);
-    await t.connection.model('Report').init();
-    alice = await makeUser('Alice');
-    bob = await makeUser('Bob');
-    admin = await makeUser('Admin', Role.ADMIN);
+    await Promise.all(Object.values(t.connection.models).map((model) => model.init()));
+    const now = new Date();
+    await t.connection.collection('users').insertMany(
+      (
+        [
+          [alice, 'Alice'],
+          [bob, 'Bob'],
+          [carol, 'Carol'],
+          [admin, 'Admin'],
+        ] as [AuthUser, string][]
+      ).map(([user, name]) => ({
+        _id: new Types.ObjectId(user.id),
+        name,
+        email: user.email,
+        passwordHash: 'test-only-hash',
+        role: user.role,
+        status: AccountStatus.ACTIVE,
+        createdAt: now,
+        updatedAt: now,
+      })),
+    );
   });
 
   afterAll(async () => {
     await t.close();
   });
 
-  it('GEN-09: another user reports a public itinerary once; the author cannot; admins see a preview', async () => {
-    const id = await makeItinerary(alice, 'Nile spam tour');
-    await report(bob, id).expect(201);
-    await report(bob, id).expect(409);
-    expect((await report(alice, id).expect(400)).body.code).toBe('CANNOT_REPORT_OWN_CONTENT');
-
-    const list = await t.http.get('/api/admin/reports?targetType=ITINERARY').set(...asUser(admin)).expect(200);
-    const item = list.body.items.find((x: { targetId: string }) => x.targetId === id);
-    expect(item.contentPreview).toBe('Nile spam tour (1 days)');
+  beforeEach(async () => {
+    await Promise.all(
+      ['itineraries', 'reports', 'audit_logs'].map((name) => t.connection.collection(name).deleteMany({})),
+    );
   });
 
-  it('GEN-09: a private or missing itinerary cannot be reported by others (404)', async () => {
-    const privateId = await makeItinerary(alice, 'Secret trip', 'PRIVATE');
-    await report(bob, privateId).expect(404);
-    await report(bob, new Types.ObjectId().toString()).expect(404);
+  it('reports a visible public itinerary once, shows its title to admins, and rejects own/private reports', async () => {
+    const itineraryId = await createItinerary(alice, 'Reported Cairo Weekend');
+    const privateId = await createItinerary(alice, 'Private Cairo Weekend', 'PRIVATE');
+
+    const created = await report(bob, itineraryId);
+    expect(created.body).toMatchObject({
+      targetType: 'ITINERARY',
+      targetId: itineraryId,
+      reason: 'Inappropriate itinerary content',
+      status: 'OPEN',
+    });
+    const duplicate = await report(bob, itineraryId, 409);
+    expect(duplicate.body.code).toBe('ALREADY_REPORTED');
+
+    const own = await report(alice, itineraryId, 400);
+    expect(own.body.code).toBe('CANNOT_REPORT_OWN_CONTENT');
+    const privateReport = await report(bob, privateId, 404);
+    expect(privateReport.body.code).toBe('CONTENT_NOT_FOUND');
+
+    const queue = await t.http
+      .get('/api/admin/reports?targetType=ITINERARY')
+      .set(...asUser(admin))
+      .expect(200);
+    expect(queue.body.total).toBe(1);
+    expect(queue.body.items[0]).toMatchObject({
+      targetId: itineraryId,
+      contentPreview: 'Reported Cairo Weekend',
+      reporter: { id: bob.id, name: 'Bob' },
+    });
   });
 
-  it('GEN-10: hiding removes it from public search and detail; owner and admin still see it; unhiding restores it', async () => {
-    const id = await makeItinerary(alice, 'Hideable Cairo trip');
-    expect(await publicSearchIds('Hideable')).toContain(id);
+  it('hides reported itineraries, closes every open report, and preserves owner/admin visibility', async () => {
+    const itineraryId = await createItinerary(alice, 'Hidden Cairo Weekend');
+    const first = await report(bob, itineraryId);
+    await report(carol, itineraryId);
 
-    const hide = await t.http
-      .patch(`/api/admin/content/itinerary/${id}/hide`)
+    const result = await t.http
+      .patch(`/api/admin/reports/${first.body._id}`)
       .set(...asUser(admin))
-      .send({ hidden: true })
+      .send({ action: 'HIDE', note: 'Violates the community rules' })
       .expect(200);
-    expect(hide.body.changed).toBe(true);
-    expect(await publicSearchIds('Hideable')).not.toContain(id);
-    await t.http.get(`/api/itineraries/public/${id}`).set(...asUser(bob)).expect(404);
-    await t.http.get(`/api/itineraries/public/${id}`).set(...asUser(alice)).expect(200);
-    await t.http.get(`/api/itineraries/public/${id}`).set(...asUser(admin)).expect(200);
-    await report(bob, id).expect(404);
+    expect(result.body).toMatchObject({
+      targetType: 'ITINERARY',
+      targetId: itineraryId,
+      action: 'CONTENT_HIDDEN',
+      changed: true,
+      reportsClosed: 2,
+    });
+    expect(await reports().countDocuments({ targetType: 'ITINERARY', status: 'CONTENT_HIDDEN' })).toBe(2);
+    expect(
+      await audit().countDocuments({ action: 'CONTENT_HIDDEN', targetType: 'ITINERARY', targetId: itineraryId }),
+    ).toBe(1);
 
-    const again = await t.http
-      .patch(`/api/admin/content/itinerary/${id}/hide`)
-      .set(...asUser(admin))
-      .send({ hidden: true })
-      .expect(200);
-    expect(again.body.changed).toBe(false);
-
+    const search = await t.http.get('/api/itineraries/public/search?q=Hidden%20Cairo%20Weekend').expect(200);
+    expect(search.body.items.some((item: { _id: string }) => item._id === itineraryId)).toBe(false);
+    await t.http.get(`/api/itineraries/public/${itineraryId}`).expect(404);
     await t.http
-      .patch(`/api/admin/content/itinerary/${id}/hide`)
+      .get(`/api/itineraries/public/${itineraryId}`)
+      .set(...asUser(bob))
+      .expect(404);
+    await t.http
+      .get(`/api/itineraries/public/${itineraryId}`)
+      .set(...asUser(alice))
+      .expect(200);
+    await t.http
+      .get(`/api/itineraries/public/${itineraryId}`)
+      .set(...asUser(admin))
+      .expect(200);
+  });
+
+  it('direct hide and unhide are conditional, visible in public search, and audited once per change', async () => {
+    const itineraryId = await createItinerary(alice, 'Direct Moderation Cairo Trip');
+    const endpoint = `/api/admin/content/itinerary/${itineraryId}/hide`;
+
+    const hidden = await t.http
+      .patch(endpoint)
+      .set(...asUser(admin))
+      .send({ hidden: true })
+      .expect(200);
+    expect(hidden.body).toMatchObject({ action: 'CONTENT_HIDDEN', changed: true, reportsClosed: 0 });
+    const repeated = await t.http
+      .patch(endpoint)
+      .set(...asUser(admin))
+      .send({ hidden: true })
+      .expect(200);
+    expect(repeated.body).toMatchObject({ action: 'CONTENT_HIDDEN', changed: false, reportsClosed: 0 });
+    expect(
+      await audit().countDocuments({ action: 'CONTENT_HIDDEN', targetType: 'ITINERARY', targetId: itineraryId }),
+    ).toBe(1);
+    await t.http.get(`/api/itineraries/public/${itineraryId}`).expect(404);
+
+    const visible = await t.http
+      .patch(endpoint)
       .set(...asUser(admin))
       .send({ hidden: false })
       .expect(200);
-    expect(await publicSearchIds('Hideable')).toContain(id);
+    expect(visible.body).toMatchObject({ action: 'CONTENT_UNHIDDEN', changed: true, reportsClosed: 0 });
+    expect(
+      await audit().countDocuments({ action: 'CONTENT_UNHIDDEN', targetType: 'ITINERARY', targetId: itineraryId }),
+    ).toBe(1);
+    await t.http.get(`/api/itineraries/public/${itineraryId}`).expect(200);
   });
 
-  it('GEN-10: resolving a report with HIDE hides the itinerary', async () => {
-    const id = await makeItinerary(alice, 'Reported and hidden');
-    const created = await report(bob, id).expect(201);
-    await t.http
-      .patch(`/api/admin/reports/${created.body._id}`)
-      .set(...asUser(admin))
-      .send({ action: 'HIDE' })
-      .expect(200);
-    const raw = await t.connection.collection('itineraries').findOne({ _id: new Types.ObjectId(id) });
-    expect(raw?.isHidden).toBe(true);
-  });
-
-  it('GEN-10: an admin delete removes the itinerary; its clone is unaffected; a second delete is 404', async () => {
-    const id = await makeItinerary(alice, 'Deletable trip');
-    const clone = await t.http.post(`/api/itineraries/${id}/clone`).set(...asUser(bob)).expect(201);
-
-    await t.http.delete(`/api/admin/content/itinerary/${id}`).set(...asUser(admin)).expect(200);
-    expect(await t.connection.collection('itineraries').findOne({ _id: new Types.ObjectId(id) })).toBeNull();
-    await t.http.get(`/api/itineraries/${id}`).set(...asUser(alice)).expect(404);
-    await t.http.get(`/api/itineraries/${clone.body._id}`).set(...asUser(bob)).expect(200);
-    await t.http.delete(`/api/admin/content/itinerary/${id}`).set(...asUser(admin)).expect(404);
-  });
-
-  it('non-admins cannot hide or delete itineraries (403)', async () => {
-    const id = await makeItinerary(alice, 'Protected trip');
-    await t.http
-      .patch(`/api/admin/content/itinerary/${id}/hide`)
+  it('admin delete closes reports and leaves existing clones independent', async () => {
+    const itineraryId = await createItinerary(alice, 'Original Cairo Weekend');
+    const clone = await t.http
+      .post(`/api/itineraries/${itineraryId}/clone`)
       .set(...asUser(bob))
-      .send({ hidden: true })
-      .expect(403);
-    await t.http.delete(`/api/admin/content/itinerary/${id}`).set(...asUser(bob)).expect(403);
+      .expect(201);
+    await report(carol, itineraryId);
+
+    const deleted = await t.http
+      .delete(`/api/admin/content/itinerary/${itineraryId}`)
+      .set(...asUser(admin))
+      .expect(200);
+    expect(deleted.body).toMatchObject({
+      targetType: 'ITINERARY',
+      targetId: itineraryId,
+      action: 'CONTENT_DELETED',
+      changed: true,
+      reportsClosed: 1,
+    });
+    expect(await t.connection.collection('itineraries').findOne({ _id: new Types.ObjectId(itineraryId) })).toBeNull();
+    expect(await reports().findOne({ targetId: new Types.ObjectId(itineraryId) })).toMatchObject({
+      status: 'CONTENT_DELETED',
+    });
+    expect(
+      await audit().countDocuments({ action: 'CONTENT_DELETED', targetType: 'ITINERARY', targetId: itineraryId }),
+    ).toBe(1);
+    await t.http.get(`/api/itineraries/public/${itineraryId}`).expect(404);
+
+    const survivingClone = await t.http
+      .get(`/api/itineraries/${clone.body._id}`)
+      .set(...asUser(bob))
+      .expect(200);
+    expect(survivingClone.body).toMatchObject({
+      _id: clone.body._id,
+      title: 'Original Cairo Weekend',
+      clonedFrom: { itineraryId },
+    });
   });
 });

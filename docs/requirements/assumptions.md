@@ -1023,13 +1023,13 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Sources:** GEN-09, GEN-10, ITN-20, ITN-21, A-32, A-50, content-moderation contract §3
 - **Ambiguity:** GEN-09 and GEN-10 cover itineraries, but no ITINERARY handler was registered, so every report or admin action on an itinerary answered 501. The contract does not say who may report a Private itinerary or what an admin delete does to clones.
 - **Interpretation:**
-  - `backend/src/itineraries/itinerary-moderation.ts` implements the contract interface for ITINERARY and registers itself through `ModuleRef`, like Member 5's review handler.
+  - Member 7's `backend/src/itineraries/itinerary-moderation.ts` (PR #46) implements the contract interface for ITINERARY. The Team Leader had merged an equivalent handler in #43 while #46 was being written. #46 replaced it, so the module owner's code ships.
   - **Reportable:** the owner can always see it (Member 8 then refuses own content with 400). Anyone else can report it only if it is Public, not hidden and its author is not deactivated (A-50). Otherwise it is 404, as in the public detail endpoint.
-  - **Hide/unhide:** a conditional update on `{ _id, isHidden: !hidden }`, so exactly one of two concurrent admins gets `changed: true` and writes the audit entry. Hidden itineraries leave public search and detail but stay visible to their owner and admins (contract §1).
-  - **Delete:** Member 7's existing `deleteByAdmin` removes the document and only the image files no clone still uses. Clones are independent copies and stay (ITN-21).
-  - **Admin preview:** the title and number of days.
+  - **Hide/unhide:** `ItinerariesService.setHidden` uses a conditional update on `{ _id, isHidden: !hidden }`, so exactly one of two concurrent admins gets `changed: true` and writes the audit entry. Hidden itineraries leave public search and detail but stay visible to their owner and admins (contract §1).
+  - **Delete:** `deleteByAdmin` removes the document and only the image files no clone still uses. Clones are independent copies and stay (ITN-21).
+  - **Admin preview:** the itinerary title.
   - Member 8's two tests that expected 501 for itineraries now expect 404 for a missing itinerary.
-- **Owner:** Member 1 (Team Leader, written in Member 7's module on deadline day), for Member 7
+- **Owner:** Member 7, recorded by Member 1 (Team Leader)
 - **Status:** implemented with e2e tests (`test/e2e/itinerary-moderation.e2e-spec.ts`)
 
 ### A-63: No new payment for a hold whose provider was deactivated

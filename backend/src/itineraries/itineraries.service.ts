@@ -798,9 +798,14 @@ export class ItinerariesService {
 
   // ---------- Content Moderation Hook (docs/contracts/content-moderation.md, GEN-10) ----------
 
-  async setHidden(itineraryId: string, hidden: boolean): Promise<void> {
-    const res = await this.itineraryModel.updateOne({ _id: itineraryId }, { isHidden: hidden });
-    if (res.matchedCount === 0) throw itineraryNotFound();
+  async setHidden(itineraryId: string, hidden: boolean): Promise<boolean> {
+    const res = await this.itineraryModel.updateOne(
+      { _id: itineraryId, isHidden: !hidden },
+      { $set: { isHidden: hidden } },
+    );
+    if (res.modifiedCount === 1) return true;
+    if (!(await this.itineraryModel.exists({ _id: itineraryId }))) throw itineraryNotFound();
+    return false;
   }
 
   async deleteByAdmin(itineraryId: string): Promise<void> {

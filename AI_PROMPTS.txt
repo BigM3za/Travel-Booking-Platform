@@ -329,8 +329,11 @@ handler so reporting, hiding and deleting itineraries no longer answer 501
 payment for holds whose provider was deactivated (#44, ACC-15, A-63, 2 e2e
 tests that fail without the fix). It marked GEN-07 and GEN-11 Done after
 checking that all 17 audit actions are written, and regenerated
-AI_PROMPTS.txt. Every merge was followed by a full run on develop; the final
-run passed 47 suites and 602 tests. The Atlas reseed, the Swagger demo
+AI_PROMPTS.txt. When Member 7 opened #46 with their own itinerary moderation
+handler, it adopted the owner's handler and tests in place of #43 through a
+Team Leader merge branch (#46 merged with develop), and moved Member 7's AI
+log entry from Member 5's file into eyad.txt. Every merge was followed by a full run on develop; the final
+run passed 47 suites and 600 tests. The Atlas reseed, the Swagger demo
 walkthrough, a live Stripe test-mode payment and the merge to main are left
 for me to do personally.
 ================================================
@@ -965,6 +968,16 @@ Prompt:
 Resolve the merge conflict with origin/develop in docs/requirements/assumptions.md (keeping A-56 before the Official update 2026-11-03 / A-57 section), strengthen the city-name keyword search test to use 'New York' (cityId 'new_york') so it proves City name resolution rather than matching cityId, and run full typecheck, build, and test suite.
 How the output was used:
 The agy CLI merged origin/develop, resolved the assumptions.md conflict, updated itineraries.e2e-spec.ts to assert q=New York against cityId 'new_york', and verified that npm run typecheck, npm run build, and all 114 tests across 8 suites pass.
+================================================
+================================================
+Date: 2026-11-20
+Student: Eyad
+Tool: Codex (GPT-6)
+Related Requirement: GEN-09, GEN-10
+Prompt:
+I am Eyad, Member 7. Review the project history, moderation contract and related PR reviews, then register itinerary moderation in backend/src/itineraries, add end-to-end tests for reporting, hiding and deleting itineraries, update the GEN-09/GEN-10 traceability rows and AI log, and open a PR.
+How the output was used:
+Added ItineraryModeration and registered it with ModerationRegistry from ItinerariesModule. Reports now check itinerary visibility; admin hide/unhide uses a conditional update and logs only actual changes through the existing moderation service; admin deletion uses the itinerary cleanup path and leaves independent clones intact. Added four itinerary moderation e2e tests and updated the shared moderation test's missing-itinerary expectations from 501 to 404. Updated the itineraries README, content moderation contract, itineraries explanation and GEN-09/GEN-10 traceability rows. Targeted moderation tests passed (2 suites, 24 tests); the full backend suite passed (47 suites, 598 tests), and typecheck and build passed. Pushed the feature branch and opened PR #46 to develop. (Moved here from eyad-alsayed.txt by the Team Leader: the entry was saved in Member 5's log by mistake.)
 ================================================
 
 ================================================

@@ -1,5 +1,6 @@
 // Owner: Member 7. GEN-09 and GEN-10: ITINERARY moderation handler (content-moderation.md §3 and §5).
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model } from 'mongoose';
 import { User } from '../accounts/schemas/user.schema';
@@ -16,11 +17,12 @@ export class ItineraryModeration implements ModeratableContentService, OnModuleI
     @InjectModel(Itinerary.name) private readonly itineraryModel: Model<Itinerary>,
     @InjectModel(User.name) private readonly userModel: Model<User>,
     private readonly itineraries: ItinerariesService,
-    private readonly registry: ModerationRegistry,
+    private readonly moduleRef: ModuleRef,
   ) {}
 
   onModuleInit(): void {
-    this.registry.register(this);
+    // Follow ReviewModeration's registration pattern to avoid coupling this handler to the registry's module.
+    this.moduleRef.get(ModerationRegistry, { strict: false }).register(this);
   }
 
   /** A report is allowed only when this user can see the itinerary; ReportsService rejects its author. */

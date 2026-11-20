@@ -9,7 +9,7 @@ function makeUser(email: string, role = Role.USER): AuthUser {
   return { id: new Types.ObjectId().toString(), email, role };
 }
 
-describe('Itinerary moderation (GEN-09, GEN-10)', () => {
+describe('Itinerary moderation (GEN-09, GEN-10, A-62)', () => {
   let t: TestApp;
   const alice = makeUser('alice@itinerary-moderation.test');
   const bob = makeUser('bob@itinerary-moderation.test');
@@ -212,5 +212,15 @@ describe('Itinerary moderation (GEN-09, GEN-10)', () => {
       title: 'Original Cairo Weekend',
       clonedFrom: { itineraryId },
     });
+  });
+
+  it('non-admins cannot hide or delete itineraries', async () => {
+    const itineraryId = await createItinerary(alice, 'Protected Cairo Weekend');
+    await t.http
+      .patch(`/api/admin/content/itinerary/${itineraryId}/hide`)
+      .set(...asUser(bob))
+      .send({ hidden: true })
+      .expect(403);
+    await t.http.delete(`/api/admin/content/itinerary/${itineraryId}`).set(...asUser(bob)).expect(403);
   });
 });

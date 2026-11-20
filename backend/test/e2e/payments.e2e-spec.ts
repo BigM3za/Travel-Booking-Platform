@@ -466,6 +466,29 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
     expect(await notifications.findOne({ userId: new Types.ObjectId(user.id), type: NotificationType.REFUND_STATUS_CHANGED }).lean()).toMatchObject({ title: 'Refund failed', message: 'Charge is no longer refundable.' });
   });
 
+  it('ACC-15: refuses payment for a hotel hold after an admin deactivates the hotel (A-63)', async () => {
+    const admin: AuthUser = { id: new Types.ObjectId().toString(), email: 'acc15-admin@travel.test', role: Role.ADMIN };
+    const bookingId = await createBooking();
+    await acceptPolicies(bookingId);
+    const hotelId = String((await bookings.findById(bookingId).lean())!.hotelId);
+    await t.http.patch(`/api/admin/providers/hotel/${hotelId}/deactivate`).set(...asUser(admin)).expect(200);
+
+    const refused = await t.http.post('/api/payments').set(...asUser(user)).send({ bookingType: 'HOTEL', bookingId, paymentMethodId: 'pm_card_visa' }).expect(409);
+    expect(refused.body.code).toBe('PROVIDER_INACTIVE');
+    expect(stripeFetch).not.toHaveBeenCalled();
+    expect(await payments.countDocuments({ bookingId: new Types.ObjectId(bookingId) })).toBe(0);
+  });
+
+  it('ACC-15: refuses payment for a flight hold whose airline was deactivated (A-63)', async () => {
+    const bookingId = await createFlightBooking();
+    const airlineId = (await flightBookings.findById(bookingId).lean())!.segments[0].airlineId;
+    await t.connection.model('Airline').create({ _id: airlineId, name: 'Inactive Air', code: 'IN', isActive: false });
+
+    const refused = await t.http.post('/api/payments').set(...asUser(user)).send({ bookingType: 'FLIGHT', bookingId, paymentMethodId: 'pm_card_visa' }).expect(409);
+    expect(refused.body.code).toBe('PROVIDER_INACTIVE');
+    expect(stripeFetch).not.toHaveBeenCalled();
+  });
+
   async function createBooking(options: { timezone?: string; checkIn?: string; cancellationTiers?: { daysBefore: number; refundPercent: number }[] } = {}): Promise<string> {
     const suffix = ++hotelCounter;
     const timezone = options.timezone ?? 'UTC';

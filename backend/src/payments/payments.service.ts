@@ -17,6 +17,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
 import { CabinInventoryService } from '../flights/cabin-inventory.service';
 import { RoomNight } from '../hotels/schemas/room-night.schema';
+import { Hotel } from '../hotels/schemas/hotel.schema';
+import { Airline } from '../flights/schemas/airline.schema';
 import { City } from '../reference-data/schemas/city.schema';
 import { toMinorUnits } from '../common/money';
 import { roundMoney } from '../common/money';
@@ -57,6 +59,8 @@ export class PaymentsService {
     @InjectModel(WebhookEvent.name) private readonly webhookEvents: Model<WebhookEvent>,
     @InjectModel(RoomNight.name) private readonly roomNights: Model<RoomNight>,
     @InjectModel(City.name) private readonly cities: Model<City>,
+    @InjectModel(Hotel.name) private readonly hotelModel: Model<Hotel>,
+    @InjectModel(Airline.name) private readonly airlineModel: Model<Airline>,
     private readonly config: ConfigService<AppEnv, true>,
     private readonly inventory: CabinInventoryService,
     private readonly notifications: NotificationsService,
@@ -476,6 +480,7 @@ export class PaymentsService {
     } else if (booking.status !== BookingStatus.PENDING_PAYMENT || booking.expiresAt <= new Date()) {
       throw new ConflictException({ code: 'BOOKING_NOT_PAYABLE', message: 'Booking is not within its active payment hold.' });
     }
+    await this.assertProviderActive(type, booking);
     if (!booking.policyAcceptance) throw new ConflictException({ code: 'POLICIES_NOT_ACCEPTED', message: 'Accept the booking policies before payment.' });
     const amount = type === BookingType.HOTEL ? (booking as HotelBooking).total : (booking as FlightBooking).pricing.total;
     const currency = type === BookingType.HOTEL ? (booking as HotelBooking).currency : (booking as FlightBooking).pricing.currency;
@@ -520,6 +525,23 @@ export class PaymentsService {
       failureMessage: intent.last_payment_error?.message?.slice(0, 500),
     } });
     return { id: payment._id.toString(), stripePaymentIntentId: intent.id, status, amount, currency, attempt, clientSecret: intent.client_secret };
+  }
+
+  /**
+   * ACC-15, A-63: a deactivated hotel or airline can't be booked. Search and new holds already refuse it; this also
+   * refuses a new payment or retry for a hold created before the admin deactivated the provider. A payment already
+   * sent to Stripe before the deactivation still confirms through the webhook (Confirmed bookings stay valid).
+   */
+  private async assertProviderActive(type: BookingType, booking: FlightBooking | HotelBooking): Promise<void> {
+    const inactive = type === BookingType.HOTEL
+      ? await this.hotelModel.exists({ _id: (booking as HotelBooking).hotelId, isActive: false })
+      : await this.airlineModel.exists({ _id: { $in: (booking as FlightBooking).segments.map((s) => s.airlineId) }, isActive: false });
+    if (inactive) {
+      throw new ConflictException({
+        code: 'PROVIDER_INACTIVE',
+        message: `This ${type === BookingType.HOTEL ? 'hotel' : 'airline'} has been deactivated by an admin and can no longer be booked.`,
+      });
+    }
   }
 
   private async createStripeIntent(amount: number, type: BookingType, bookingId: string, paymentMethodId: string, idempotencyKey: string): Promise<StripePaymentIntent> {

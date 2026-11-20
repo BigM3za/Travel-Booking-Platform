@@ -147,7 +147,7 @@ describe('Reports and moderation (GEN-09, GEN-10, GEN-07)', () => {
       expect(own.body.code).toBe('CANNOT_REPORT_OWN_CONTENT');
     });
 
-    it('answers 404 for an itinerary that does not exist (the ITINERARY handler is registered by Member 7)', async () => {
+    it('answers 404 for an itinerary that does not exist (the ITINERARY handler is registered, A-62)', async () => {
       const res = await report(bob, 'ITINERARY', new Types.ObjectId().toString(), 404);
       expect(res.body.code).toBe('CONTENT_NOT_FOUND');
     });
@@ -426,7 +426,7 @@ describe('Reports and moderation (GEN-09, GEN-10, GEN-07)', () => {
       expect(await audit().countDocuments({ action: 'CONTENT_DELETED', targetType: 'COMMENT' })).toBe(1);
     });
 
-    it('returns 404 for missing content, 400 for a bad type or id, and 403 for non-admins', async () => {
+    it('returns 404 for missing content (itineraries included, A-62), 400 for a bad type or id, and 403 for non-admins', async () => {
       const missing = new Types.ObjectId().toString();
       await t.http
         .delete(`/api/admin/content/post/${missing}`)

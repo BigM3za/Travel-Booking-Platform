@@ -21,7 +21,7 @@ export class ItineraryFlightsQueryDto extends ListQueryDto {
   @Matches(/^[A-Z]{3}$/, { message: 'from must be a 3-letter IATA code, e.g. CAI' })
   from: string;
 
-  @ApiPropertyOptional({ example: '2030-06-10', description: "Outbound local date. Defaults to the itinerary's start date." })
+  @ApiPropertyOptional({ description: "Outbound local date, YYYY-MM-DD. Defaults to the itinerary's start date." })
   @IsOptional()
   @Transform(trim)
   @Matches(DATE, { message: 'departureDate must look like 2030-06-10' })
@@ -36,8 +36,7 @@ export class ItineraryFlightsQueryDto extends ListQueryDto {
   tripType?: TripType;
 
   @ApiPropertyOptional({
-    example: '2030-06-17',
-    description: "Return local date. For a round trip it defaults to the date of the itinerary's last day.",
+    description: "Return local date, YYYY-MM-DD. For a round trip it defaults to the date of the itinerary's last day.",
   })
   @IsOptional()
   @Transform(trim)
@@ -70,14 +69,14 @@ export class ItineraryFlightsQueryDto extends ListQueryDto {
   @IsEnum(CabinClass)
   cabinClass?: CabinClass;
 
-  @ApiPropertyOptional({ example: 100, description: 'Inclusive minimum total price for the party, USD (FLT-15).' })
+  @ApiPropertyOptional({ description: 'Inclusive minimum total price for the party, USD (FLT-15).' })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0)
   minPrice?: number;
 
-  @ApiPropertyOptional({ example: 500, description: 'Inclusive maximum total price for the party, USD (FLT-15).' })
+  @ApiPropertyOptional({ description: 'Inclusive maximum total price for the party, USD (FLT-15).' })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()

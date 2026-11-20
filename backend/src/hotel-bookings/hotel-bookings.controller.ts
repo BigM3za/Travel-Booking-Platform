@@ -17,7 +17,7 @@ export class HotelBookingsController {
 
   @Post()
   @Roles(Role.USER)
-  @ApiOperation({ summary: 'HTL-16: Hold hotel rooms', description: 'Atomically reserves all requested rooms and nights for ten minutes as one Pending Payment reservation.' })
+  @ApiOperation({ summary: 'HTL-16, HTL-18: Hold hotel rooms (all rooms in one transaction, held for 10 minutes)', description: 'Atomically reserves all requested rooms and nights for ten minutes as one Pending Payment reservation.' })
   @ApiCreatedResponse({ description: 'The pending payment reservation and its room snapshots.' })
   @ApiStandardErrors(400, 401, 404, 409)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateHotelBookingDto) {

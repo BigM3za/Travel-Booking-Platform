@@ -149,7 +149,7 @@ export class ProviderParamDto extends IdParamDto {
     'airline' | 'hotel';
 }
 export class AccountsQueryDto extends ListQueryDto {
-  @ApiPropertyOptional({ example: 'ziad' }) @IsOptional() @IsString() @MaxLength(100) search?: string;
+  @ApiPropertyOptional({ description: 'Part of the name or email, case-insensitive.' }) @IsOptional() @IsString() @MaxLength(100) search?: string;
   @ApiPropertyOptional({ enum: Role }) @IsOptional() @IsEnum(Role) role?: Role;
   @ApiPropertyOptional({ enum: AccountStatus }) @IsOptional() @IsEnum(AccountStatus) status?: AccountStatus;
 }

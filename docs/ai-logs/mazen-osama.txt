@@ -347,3 +347,49 @@ either one lands in Swagger, it added a 302 redirect from /, /api and /api/
 to /api/docs in app.setup.ts, plus test/e2e/swagger-entry.e2e-spec.ts
 (4 tests). Typecheck, build and the full suite passed (48 suites, 604 tests).
 ================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: All mandatory IDs (final check before submission); FLT-12, HTL-18, GEN-06, ITN-01 to ITN-21
+Prompt:
+Are you sure you haven't missed anything and everything is working fine and organized as in the requirements sheet? (Also: run the Swagger walkthrough and the release for me.)
+How the output was used:
+Claude Code ran docs/api/evaluation-demo.md end to end against an in-memory
+copy of the app (never Atlas): 75 of 78 steps passed. The 3 payment calls
+answered 503 because backend/.env has no Stripe test key, which is
+configuration, not code. It then read the Excel directly: all 115 IDs are in
+traceability.md, and all 104 mandatory IDs are Done except the 6 UI-only IDs
+that are Milestone 2. In the Swagger document (122 operations) every
+operation has a tag, a summary starting with its requirement ID, and
+documented success and error responses, and every endpoint listed in
+traceability exists. FLT-12, HTL-18 and GEN-06 were not named in any
+summary, so it added them to the flight search, flight details and hotel
+hold summaries. It also replaced the stale "auth wiring pending Member 2"
+note on 13 itinerary rows. The full suite passed (48 suites, 604 tests).
+================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-02, GEN-05, FLT-11, HTL-11, PAY-01, PAY-03 (Swagger usability before evaluation)
+Prompt:
+Are you sure you haven't missed anything and everything is working fine and organized as in the requirements sheet?
+How the output was used:
+Claude Code merged Member 6's PR #52, which records a live Stripe test-mode
+run (pay, webhook confirm, declined card then retry, refund REFUNDED), and
+acted on its notes. It called every GET endpoint with the values Swagger UI
+pre-fills, as a grader pressing Execute would: 9 answered 400. The shared
+list DTO's sort example "name" is not an allowed sort field for most lists,
+and flight search pre-filled 2030 dates (outside the seeded flights), a
+return date and price limits. Hotel search pre-filled both cityId and
+countryCode, which the API rejects together. It removed those query
+examples, computed the date examples at server start (10 and 13 days ahead,
+common/swagger/examples.ts), and removed examples that filtered out all
+seeded data. It extended swagger-entry.e2e-spec.ts with a check that every
+GET endpoint's pre-filled query never answers 400 or 5xx for any role; the
+check fails without the fix. It also added --events to the stripe listen
+command in .env.example and the demo guide. The full suite passed
+(48 suites, 605 tests), and on seeded data the pre-filled flight and hotel
+searches return results.
+================================================

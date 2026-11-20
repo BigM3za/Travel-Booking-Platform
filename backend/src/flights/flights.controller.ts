@@ -61,7 +61,7 @@ export class FlightsController {
   @Get('search')
   @Public()
   @ApiOperation({
-    summary: 'FLT-11: Search flights (one-way or round trip, filters and sorting)',
+    summary: 'FLT-11, FLT-12, GEN-06: Search flights (one-way or round trip, party pricing, filters and sorting; local and UTC times)',
     description:
       'Scheduled flights of active airlines with enough seats (adults + children; infants take no seat). departureDate is the local date at the departure airport. Add returnDate for a round trip: the response then has "outbound" and "return" lists (FLT-12a). Optional cabinClass (FLT-12c), inclusive minPrice/maxPrice for the whole party (FLT-15, 400 if min > max) and sort=price|duration|departure (prefix - for descending, e.g. -price; anything else is 400 INVALID_SORT), with page and limit (default 10, max 50). An empty result is 200 with items: [].',
   })
@@ -74,7 +74,7 @@ export class FlightsController {
   @Get(':id')
   @Public()
   @ApiOperation({
-    summary: 'FLT-17: Get flight details',
+    summary: 'FLT-17, GEN-06: Get flight details (local and UTC times)',
     description:
       'Airline, flight number, airports, UTC and local times, duration, each cabin with price, seats remaining and baggage allowance, and the airline policies. Public. Cancelled and Departed flights are shown with bookable=false (FLT-30).',
   })

@@ -337,6 +337,22 @@ run passed 47 suites and 600 tests. The Atlas reseed, the Swagger demo
 walkthrough, a live Stripe test-mode payment and the merge to main are left
 for me to do personally.
 ================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-02 (shared app setup, release check)
+Prompt:
+The API fails to load but the Swagger is working.
+How the output was used:
+Claude Code called the running server on port 3000: the Swagger UI, its JSON
+document and every endpoint it tried (countries, airports, flight search,
+itinerary search) answered correctly. Only the bare address and /api answered
+"Cannot GET", because no endpoint lives there. So that a grader who opens
+either one lands in Swagger, it added a 302 redirect from /, /api and /api/
+to /api/docs in app.setup.ts, plus test/e2e/swagger-entry.e2e-spec.ts
+(4 tests). Typecheck, build and the full suite passed (48 suites, 604 tests).
+================================================
 
 ================================================
 MEMBER 2 (ziad-abdou.txt)

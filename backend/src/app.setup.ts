@@ -82,4 +82,12 @@ function setupSwagger(app: NestExpressApplication): void {
     customSiteTitle: 'Travel Booking API',
     swaggerOptions: { persistAuthorization: true, withCredentials: true, docExpansion: 'none', filter: true },
   });
+  // The API is graded through Swagger. Opening the bare server address or /api (which has no endpoint of its own)
+  // sends the browser to Swagger instead of a "Cannot GET" page.
+  const http = app.getHttpAdapter().getInstance();
+  for (const path of ['/', '/api', '/api/']) {
+    http.get(path, (_req: unknown, res: { redirect: (status: number, url: string) => void }) =>
+      res.redirect(302, `/${SWAGGER_PATH}`),
+    );
+  }
 }

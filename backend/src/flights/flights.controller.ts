@@ -1,6 +1,17 @@
-// Owner: Member 3. FLT-03 flights, FLT-11/12/15 search, FLT-17 details, FLT-05 edit, FLT-04/FLT-05 cabins.
+// Owner: Member 3. FLT-03 flights, FLT-06 cancel, FLT-11/12/15 search, FLT-17 details, FLT-05 edit, FLT-04/FLT-05 cabins.
 // IMPORTANT: GET /flights/search must stay ABOVE GET /flights/:id.
-import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../accounts/decorators/access.decorators';
 import { COOKIE_AUTH } from '../app.setup';
@@ -9,10 +20,12 @@ import { Public } from '../common/decorators/public.decorator';
 import { ProviderType, Role } from '../common/enums';
 import { ApiStandardErrors } from '../common/swagger/decorators';
 import { CabinDto, CreateCabinDto, UpdateCabinDto } from './dto/cabin.dto';
+import { CancelFlightResponseDto } from './dto/cancel-flight.dto';
 import { FlightDetailsDto } from './dto/flight-details.dto';
 import { FlightSearchQueryDto, FlightSearchResponseDto } from './dto/flight-search.dto';
 import { CreateFlightDto, FlightDto } from './dto/flight.dto';
 import { UpdateFlightDto } from './dto/update-flight.dto';
+import { FlightCancellationService } from './flight-cancellation.service';
 import { FlightDetailsService } from './flight-details.service';
 import { FlightSearchService } from './flight-search.service';
 import { FlightsService } from './flights.service';
@@ -24,6 +37,7 @@ export class FlightsController {
     private readonly flights: FlightsService,
     private readonly details: FlightDetailsService,
     private readonly searchService: FlightSearchService,
+    private readonly cancellation: FlightCancellationService,
   ) {}
 
   @Post()
@@ -82,6 +96,21 @@ export class FlightsController {
   @ApiStandardErrors(400, 401, 403, 404, 409)
   update(@Param('id') id: string, @Body() dto: UpdateFlightDto, @CurrentUser() user: AuthUser) {
     return this.flights.update(id, user, dto);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @Roles(Role.AIRLINE_MODERATOR)
+  @ApiCookieAuth(COOKIE_AUTH)
+  @ApiOperation({
+    summary: 'FLT-06: Cancel my flight (assigned moderator)',
+    description:
+      "Only Scheduled flights of the moderator's own airline. Pending Payment bookings expire and release their seats. Confirmed bookings are cancelled with a 100% refund through Member 6. Passengers get a FLIGHT_CANCELLED notification and a FLIGHT_CANCELLED audit entry is written.",
+  })
+  @ApiOkResponse({ type: CancelFlightResponseDto })
+  @ApiStandardErrors(400, 401, 403, 404, 409)
+  cancel(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.cancellation.cancel(id, user);
   }
 
   @Post(':id/cabins')

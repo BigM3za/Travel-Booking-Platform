@@ -83,6 +83,16 @@ passed; build succeeded; endpoints appear in Swagger. Added A-505. The code has 
 Date: 2026-11-18
 Student: Eyad Alsayed
 Tool: Claude (claude.ai chat)
+Related Requirement: HTL-02, A-500
+Prompt:
+The leader's review of PR #28 said hotels.service.ts and hotels-profile.e2e-spec.ts cite A-502 for deactivated hotel visibility, but the rule is A-500. Walk me through fixing it in my Codespace.
+How the output was used:
+Claude checked every A-502 reference: only these two were wrong (the others are about merged ranges and are correct). It gave me the git and sed commands. I changed both lines to A-500, checked git diff and ran test/e2e/hotels-profile: 34 tests passed.
+================================================
+================================================
+Date: 2026-11-18
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
 Related Requirement: HTL-06, A-503
 Prompt:
 In his review of PR #31 the leader said room deactivation in rooms.service.ts is still check-then-write and asked me to make it conditional on the room version (__v) that Member 6's hold now bumps. Guide me through the fix in my Codespace.

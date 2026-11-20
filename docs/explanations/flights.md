@@ -1,6 +1,6 @@
 # Flights module (Member 3: Mohamed Sayed)
 
-Code: `backend/src/flights/`. Requirements: FLT-01 to FLT-05, FLT-08, FLT-09, FLT-11, FLT-12 (a, c), FLT-15, FLT-17, FLT-22 (inventory side), FLT-30, GEN-06, GEN-08 (airline logo). Still to come: cancel flight (FLT-06) and itinerary flights (ITN-26).
+Code: `backend/src/flights/`. Requirements: FLT-01 to FLT-06, FLT-08, FLT-09, FLT-11, FLT-12 (a, c), FLT-15, FLT-17, FLT-22 (inventory side), FLT-30, GEN-06, GEN-08 (airline logo). Still to come: itinerary flights (ITN-26).
 
 ## How it works
 - **Airlines** (`airlines.*`, `airline-logo.service.ts`): an admin creates an airline (name, unique code). Its assigned moderator edits name and code, uploads one logo, and sets the baggage policy (price per extra bag, max extra bags) and the cancellation policy (refund tiers by days before departure). Both policies are embedded in the Airline document because they are always read with it and bookings copy them. A new logo replaces the old one and the old file is deleted (A-306).
@@ -48,3 +48,18 @@ Both use the same rule: each infant pays `roundMoney(10% of the fare)` and takes
 
 **Q8. How does a round-trip search work?**
 With `returnDate`, search runs the same query for the outbound route on the departure date and for the reverse route on the return date, and answers `{ tripType, outbound, return }`. The traveler picks one flight from each list and Member 4 creates one booking with two segments. A return date before the departure date is a 400. With the same date for both, the lists are independent, so a return flight that leaves before the outbound lands can appear (A-307).
+## Cancel flight (FLT-06)
+
+POST /api/flights/:id/cancel lets the moderator of the flight's own airline cancel a Scheduled flight.
+
+What happens, in one database transaction:
+1. The flight becomes CANCELLED. The update only matches a flight that is still SCHEDULED, so two requests cannot both win.
+2. Member 4's cancelBookingsForFlight expires the Pending Payment bookings and releases their seats, then cancels the Confirmed bookings with a 100% refund, returns their seats, and creates the refund records through Member 6.
+3. Every affected passenger gets a FLIGHT_CANCELLED notification.
+4. A FLIGHT_CANCELLED audit entry is written.
+
+If any step fails, everything is rolled back. After the commit, the refunds are sent to Stripe. If Stripe fails, the cancellation stays and the refund stays PENDING.
+
+Likely question: what if someone pays during the cancellation? The booking write conflicts with the transaction, MongoDB retries it, and the retry sees the booking as Confirmed, so it is cancelled and refunded. A payment that arrives after the commit finds an expired booking and Member 6 refunds it (A-309).
+
+Why FlightCancellationService is a separate file: it needs Member 4's service, but FlightBookingsModule already imports FlightsModule. It looks the service up when needed (ModuleRef) so the two modules do not import each other.

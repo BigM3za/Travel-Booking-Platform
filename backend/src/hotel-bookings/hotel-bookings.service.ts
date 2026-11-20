@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Model, Types } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { HOLD_MINUTES, PLATFORM_CURRENCY } from '../common/constants';
 import { BookingStatus, RoomNightKind } from '../common/enums';
 import { dateOnlyToUtc, todayIn } from '../common/time';
+import { AvailabilityService } from '../hotels/availability.service';
 import { Hotel } from '../hotels/schemas/hotel.schema';
 import { Room } from '../hotels/schemas/room.schema';
 import { RoomNight } from '../hotels/schemas/room-night.schema';
@@ -11,6 +12,8 @@ import { City } from '../reference-data/schemas/city.schema';
 import { CreateHotelBookingDto } from './dto/create-hotel-booking.dto';
 import { HotelBookingListQueryDto } from './dto/hotel-booking-query.dto';
 import { HotelBooking } from './schemas/hotel-booking.schema';
+
+type RoomWithVersion = Room & { _id: Types.ObjectId; __v: number };
 
 @Injectable()
 export class HotelBookingsService {
@@ -20,6 +23,7 @@ export class HotelBookingsService {
     @InjectModel(Room.name) private readonly rooms: Model<Room>,
     @InjectModel(RoomNight.name) private readonly nights: Model<RoomNight>,
     @InjectModel(City.name) private readonly cities: Model<City>,
+    private readonly availability: AvailabilityService,
   ) {}
 
   async create(userId: string, dto: CreateHotelBookingDto) {
@@ -35,34 +39,66 @@ export class HotelBookingsService {
     if (checkIn < localToday) throw new BadRequestException({ code: 'CHECK_IN_IN_PAST', message: 'Check-in must be today or later in the hotel’s local time zone.' });
     const ids = dto.rooms.map((room) => new Types.ObjectId(room.roomId));
     if (new Set(ids.map(String)).size !== ids.length) throw new BadRequestException({ code: 'DUPLICATE_ROOM', message: 'Each room may be included only once.' });
-    const rooms = await this.rooms.find({ _id: { $in: ids }, hotelId: hotel._id, isActive: true }).lean();
-    if (rooms.length !== ids.length) throw new NotFoundException({ code: 'ROOM_NOT_FOUND', message: 'One or more active rooms were not found in this hotel.' });
-    const byId = new Map(rooms.map((room) => [String(room._id), room]));
-    const reserved = dto.rooms.map((requested) => {
-      const room = byId.get(requested.roomId)!;
-      const guests = requested.adults + (requested.childrenAges?.length ?? 0);
-      if (guests < 1 || guests > room.maxOccupancy) throw new BadRequestException({ code: 'INVALID_OCCUPANCY', message: `Room ${room.name} requires at least one guest and cannot exceed ${room.maxOccupancy} guests.` });
-      const open = room.availabilityRanges.some((range) => range.startDate <= checkIn && range.endDate >= checkOut);
-      if (!open) throw new ConflictException({ code: 'ROOM_NOT_AVAILABLE', message: `Room ${room.name} is not available for the full stay.` });
-      const subtotal = Math.round(room.pricePerNight * nightsCount * 100) / 100;
-      return { roomId: room._id, roomName: room.name, roomType: room.type, maxOccupancy: room.maxOccupancy, pricePerNight: room.pricePerNight, adults: requested.adults, childrenAges: requested.childrenAges ?? [], subtotal };
-    });
-    if (reserved.reduce((total, room) => total + room.adults, 0) < 1) {
-      throw new BadRequestException({ code: 'INVALID_OCCUPANCY', message: 'A reservation needs at least one adult.' });
-    }
     const now = new Date();
     const expiresAt = new Date(now.getTime() + HOLD_MINUTES * 60_000);
     const bookingId = new Types.ObjectId();
-    const booking = {
-      _id: bookingId, userId: new Types.ObjectId(userId), hotelId: hotel._id, hotelName: hotel.name, cityId: hotel.cityId,
-      status: BookingStatus.PENDING_PAYMENT, checkIn, checkOut, nights: nightsCount, rooms: reserved,
-      total: Math.round(reserved.reduce((sum, room) => sum + room.subtotal, 0) * 100) / 100,
-      currency: PLATFORM_CURRENCY, policySnapshot: { cancellationTiers: hotel.policies.cancellationTiers, checkInTime: hotel.policies.checkInTime, checkOutTime: hotel.policies.checkOutTime }, expiresAt,
-    };
     const session = await this.bookings.db.startSession();
     try {
       await session.withTransaction(async () => {
         await this.nights.deleteMany({ roomId: { $in: ids }, date: { $gte: checkIn, $lt: checkOut }, kind: RoomNightKind.HELD, expiresAt: { $lte: now } }, { session });
+
+        const rooms = await this.rooms
+          .find({ _id: { $in: ids }, hotelId: hotel._id, isActive: true })
+          .session(session)
+          .lean<RoomWithVersion[]>();
+        if (rooms.length !== ids.length) throw new NotFoundException({ code: 'ROOM_NOT_FOUND', message: 'One or more rooms were not found in this hotel.' });
+        const roomsById = new Map(rooms.map((room) => [String(room._id), room]));
+
+        // Use the shared search rule in this transaction: active room and hotel, full range coverage, and no live claims.
+        const freeRooms = await this.availability.findFreeRooms(hotel._id, checkIn, checkOut, { session, now });
+        const freeById = new Map(freeRooms.map((room) => [String(room._id), room]));
+        if (ids.some((id) => !freeById.has(String(id)))) {
+          throw new ConflictException({ code: 'ROOM_NOT_AVAILABLE', message: 'One or more rooms are no longer available for these dates.' });
+        }
+
+        const reserved = dto.rooms.map((requested) => {
+          const room = freeById.get(requested.roomId)!;
+          const guests = requested.adults + (requested.childrenAges?.length ?? 0);
+          if (guests < 1 || guests > room.maxOccupancy) throw new BadRequestException({ code: 'INVALID_OCCUPANCY', message: `Room ${room.name} requires at least one guest and cannot exceed ${room.maxOccupancy} guests.` });
+          const subtotal = Math.round(room.pricePerNight * nightsCount * 100) / 100;
+          return { roomId: room._id, roomName: room.name, roomType: room.type, maxOccupancy: room.maxOccupancy, pricePerNight: room.pricePerNight, adults: requested.adults, childrenAges: requested.childrenAges ?? [], subtotal };
+        });
+        if (reserved.reduce((total, room) => total + room.adults, 0) < 1) {
+          throw new BadRequestException({ code: 'INVALID_OCCUPANCY', message: 'A reservation needs at least one adult.' });
+        }
+
+        // Recheck active status and range coverage in the room write, using the version from the shared pre-check.
+        // Incrementing it makes concurrent range edits/deactivation conflict with this hold.
+        for (const reservedRoom of reserved) {
+          const checked = freeById.get(String(reservedRoom.roomId))!;
+          const roomSnapshot = roomsById.get(String(reservedRoom.roomId))!;
+          const roomWrite = await this.rooms.updateOne(
+            {
+              _id: checked._id,
+              hotelId: hotel._id,
+              isActive: true,
+              availabilityRanges: { $elemMatch: { startDate: { $lte: checkIn }, endDate: { $gte: checkOut } } },
+              __v: roomSnapshot.__v,
+            },
+            { $inc: { __v: 1 } },
+            { session },
+          );
+          if (roomWrite.modifiedCount !== 1) {
+            throw new ConflictException({ code: 'ROOM_NOT_AVAILABLE', message: 'One or more rooms are no longer available for these dates.' });
+          }
+        }
+
+        const booking = {
+          _id: bookingId, userId: new Types.ObjectId(userId), hotelId: hotel._id, hotelName: hotel.name, cityId: hotel.cityId,
+          status: BookingStatus.PENDING_PAYMENT, checkIn, checkOut, nights: nightsCount, rooms: reserved,
+          total: Math.round(reserved.reduce((sum, room) => sum + room.subtotal, 0) * 100) / 100,
+          currency: PLATFORM_CURRENCY, policySnapshot: { cancellationTiers: hotel.policies.cancellationTiers, checkInTime: hotel.policies.checkInTime, checkOutTime: hotel.policies.checkOutTime }, expiresAt,
+        };
         await this.bookings.create([booking], { session });
         const claims = reserved.flatMap((room) => Array.from({ length: nightsCount }, (_, i) => ({
           hotelId: hotel._id, roomId: room.roomId, date: new Date(checkIn.getTime() + i * 86_400_000), kind: RoomNightKind.HELD,

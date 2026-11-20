@@ -41,7 +41,7 @@ export class HotelsService {
 
   /**
    * HTL-02: the hotel page. A deactivated hotel (ACC-15) is 404 for the public but still visible to
-   * admins and its own moderator (A-502). Inactive rooms are only listed for them too (HTL-06).
+   * admins and its own moderator (A-500). Inactive rooms are only listed for them too (HTL-06).
    */
   async findDetails(id: string, viewer?: AuthUser) {
     const hotel = await this.providers.findById(id).lean();

@@ -27,7 +27,7 @@ import { FlightBookingsService } from '../flight-bookings/flight-bookings.servic
 import { HotelBooking } from '../hotel-bookings/schemas/hotel-booking.schema';
 import { dateOnlyToUtc, todayIn } from '../common/time';
 import { AcceptPoliciesDto } from './dto/booking-policy.dto';
-import { CreatePaymentDto, RetryPaymentDto } from './dto/payment.dto';
+import { CancelHotelBookingDto, CreatePaymentDto, RetryPaymentDto } from './dto/payment.dto';
 import { Payment } from './schemas/payment.schema';
 import { Refund } from './schemas/refund.schema';
 import { WebhookEvent } from './schemas/webhook-event.schema';
@@ -96,13 +96,63 @@ export class PaymentsService {
     return payment;
   }
 
-  async cancelHotel(userId: string, bookingId: string) {
+  async cancelHotel(userId: string, bookingId: string, dto: CancelHotelBookingDto) {
     if (!Types.ObjectId.isValid(bookingId)) throw new BadRequestException({ code: 'INVALID_ID', message: 'Booking id is invalid.' });
     const owner = new Types.ObjectId(userId);
     const bookingIdObject = new Types.ObjectId(bookingId);
-    const booking = await this.hotelBookings.findOne({ _id: bookingIdObject, userId: owner }).lean();
-    if (!booking) throw new NotFoundException({ code: 'HOTEL_BOOKING_NOT_FOUND', message: 'Hotel booking not found.' });
-    if (booking.status !== BookingStatus.CONFIRMED) throw new ConflictException({ code: 'BOOKING_NOT_CANCELLABLE', message: 'Only a Confirmed reservation may be cancelled.' });
+    if (!dto.confirm) {
+      const booking = await this.hotelBookings.findOne({ _id: bookingIdObject, userId: owner }).lean();
+      if (!booking) throw new NotFoundException({ code: 'HOTEL_BOOKING_NOT_FOUND', message: 'Hotel booking not found.' });
+      const quote = await this.getHotelCancellationQuote(booking);
+      return {
+        _id: booking._id.toString(), status: booking.status, confirmationRequired: true,
+        currency: booking.currency, cancellation: quote,
+      };
+    }
+
+    if (dto.expectedRefundAmount === undefined || dto.expectedRefundPercent === undefined) {
+      throw new BadRequestException({ code: 'REFUND_QUOTE_REQUIRED', message: 'Confirm cancellation with the refund amount and percent from the preview.' });
+    }
+    const session = await this.hotelBookings.db.startSession();
+    let refundId: Types.ObjectId | undefined;
+    let quote: { daysBefore: number; refundPercent: number; refundAmount: number } | undefined;
+    try {
+      await session.withTransaction(async () => {
+        const current = await this.hotelBookings.findOne({ _id: bookingIdObject, userId: owner }).session(session).lean();
+        if (!current) throw new NotFoundException({ code: 'HOTEL_BOOKING_NOT_FOUND', message: 'Hotel booking not found.' });
+        if (current.status !== BookingStatus.CONFIRMED) throw new ConflictException({ code: 'BOOKING_NOT_CANCELLABLE', message: 'Reservation state changed; refresh and try again.' });
+        quote = await this.getHotelCancellationQuote(current);
+        if (dto.expectedRefundAmount !== quote.refundAmount || dto.expectedRefundPercent !== quote.refundPercent) {
+          throw new ConflictException({ code: 'REFUND_QUOTE_CHANGED', message: 'The cancellation refund changed. Preview again and confirm the updated amount and percent.' });
+        }
+        let payment: (Payment & { _id: Types.ObjectId }) | null = null;
+        if (quote.refundAmount > 0) {
+          payment = await this.findRefundablePayment(BookingType.HOTEL, bookingIdObject, quote.refundAmount, session);
+          if (!payment) throw new ConflictException({ code: 'SUCCESSFUL_PAYMENT_NOT_FOUND', message: 'The successful payment for this reservation could not be found.' });
+          const [refund] = await this.refunds.create([{
+            paymentId: payment._id, bookingType: BookingType.HOTEL, bookingId: bookingIdObject, userId: owner,
+            amount: quote.refundAmount, currency: 'USD', refundPercent: quote.refundPercent, cancelledBy: CancelledBy.USER, status: RefundStatus.PENDING,
+          }], { session });
+          refundId = refund._id;
+          await this.notifications.notify({ userId: owner, type: NotificationType.REFUND_CREATED, title: 'Refund requested', message: `A $${quote.refundAmount.toFixed(2)} USD refund was requested for your hotel reservation.`, link: { resourceType: 'REFUND', resourceId: refund._id.toString() } }, session);
+        }
+        const cancellation = { cancelledAt: new Date(), cancelledBy: CancelledBy.USER, ...quote, refundId };
+        await this.hotelBookings.updateOne({ _id: bookingIdObject, status: BookingStatus.CONFIRMED }, { $set: { status: BookingStatus.CANCELLED, cancellation } }, { session });
+        await this.roomNights.deleteMany({ bookingId: bookingIdObject, kind: RoomNightKind.BOOKED }, { session });
+        await this.notifications.notify({ userId: owner, type: NotificationType.BOOKING_CANCELLED, title: 'Hotel reservation cancelled', message: `Your reservation at ${current.hotelName} has been cancelled. Refund: $${quote.refundAmount.toFixed(2)} USD.`, link: { resourceType: 'HOTEL_BOOKING', resourceId: bookingId } }, session);
+      });
+    } finally { await session.endSession(); }
+    if (refundId) await this.submitStripeRefund(refundId);
+    return {
+      _id: bookingId, status: BookingStatus.CANCELLED, confirmationRequired: false,
+      currency: 'USD', cancellation: { ...quote!, refundId: refundId?.toString() },
+    };
+  }
+
+  private async getHotelCancellationQuote(booking: HotelBooking) {
+    if (booking.status !== BookingStatus.CONFIRMED) {
+      throw new ConflictException({ code: 'BOOKING_NOT_CANCELLABLE', message: 'Only a Confirmed reservation may be cancelled.' });
+    }
     const city = await this.cities.findById(booking.cityId).lean();
     if (!city) throw new NotFoundException({ code: 'CITY_NOT_FOUND', message: 'Hotel city not found.' });
     const today = DateTime.fromJSDate(dateOnlyToUtc(todayIn(city.timezone)), { zone: 'utc' }).startOf('day');
@@ -112,31 +162,7 @@ export class PaymentsService {
     const tier = [...booking.policySnapshot.cancellationTiers].filter((item) => item.daysBefore <= daysBefore).sort((a, b) => b.daysBefore - a.daysBefore)[0];
     const refundPercent = tier?.refundPercent ?? 0;
     const refundAmount = roundMoney(booking.total * refundPercent / 100);
-    const session = await this.hotelBookings.db.startSession();
-    let refundId: Types.ObjectId | undefined;
-    try {
-      await session.withTransaction(async () => {
-        const current = await this.hotelBookings.findOne({ _id: bookingIdObject, userId: owner, status: BookingStatus.CONFIRMED }).session(session).lean();
-        if (!current) throw new ConflictException({ code: 'BOOKING_NOT_CANCELLABLE', message: 'Reservation state changed; refresh and try again.' });
-        let payment: (Payment & { _id: Types.ObjectId }) | null = null;
-        if (refundAmount > 0) {
-          payment = await this.findRefundablePayment(BookingType.HOTEL, bookingIdObject, refundAmount, session);
-          if (!payment) throw new ConflictException({ code: 'SUCCESSFUL_PAYMENT_NOT_FOUND', message: 'The successful payment for this reservation could not be found.' });
-          const [refund] = await this.refunds.create([{
-            paymentId: payment._id, bookingType: BookingType.HOTEL, bookingId: bookingIdObject, userId: owner,
-            amount: refundAmount, currency: 'USD', refundPercent, cancelledBy: CancelledBy.USER, status: RefundStatus.PENDING,
-          }], { session });
-          refundId = refund._id;
-          await this.notifications.notify({ userId: owner, type: NotificationType.REFUND_CREATED, title: 'Refund requested', message: `A $${refundAmount.toFixed(2)} USD refund was requested for your hotel reservation.`, link: { resourceType: 'REFUND', resourceId: refund._id.toString() } }, session);
-        }
-        const cancellation = { cancelledAt: new Date(), cancelledBy: CancelledBy.USER, daysBefore, refundPercent, refundAmount, refundId };
-        await this.hotelBookings.updateOne({ _id: bookingIdObject, status: BookingStatus.CONFIRMED }, { $set: { status: BookingStatus.CANCELLED, cancellation } }, { session });
-        await this.roomNights.deleteMany({ bookingId: bookingIdObject, kind: RoomNightKind.BOOKED }, { session });
-        await this.notifications.notify({ userId: owner, type: NotificationType.BOOKING_CANCELLED, title: 'Hotel reservation cancelled', message: `Your reservation at ${current.hotelName} has been cancelled. Refund: $${refundAmount.toFixed(2)} USD.`, link: { resourceType: 'HOTEL_BOOKING', resourceId: bookingId } }, session);
-      });
-    } finally { await session.endSession(); }
-    if (refundId) await this.submitStripeRefund(refundId);
-    return this.hotelBookings.findOne({ _id: bookingIdObject, userId: owner }).lean();
+    return { daysBefore, refundPercent, refundAmount };
   }
 
   async getRefund(userId: string, refundId: string) {
@@ -502,7 +528,8 @@ export class PaymentsService {
     const body = new URLSearchParams({
       amount: String(toMinorUnits(amount)), currency: 'usd', payment_method: paymentMethodId, confirm: 'true',
       'metadata[booking_type]': type, 'metadata[booking_id]': bookingId,
-      'payment_method_types[]': 'card',
+       'automatic_payment_methods[enabled]': 'true',
+       'automatic_payment_methods[allow_redirects]': 'never',
     });
     let response: Response;
     try {

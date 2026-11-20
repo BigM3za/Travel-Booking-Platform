@@ -24,7 +24,7 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Controllers and services in this PR implement atomic holds, owner views, moderator reservation views, and expiry/completion jobs. E2E tests cover the primary hold, concurrency, ownership, moderator, occupancy, and expiry paths. Payment confirmation and cancellation/refund endpoints are handled separately.
+Controllers and services in this PR implement atomic holds, owner views, moderator reservation views, and expiry/completion jobs. E2E tests (22) cover holds, concurrency, conflicts, date and occupancy validation, pricing snapshots, ownership, grouping and pagination, moderator scoping, expiry and completion. Payment confirmation and cancellation/refund endpoints are handled separately.
 
 ## Notes
 

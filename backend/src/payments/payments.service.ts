@@ -528,8 +528,8 @@ export class PaymentsService {
     const body = new URLSearchParams({
       amount: String(toMinorUnits(amount)), currency: 'usd', payment_method: paymentMethodId, confirm: 'true',
       'metadata[booking_type]': type, 'metadata[booking_id]': bookingId,
-       'automatic_payment_methods[enabled]': 'true',
-       'automatic_payment_methods[allow_redirects]': 'never',
+      'automatic_payment_methods[enabled]': 'true',
+      'automatic_payment_methods[allow_redirects]': 'never',
     });
     let response: Response;
     try {

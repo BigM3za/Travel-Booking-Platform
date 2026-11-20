@@ -24,7 +24,7 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Reports and admin moderation done for posts and comments. Reviews (Member 5) and itineraries (Member 7) plug in through `ModerationRegistry` (contract §5).
+Reports and admin moderation done for posts and comments. Reviews (Member 5, `hotels/review-moderation.ts`) and itineraries (`itineraries/itinerary-moderation.ts`, A-62) are registered through `ModerationRegistry` (contract §5).
 
 ## Notes
 

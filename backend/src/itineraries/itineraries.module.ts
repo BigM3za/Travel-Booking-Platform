@@ -12,6 +12,7 @@ import { ActivitiesController } from './activities.controller';
 import { BudgetsController } from './budgets.controller';
 import { ItinerariesController } from './itineraries.controller';
 import { ItinerariesService } from './itineraries.service';
+import { ItineraryModeration } from './itinerary-moderation';
 import { Itinerary, ItinerarySchema } from './schemas/itinerary.schema';
 import { TransportCostsController } from './transport-costs.controller';
 
@@ -33,7 +34,7 @@ import { TransportCostsController } from './transport-costs.controller';
     BudgetsController,
     TransportCostsController,
   ],
-  providers: [ItinerariesService],
+  providers: [ItinerariesService, ItineraryModeration],
   exports: [MongooseModule, ItinerariesService],
 })
 export class ItinerariesModule {}

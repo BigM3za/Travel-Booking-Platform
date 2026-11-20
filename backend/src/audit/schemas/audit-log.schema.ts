@@ -17,6 +17,13 @@ export enum AuditAction {
   CONTENT_UNHIDDEN = 'CONTENT_UNHIDDEN',
   CONTENT_DELETED = 'CONTENT_DELETED',
   FLIGHT_CANCELLED = 'FLIGHT_CANCELLED',
+  // Member 5 (A-33): hotel creation by an admin, and room changes by the hotel's moderator.
+  HOTEL_CREATED = 'HOTEL_CREATED',
+  ROOM_DEACTIVATED = 'ROOM_DEACTIVATED',
+  ROOM_REACTIVATED = 'ROOM_REACTIVATED',
+  ROOM_DELETED = 'ROOM_DELETED',
+  ROOM_DATES_BLOCKED = 'ROOM_DATES_BLOCKED',
+  ROOM_DATES_UNBLOCKED = 'ROOM_DATES_UNBLOCKED',
 }
 
 @Schema({ collection: 'audit_logs', timestamps: { createdAt: true, updatedAt: false } })
@@ -30,7 +37,7 @@ export class AuditLog {
   @Prop({ type: String, required: true, enum: Object.values(AuditAction) })
   action: AuditAction;
 
-  /** e.g. "USER", "AIRLINE", "HOTEL", "POST", "COMMENT", "REVIEW", "ITINERARY", "REPORT", "FLIGHT". */
+  /** e.g. "USER", "AIRLINE", "HOTEL", "POST", "COMMENT", "REVIEW", "ITINERARY", "REPORT", "FLIGHT", "ROOM". */
   @Prop({ type: String, required: true })
   targetType: string;
 

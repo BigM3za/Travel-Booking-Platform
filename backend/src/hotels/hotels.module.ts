@@ -7,6 +7,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { User, UserSchema } from '../accounts/schemas/user.schema';
+import { AuditModule } from '../audit/audit.module';
 import { HotelBooking, HotelBookingSchema } from '../hotel-bookings/schemas/hotel-booking.schema';
 import { Itinerary, ItinerarySchema } from '../itineraries/schemas/itinerary.schema';
 import { City, CitySchema } from '../reference-data/schemas/city.schema';
@@ -42,6 +43,7 @@ import { Room, RoomSchema } from './schemas/room.schema';
       { name: User.name, schema: UserSchema },
     ]),
     UploadsModule,
+    AuditModule,
   ],
   controllers: [
     HotelsController,

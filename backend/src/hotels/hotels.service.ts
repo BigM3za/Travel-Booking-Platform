@@ -4,6 +4,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
+import { AuditLogService } from '../audit/audit-log.service';
+import { AuditAction } from '../audit/schemas/audit-log.schema';
 import type { AuthUser } from '../common/auth/auth-user';
 import { MAX_IMAGES_PER_ENTITY } from '../common/constants';
 import { City } from '../reference-data/schemas/city.schema';
@@ -23,20 +25,46 @@ export class HotelsService {
     @InjectModel(City.name) private readonly cities: Model<City>,
     @InjectModel(Country.name) private readonly countries: Model<Country>,
     private readonly uploads: UploadsService,
+    private readonly audit: AuditLogService,
   ) {}
 
   /** HTL-01: an admin creates a hotel. City and country come from the reference data. */
-  async create(dto: CreateHotelDto): Promise<HotelDocument> {
+  async create(dto: CreateHotelDto, admin: AuthUser): Promise<HotelDocument> {
     await this.assertLocation(dto.cityId, dto.countryCode);
-    return this.providers.create({
-      name: dto.name,
-      address: dto.address,
-      cityId: dto.cityId,
-      countryCode: dto.countryCode,
-      description: dto.description ?? '',
-      starClass: dto.starClass,
-      amenities: this.uniqueAmenities(dto.amenities ?? []),
-    });
+    // GEN-07: the hotel and its HOTEL_CREATED audit entry are saved together, or neither is.
+    const session = await this.providers.db.startSession();
+    try {
+      let hotel!: HotelDocument;
+      await session.withTransaction(async () => {
+        [hotel] = await this.providers.create(
+          [
+            {
+              name: dto.name,
+              address: dto.address,
+              cityId: dto.cityId,
+              countryCode: dto.countryCode,
+              description: dto.description ?? '',
+              starClass: dto.starClass,
+              amenities: this.uniqueAmenities(dto.amenities ?? []),
+            },
+          ],
+          { session },
+        );
+        await this.audit.log(
+          {
+            actor: admin,
+            action: AuditAction.HOTEL_CREATED,
+            targetType: 'HOTEL',
+            targetId: String(hotel._id),
+            details: { name: hotel.name },
+          },
+          session,
+        );
+      });
+      return hotel;
+    } finally {
+      await session.endSession();
+    }
   }
 
   /**

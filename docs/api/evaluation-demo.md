@@ -7,8 +7,9 @@ Deeper walkthroughs per module: [accounts-demo.md](accounts-demo.md) (Member 2) 
 ## 0. Before the session
 - From `backend/`: `npm ci`, `npm run build`, `npm run start:prod`. Open `http://localhost:3000/api/docs`.
 - The Team Leader has reseeded Atlas (README section 6). Every demo account uses the seed password (the Team Leader has it).
-- For payments: `stripe listen --forward-to localhost:3000/api/payments/webhook` runs in a second terminal, and its `whsec_...` is in `STRIPE_WEBHOOK_SECRET`.
+- For payments: `stripe listen --events "payment_intent.succeeded,payment_intent.payment_failed,refund.updated" --forward-to localhost:3000/api/payments/webhook` runs in a second terminal, and its `whsec_...` is in `STRIPE_WEBHOOK_SECRET`.
 - Swagger keeps the login cookie per browser. **Use one browser window (or a private window) per role** so you can switch between the user, the moderators and the admin without logging out.
+- "Try it out" pre-fills values that work as they are: search dates are 10 days after the server started, and no filter is pre-set that would hide the seeded data.
 - Dates: `D` below means a date about 10 days from today (`YYYY-MM-DD`). The seed has flights for the next 60 days and rooms for the next 180.
 
 | Role | Email |

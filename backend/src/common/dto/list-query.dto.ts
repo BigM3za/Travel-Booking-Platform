@@ -24,7 +24,6 @@ export class ListQueryDto {
 
   @ApiPropertyOptional({
     description: 'Sort field; prefix with "-" for descending, e.g. "-createdAt". Each endpoint lists its allowed fields.',
-    example: 'name',
   })
   @IsOptional()
   @IsString()

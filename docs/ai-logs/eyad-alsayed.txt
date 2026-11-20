@@ -1,0 +1,111 @@
+================================================
+Date: 2026-11-16
+Student: Eyad Alsayed
+Tool: Claude Code
+Related Requirement: HTL-01, HTL-02, HTL-03, HTL-05, HTL-09, HTL-10, GEN-08, A-500, A-501
+Prompt:
+I am Eyad Alsayed, Member 5 (Hotels Catalog, Search & Reviews). Read CLAUDE.md, the work plan, traceability.md,
+assumptions.md, data-model.md and the hotels README. List my mandatory requirements, acceptance criteria and
+assumptions, check what other modules (Member 2 setActive, Member 6 hotel-bookings and payments) already use
+from hotels, and propose small PRs. After my OK, implement PR 1 (hotel profile, photos, policies, rooms) with
+e2e tests for every acceptance criterion, update traceability, write docs/explanations/hotels.md and open a PR.
+How the output was used:
+Claude Code planned 4 stacked PRs, which I approved (decisions: ask the Team Leader for hotel AuditAction values;
+stack branches). For PR 1 it generated HotelsController/HotelsService (create, public details, moderator edit,
+up to 5 photos with an atomic limit, policies), RoomsController/RoomsService (add room with unique name, edit
+beds/occupancy/price), DTOs with class-validator and Swagger docs, and 34 e2e tests in
+backend/test/e2e/hotels-profile.e2e-spec.ts (including 403/401/400/404/409 cases, parallel photo uploads and a
+price change not affecting an existing reservation). It kept HotelsService.setActive unchanged for Member 2 and
+avoided module cycles with Accounts/Payments/HotelBookings. The full e2e suite (26 suites, 372 tests) passed,
+the build succeeded and the 8 endpoints appear in Swagger. Added A-500, A-501.
+================================================
+================================================
+Date: 2026-11-16
+Student: Eyad Alsayed
+Tool: Claude Code
+Related Requirement: HTL-01 (docs fix), HTL-04, HTL-05, HTL-06, HTL-08, A-25, A-48, A-502, A-503
+Prompt:
+Before PR 2, fix the AI log on the PR 1 branch: restore docs/ai-logs/eyad.txt (it belongs to another teammate
+also called Eyad) to its develop version, move my entry to docs/ai-logs/eyad-alsayed.txt with my full name and
+without the sentence saying I reviewed the code, name me "Eyad Alsayed" wherever I'm listed as owner, commit and
+push to PR #27, then start PR 2 (availability ranges, blocks, room deactivation/deletion, room status view).
+How the output was used:
+Claude Code restored eyad.txt (identical to develop), created eyad-alsayed.txt, renamed the owner in A-500, A-501,
+docs/explanations/hotels.md and the hotels README, and pushed this to PR #27. For PR 2 it generated
+RoomAvailabilityService (add/update/remove ranges with merging of touching ranges and an optimistic version check,
+BLOCK/UNBLOCK through room_nights in a transaction, HTL-08 status view), room deactivation/reactivation and
+deletion in RoomsService, the endpoints with Swagger docs, and 25 e2e tests in
+backend/test/e2e/hotels-availability.e2e-spec.ts (409 cases over held/confirmed nights, expired holds, parallel
+blocks, a block racing two holds, deletion of a previously reserved room, every status of the view). The full
+suite (38 suites, 504 tests) passed, the build succeeded and the endpoints appear in Swagger. Added A-502, A-503.
+The code has not been reviewed by me yet.
+================================================
+================================================
+Date: 2026-11-16
+Student: Eyad Alsayed
+Tool: Claude Code
+Related Requirement: HTL-11, HTL-12, HTL-15, HTL-02, ITN-25, A-02, A-24, A-26, A-504
+Prompt:
+OK, start PR 3 (hotel search with filters and sorting, available rooms for dates, and the itinerary hotel search).
+How the output was used:
+Claude Code generated AvailabilityService.findFreeRooms (the shared availability function from the room-availability
+contract, exported for Member 6), HotelSearchService (city or country search with the A-26 capacity rule, check-in
+not in the past in the hotel city's time zone, cheapest qualifying room price, inclusive price and min rating
+filters, price/rating sort, pagination), GET /api/hotels/:id/rooms/available, availableRooms on GET /api/hotels/:id
+when dates are given, and GET /api/itineraries/:id/hotels (owner only, group dates, reusing the search). It added 21
+e2e tests in backend/test/e2e/hotels-search.e2e-spec.ts, including booked/blocked/held/expired nights, the capacity
+rule, two cities 25 hours apart for the time zone rule, every filter and sort, and ITN-25 access and group dates.
+The full suite (39 suites, 525 tests) passed, the build succeeded and the endpoints appear in Swagger. Added A-504.
+The code has not been reviewed by me yet.
+================================================
+================================================
+Date: 2026-11-16
+Student: Eyad Alsayed
+Tool: Claude Code
+Related Requirement: HTL-23, HTL-24, HTL-02, GEN-09, GEN-10, A-49, A-505
+Prompt:
+OK, start PR 4 (reviews). When you get to Member 8's moderation tests, stop before editing their files and show me
+the exact change and why, as a short message I can send to Member 8. (After Member 8 approved:) Include the exact
+change to their moderation tests in a separate commit that says they approved it, run the full suite, finish the
+docs, push and open PR 4.
+How the output was used:
+Claude Code generated ReviewsService and controllers (POST /api/hotel-bookings/:id/review for the owner of a
+Completed reservation, PATCH/DELETE /api/reviews/:id for the author, GET /api/hotels/:id/reviews newest first and
+paginated, the 5 newest reviews on the hotel page), rating recalculation inside the same transaction with a hotel
+version bump, and ReviewModeration (the REVIEW handler for Member 8's registry, registered via ModuleRef to avoid a
+module cycle). It added 18 e2e tests in backend/test/e2e/hotels-reviews.e2e-spec.ts (status checks, validation,
+ownership, parallel duplicate reviews, 6 parallel reviews with an exact average, hidden reviews, Deleted user,
+report/hide/unhide/admin delete). It stopped before touching Member 8's test file and drafted the message and diff;
+after Member 8 approved, it applied exactly that change in a separate commit. Full suite: 40 suites, 544 tests
+passed; build succeeded; endpoints appear in Swagger. Added A-505. The code has not been reviewed by me yet.
+================================================
+================================================
+Date: 2026-11-18
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-02, A-500
+Prompt:
+The leader's review of PR #28 said hotels.service.ts and hotels-profile.e2e-spec.ts cite A-502 for deactivated hotel visibility, but the rule is A-500. Walk me through fixing it in my Codespace.
+How the output was used:
+Claude checked every A-502 reference: only these two were wrong (the others are about merged ranges and are correct). It gave me the git and sed commands. I changed both lines to A-500, checked git diff and ran test/e2e/hotels-profile: 34 tests passed.
+================================================
+================================================
+Date: 2026-11-18
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-06, A-503
+Prompt:
+In his review of PR #31 the leader said room deactivation in rooms.service.ts is still check-then-write and asked me to make it conditional on the room version (__v) that Member 6's hold now bumps. Guide me through the fix in my Codespace.
+How the output was used:
+Claude explained the race (a hold landing between the reservation check and the save) and drafted the change: a deactivate() method that reads __v, checks for upcoming reservations, saves only if __v is unchanged (bumping it) and otherwise checks again, plus 2 e2e tests that force a version change into that gap (with a hold: 409; without: retry and 200). It also drafted the updates to A-503, hotels.md (new Q15) and the HTL-06 traceability row. I applied them, ran typecheck, the availability suite (27 passed), the full suite (40 suites, 551 tests passed) and the build.
+================================================
+================================================
+Date: 2026-11-20
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: GEN-07, HTL-01, HTL-06, A-33
+Prompt:
+The leader asked Member 5 to call AuditLogService in backend/src/hotels for HOTEL_CREATED, ROOM_DEACTIVATED, ROOM_REACTIVATED, ROOM_DELETED, ROOM_DATES_BLOCKED and ROOM_DATES_UNBLOCKED (names added in PR #36), following flight-cancellation.service.ts, with e2e tests, the GEN-07 traceability row and the AI log. Guide me through it in my Codespace.
+How the output was used:
+Claude wrote the change as a patch: the controllers pass the logged-in user, and each action writes its audit entry with AuditLogService in the same transaction as the change (deactivate/reactivate only when the state really changes; a refused request writes nothing; a failed audit write rolls the action back). It also wrote test/e2e/hotels-audit.e2e-spec.ts (5 tests), Q16 in hotels.md and the HTL-01, HTL-06 and GEN-07 traceability notes. I applied the patch in my Codespace (checksum and git status checked), ran typecheck, the three hotel suites (66 passed), the full suite (44 suites, 566 tests passed) and the build.
+================================================

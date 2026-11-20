@@ -1,0 +1,349 @@
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: All Excel IDs (requirements analysis): ACC-01..ACC-19, FLT-01..FLT-30, HTL-01..HTL-24, PAY-01..PAY-04, ITN-01..ITN-26, BLG-01..BLG-12, GEN-01..GEN-17, bonus ACC-02, ACC-07, GEN-01-B, FLT-27, FLT-28, HTL-26, ITN-27, ITN-28, BLG-13, BON-01, BON-02
+Prompt:
+Phase 0: Requirements (no app code). Parse every sheet and row of the
+requirements Excel with a script and save the result as
+docs/requirements/requirements.md. Create docs/requirements/traceability.md
+with columns: requirement ID | mandatory/optional | endpoint(s) | owner
+(Member 1-8, from the work plan) | acceptance criteria summary | status. For
+any ID the work plan doesn't cover, propose an owner and list it for me.
+Create docs/requirements/assumptions.md with every ambiguity and your
+proposed interpretation. Summarize the structure of Mock Data.xlsx (sheets,
+columns, ID fields, row counts) in docs/requirements/reference-data.md. Tell
+me anything in the Excel that the work plan misses or contradicts, including
+any bonus items.
+Plan review feedback: never write "M1"/"M2"; write "Member N" and
+"Milestone N". In the final report, also list exactly what in
+docs/team-work-plan.pdf needs updating.
+How the output was used:
+Claude Code wrote a standard-library Python parser
+(docs/requirements/scripts/parse_excel.py) that generates requirements.md
+(104 mandatory + 11 bonus rows) and the generated part of reference-data.md.
+It then wrote traceability.md (115 rows, owners from the work plan, proposed
+owners for the uncovered IDs), assumptions.md (interpretations A-01..A-41
+and work plan corrections W-01..W-35) and docs/explanations/foundation.md.
+Claude Code verified that the parser output is deterministic and that every
+Excel ID appears exactly once in traceability.md. The student reviews the
+proposed owners, the assumptions and the work plan corrections at the
+Phase 0 checkpoint before the PR is merged.
+================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: PAY-04, FLT-02, GEN-06, ITN-18, plus the confirmed owners for ACC-10, ACC-18, ACC-19, FLT-02, FLT-30, GEN-06, HTL-09, HTL-17, ITN-09, ITN-25, PAY-04, GEN-01, GEN-02, GEN-05, GEN-11, GEN-12, GEN-13, GEN-01-B, BON-01, BON-02
+Prompt:
+My decisions on Phase 0: 1. Platform currency: USD (A-06 confirmed).
+2. Time zones: the A-01/A-02 mapping is confirmed. 3. Owners: all proposed
+owners are confirmed. 4. Exchange rates: follow ITN-18 and fall back to the
+last saved rates. 5. Work plan: docs/team-work-plan.pdf will be regenerated
+outside this session from the W-list, so don't edit the PDF. Mark these as
+confirmed in assumptions.md and traceability.md, add an AI log entry,
+commit, and push to the same branch so PR #1 updates. Don't merge and don't
+start Phase 1 yet.
+How the output was used:
+Claude Code recorded the student's decisions:
+- assumptions.md: a "Team Leader decisions" table; A-01, A-02, A-06 (USD)
+  and A-28 marked confirmed; a note on the W-list that the PDF is
+  regenerated outside the repo.
+- traceability.md: the 21 owner cells for IDs the work plan doesn't cover
+  changed from proposed to confirmed, and USD added to PAY-04. Proposed
+  extra endpoints stay proposed, because they weren't part of the decision.
+- reference-data.md and foundation.md: reworded to match.
+The decisions are the student's own. Claude Code only applied them to the
+documents. The work plan PDF was not edited.
+================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-11, GEN-12, FLT-04, FLT-22, HTL-18, PAY-01, ACC-13, ACC-15, GEN-09, GEN-10, ITN-05 (data model for all modules)
+Prompt:
+continue. Before Phase 1: develop now contains the merged Phase 0 work
+and work plan v2; re-read it. Confirmed endpoints: POST /api/auth/refresh
+and provider deactivate/reactivate (Member 2), POST /api/airlines/:id/logo
+(Member 3), hotel image endpoints (Member 5), PATCH
+/api/admin/content/:type/:id/hide (Member 8), and the
+countries/cities/currencies/attractions read endpoints (Member 1). Mark
+A-11, A-15, A-19, A-32 and A-40 and those traceability rows as confirmed,
+and mark the W-list as applied. Use every other "proposed" assumption as
+the working interpretation for the data model. Start Phase 1 on a new
+branch from the latest develop.
+Phase 1 (from the original brief): docs/data-model.md with every entity,
+fields, relationships, embed vs reference with the reason, and indexes;
+Mongoose schema files for every entity in the owning module folder; draft
+the agreements from the work plan in docs/contracts/.
+Plan review answers: add a minimal backend now so the schemas are
+type-checked and tested; draft all 5 agreements. Use 2026-10-30 for the
+confirmations; package versions must satisfy @nestjs/mongoose's peer
+dependencies.
+How the output was used:
+Claude Code recorded the confirmations in assumptions.md and
+traceability.md. It created a minimal backend (NestJS 12.3,
+@nestjs/mongoose 12, Mongoose 9.11, TypeScript 6.0, Jest 30; no
+peer-dependency warnings). NestJS 12 ships ES modules, so the config
+follows the official Nest 12 starter. It wrote:
+- shared enums, constants and subschemas in backend/src/common/
+- schemas for all 26 collections in their owners' folders
+- docs/data-model.md and five contract drafts in docs/contracts/
+- assumptions A-42..A-50
+- a Phase 1 section in docs/explanations/foundation.md
+19 schema tests pass on an in-memory replica set, including 20 parallel
+holds on 5 seats giving exactly 5 successes and two parallel multi-room
+transactions giving exactly one. The student reviews the data model and
+the contracts at the Phase 1 checkpoint; the owners confirm the contracts.
+================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-02, GEN-05, GEN-12, GEN-13, ACC-18, ACC-19, FLT-02 (seed), A-40, A-11, A-51, A-52
+Prompt:
+continue. Before Phase 2: PR #2 is merged into develop. backend/.env now
+exists with MONGODB_URI (database name: travel_booking). Don't read it.
+Tell me exactly which other variables to add and where to get each one.
+Yes, add .gitattributes (* text=auto eol=lf) in this phase. When the seed
+is ready, stop and tell me the exact command to run it myself. Don't run
+it on Atlas yourself. Start Phase 2 on a new branch from the latest
+develop.
+Phase 2 (from the original brief): NestJS app with one module folder per
+work-plan area, each with a README naming its owner; config and Mongo
+connection, global ValidationPipe, global exception filter, shared
+pagination/filter/sort DTO and list envelope; Swagger with cookie auth,
+cookie-parser, helmet, CORS with credentials, raw body for the Stripe
+webhook; a seed script that refuses to run without an explicit
+confirmation flag; Jest + supertest + mongodb-memory-server replica set
+with one example e2e test; README, .gitignore and .env.example files.
+Plan review: seed scheduled flights for the next 60 days (not 14), and
+reruns must extend the window without duplicates.
+How the output was used:
+Claude Code built:
+- the NestJS 12 skeleton (all versions within the peer ranges)
+- env validation, the global error filter and ValidationPipe
+- ListQueryDto/paginate and Swagger with cookie auth
+- helmet, cookie-parser, CORS and rawBody
+- 14 feature modules with READMEs
+- the 4 reference-data endpoints
+- the guarded upsert-only seed (60 days of flights, extended on rerun)
+- the test-app helper and the example e2e test
+- docs/contracts/api-conventions.md, the README, .gitattributes and the
+  .env.example files
+41 tests pass (schemas, seed, e2e). The built app and the seed CLI were
+also run against an in-memory MongoDB (never Atlas): the refusals,
+seeding, reruns, Swagger and error shape were all checked. The seed has
+NOT been run on Atlas; the student runs it.
+================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-01, GEN-07, GEN-08, ITN-18, A-53, A-54, A-55
+Prompt:
+continue. Before Phase 3: PR #3 is merged into develop. I ran the seed
+on Atlas (8 countries, 7 cities, 7 airports, 7 attractions, 7 currencies,
+12 users, 3 airlines, 4 hotels, 15 rooms, 1140 flights; a second run
+created nothing; GET /api/countries returns Atlas data). FXRATES_API_KEY
+is now in backend/.env; don't read the file. Tests must mock FXRatesAPI,
+never call the real one; if you want one manual check, give me the exact
+command and I'll run it. Login and auth guards belong to Member 2; if any
+part of Phase 3 needs the logged-in user, propose how to handle that in
+the plan instead of building auth yourself. Start Phase 3 on a new
+branch from the latest develop.
+Phase 3 (from the original brief): AuditLogService plus the data
+GET /api/admin/audit-logs needs; NotificationsService plus
+GET /api/notifications and PATCH /api/notifications/:id/read; image
+upload validation; ExchangeRatesService for FXRatesAPI (convert, cache,
+clear errors); docs/contracts/shared-services.md.
+How the output was used:
+The student approved the plan's proposal: an AuthUser contract on
+request.user for Member 2 to fill, 401 until then, and a test-only fake
+login. Claude Code then wrote:
+- AuditLogService and NotificationsService with both endpoints
+- UploadsService with ImageUploadInterceptor and static /uploads serving
+- ExchangeRatesService with an injectable FxRatesClient, a daily cache,
+  the stale fallback and the 400/422/503 errors
+- the npm run fx:check script for the student's one manual call
+- shared-services.md, assumptions A-53..A-55 and the doc updates
+73 tests pass (FXRatesAPI always faked; no test touches Atlas). The
+student runs fx:check against the real API and reviews the PR.
+================================================
+================================================
+Date: 2026-11-06
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-12, FLT-02, A-01, A-02, A-03, A-04, A-07, A-12, A-19, A-57
+Prompt:
+Context: on 2026-11-03 the instructors updated the project description
+PDF, the requirements Excel and the reference datasets. I replaced
+Software_Project.pdf, Final_ SP1_Reviewed_Requirements.xlsx and
+Mock Data.xlsx with the new versions (uncommitted on develop). Don't read
+backend/.env. Verify my findings and report anything I missed:
+Airports.csv has an official time_zone column matching A-01; new city
+frankfurt, airport FRA (Europe/Berlin) and attraction att-8; the Excel has
+the same 115 IDs and the NEW-01..NEW-07 dependencies are replaced with
+real IDs; the PDF removes ACC-03 and BLG-11, fixes several ID labels and
+adds the provider deactivate/reactivate endpoints.
+Tasks: (1) branch feature/GEN-12-official-reference-data from develop with
+the 3 files; (2) rerun parse_excel.py and diff the old and new PDF and
+Excel; (3) seed: airport time zones from the official column (same field
+name, clear error if missing), city zones from their airport, reference
+data refreshed with $set on every run, demo data keeps $setOnInsert, no
+deletes, FRA on one or two demo routes with no duplicates on rerun, and
+tests for the counts, the official zones and an idempotent rerun;
+(4) docs: assumptions A-01, A-02, A-03, A-12, A-19, a new entry for the
+update, the superseded work-plan line, traceability, README; (5)
+typecheck, tests, AI log, explanation, small commits, push, PR to develop.
+Don't run the seed on Atlas; give me the command and expected output.
+Plan review feedback: A-56 is reserved for Member 7's PR #5, so the new
+entry is A-57 and this branch must not create or reference A-56.
+How the output was used:
+Claude Code diffed the workbooks cell by cell against git history and the
+PDFs as text. It confirmed the student's findings and reported what was
+missed:
+- ITN-18's requirement text also changed (NEW-04 -> PAY-04).
+- NEW-02 became FLT-30, not GEN-01 as A-03 guessed.
+- PDF §5.1 now confirms A-07 (supported currencies).
+- /airports was labelled FLT-03, FLT-11 in the old PDF.
+- GET /api/users/me is still labelled ACC-11.
+Claude Code then:
+- regenerated the requirement and reference files; the parser now checks
+  the time_zone column
+- changed the seed to read the official zones (stopping before any write
+  if one is blank or invalid), derive city zones, refresh reference data
+  with $set and add SPX401/SPX402 CAI<->FRA
+- updated the seed and e2e tests
+- wrote A-57 and the other doc updates
+Typecheck and build are clean, and 78 tests pass on in-memory MongoDB.
+The seed was NOT run on Atlas; the student runs it and reviews the PR.
+================================================
+================================================
+Date: 2026-11-06
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: Team process (assumption numbering; A-56 to A-60)
+Prompt:
+New small task (Member 1, docs only). On a new branch from the latest
+develop, add an assumption-numbering rule. (1) In CLAUDE.md, under
+"Sources of truth", add: new assumptions use only your own number block
+(Member 1 A-61 to A-99, Member 2 A-200+, Member 3 A-300+, Member 4 A-400+,
+Member 5 A-500+, Member 6 A-600+, Member 7 A-700+, Member 8 A-800+;
+existing numbers up to A-60 stay); add new entries at the end and never
+add placeholder or "reserved" entries for someone else's numbers; before
+committing, check for duplicate A-numbers with a one-line PowerShell check
+shown in CLAUDE.md. (2) Add the same rule in two or three lines at the top
+of assumptions.md. (3) Add an AI log entry. (4) Commit, push, open a PR
+to develop, merge it myself and pull develop.
+Context: PR #6 collided with A-54, A-55 and A-56 (PR #5), and its fix
+added a "reserved" A-56 placeholder that duplicated PR #5's A-56 after
+the merge.
+How the output was used:
+Claude Code added the rule to CLAUDE.md ("Sources of truth") and to the
+header bullets of assumptions.md. It replaced the old "next number"
+wording, which contradicted the blocks. It tested the PowerShell check
+before documenting it: it prints nothing for the current file (57
+headings, no duplicates) and reports "A-56 2" on a copy with a duplicate
+added. Docs only; no code or tests changed. On the student's
+instruction, Claude Code merged the PR itself as the Team Leader's own
+docs-only PR; the student reviews the merged rule afterwards.
+================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-07, GEN-12, HTL-01, HTL-06, A-33
+Prompt:
+After the review of PR #34 and the "what's left" audit, finish step 2:
+add the AuditAction values Member 5 is waiting for (hotel creation, room
+delete, deactivate and block) and change the attractions endpoint's
+Swagger summary from "A-11" to a requirement ID.
+How the output was used:
+Claude Code added six values to AuditAction: HOTEL_CREATED,
+ROOM_DEACTIVATED, ROOM_REACTIVATED, ROOM_DELETED, ROOM_DATES_BLOCKED and
+ROOM_DATES_UNBLOCKED (reactivate and unblock added for symmetry with the
+existing PROVIDER_* and CONTENT_HIDDEN/UNHIDDEN pairs). It updated A-33,
+the "who logs what" list in shared-services.md, the enum list in
+data-model.md, the GEN-07 traceability row and foundation.md (new Q8),
+and added a unit test that logs and filters the new actions. The
+attractions summary is now "GEN-12: List attractions" with A-11 in the
+description. It did not touch Member 5's hotels module: Member 5 writes
+the audit calls. Typecheck, build and the full test suite were run before
+the PR.
+================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-01, GEN-02, GEN-05, GEN-08, GEN-13, ACC-18 (release readiness)
+Prompt:
+Finish everything Member 1 can finish right now, so only the other
+members' work is left: merge PR #36, check my own requirement rows against
+the code and close them honestly, and prepare the release.
+How the output was used:
+Claude Code merged PR #36, then checked each Member 1 row against develop:
+every GEN-01 notification type is sent by its module; every list uses the
+shared envelope with page size 10 except HTL-15 available rooms (left to
+Member 5); all four image endpoints use UploadsService; register and
+moderator creation reject role ADMIN. It replaced the temporary
+notifications auth helper with Member 2's @CurrentUser() and @Roles(), and
+added notifications-auth.e2e-spec.ts (real guard, forged header gets 401).
+It added robustness.e2e-spec.ts, which sends malformed ids, queries and
+bodies to every Swagger route as every role (about 4,400 requests, no
+500s). It wrote docs/api/evaluation-demo.md after running the whole demo
+on the seeded data in memory with real logins, the README release
+section, scripts/combine_ai_logs.py (its --check flags the damaged entry
+in mohamed-sayed.txt) and foundation.md Phase 5. The demo run found two
+cross-module problems, reported separately: itinerary reports answer 501
+(Member 7) and ITN-25 returns 404 for itineraries created through the API
+(ObjectId fields compile to Mixed; fixed on its own branch).
+================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: ITN-25, ITN-26, GEN-07, GEN-09, GEN-10, GEN-11, ACC-15, HTL-16 to HTL-22, PAY-01 to PAY-04 (deadline-day review, fixes and release preparation)
+Prompt:
+Tell me where we are in the project, the deadline is today. Then: "Do whatever is the best for us, you are the boss here" (run /review-prs and take every Team Leader decision needed to finish the mandatory requirements and prepare the submission).
+How the output was used:
+Claude Code reported the gaps against traceability.md and the test suite, then
+acted as Team Leader. It reviewed and merged PR #38 (Member 2 statuses), #39
+(Member 5 GEN-07 hotel and room audit entries) and #40 (Member 6 HTL-21 refund
+preview and missing tests), each after testing it merged onto develop. It
+landed Member 3's ITN-26 (#35) through #41: it merged develop into the branch,
+resolved the docs conflicts keeping both sides and rebuilt the damaged FLT-06
+entry in mohamed-sayed.txt, marked as repaired by the Team Leader. While
+checking a note from the previous session it found that itinerary ObjectId
+fields compiled to Mixed, so ITN-25 and ITN-26 answered 404 for itineraries
+created through the API. It fixed the schema with a regression test that
+fails without the fix (#42, A-61). It wrote the missing ITINERARY moderation
+handler so reporting, hiding and deleting itineraries no longer answer 501
+(#43, A-62, 6 e2e tests; Member 8's two 501 tests updated), and refused
+payment for holds whose provider was deactivated (#44, ACC-15, A-63, 2 e2e
+tests that fail without the fix). It marked GEN-07 and GEN-11 Done after
+checking that all 17 audit actions are written, and regenerated
+AI_PROMPTS.txt. When Member 7 opened #46 with their own itinerary moderation
+handler, it adopted the owner's handler and tests in place of #43 through a
+Team Leader merge branch (#46 merged with develop), and moved Member 7's AI
+log entry from Member 5's file into eyad.txt. Every merge was followed by a full run on develop; the final
+run passed 47 suites and 600 tests. The Atlas reseed, the Swagger demo
+walkthrough, a live Stripe test-mode payment and the merge to main are left
+for me to do personally.
+================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-02 (shared app setup, release check)
+Prompt:
+The API fails to load but the Swagger is working.
+How the output was used:
+Claude Code called the running server on port 3000: the Swagger UI, its JSON
+document and every endpoint it tried (countries, airports, flight search,
+itinerary search) answered correctly. Only the bare address and /api answered
+"Cannot GET", because no endpoint lives there. So that a grader who opens
+either one lands in Swagger, it added a 302 redirect from /, /api and /api/
+to /api/docs in app.setup.ts, plus test/e2e/swagger-entry.e2e-spec.ts
+(4 tests). Typecheck, build and the full suite passed (48 suites, 604 tests).
+================================================

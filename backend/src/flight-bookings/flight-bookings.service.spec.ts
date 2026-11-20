@@ -1,0 +1,131 @@
+import { ConflictException } from '@nestjs/common';
+import { Model } from 'mongoose';
+import { BookingStatus } from '../common/enums';
+import { FlightBookingsService } from './flight-bookings.service';
+import { FlightBooking, FlightBookingDocument } from './schemas/flight-booking.schema';
+
+describe('FlightBookingsService payability guard', () => {
+  it('rejects an expired pending hold with HOLD_EXPIRED', () => {
+    const error = capture(() =>
+      makeService().assertPayable({
+        status: BookingStatus.PENDING_PAYMENT,
+        expiresAt: new Date(Date.now() - 1),
+      }),
+    );
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({ code: 'HOLD_EXPIRED' });
+  });
+
+  it('does not reject an unexpired pending hold', () => {
+    expect(() =>
+      makeService().assertPayable({
+        status: BookingStatus.PENDING_PAYMENT,
+        expiresAt: new Date(Date.now() + 60_000),
+      }),
+    ).not.toThrow();
+  });
+
+  it('rejects an already expired booking with HOLD_EXPIRED', () => {
+    const error = capture(() =>
+      makeService().assertPayable({
+        status: BookingStatus.EXPIRED,
+        expiresAt: new Date(Date.now() - 1),
+      }),
+    );
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({ code: 'HOLD_EXPIRED' });
+  });
+
+  it.each([BookingStatus.CONFIRMED, BookingStatus.CANCELLED])('rejects a %s booking as not payable', (status) => {
+    const error = capture(() =>
+      makeService().assertPayable({
+        status,
+        expiresAt: new Date(Date.now() + 60_000),
+      }),
+    );
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getStatus()).toBe(409);
+    expect((error as ConflictException).getResponse()).toMatchObject({ code: 'BOOKING_NOT_PAYABLE' });
+  });
+});
+
+describe('FlightBookingsService completion', () => {
+  it('conditionally completes confirmed bookings and sets completedAt', async () => {
+    const now = new Date('2026-11-20T12:00:00.000Z');
+    const updateMany = jest.fn().mockResolvedValue({ modifiedCount: 1 });
+    const service = new FlightBookingsService(
+      { updateMany } as unknown as Model<FlightBookingDocument>,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(service.completeFinishedBookings(now)).resolves.toBe(1);
+    expect(updateMany).toHaveBeenCalledWith(
+      { status: BookingStatus.CONFIRMED, lastArrivalAt: { $lte: now } },
+      { $set: { status: BookingStatus.COMPLETED, completedAt: now } },
+    );
+  });
+});
+
+describe('FlightBookingsService moderator CSV', () => {
+  it.each(['=SUM(A1:A2)', '+formula', '-formula', '@formula', '\tformula', '\rformula'])(
+    'protects formula-like CSV cells beginning with %j',
+    (value) => {
+      const service = makeService();
+      const csvCell = (service as unknown as { csvCell: (input: string) => string }).csvCell;
+      expect(csvCell(value)).toBe(`"'${value.replace(/"/g, '""')}"`);
+    },
+  );
+
+  it('escapes quotes, commas and newlines in CSV cells', () => {
+    const service = makeService();
+    const csvCell = (service as unknown as { csvCell: (input: string) => string }).csvCell;
+    expect(csvCell('A "quoted", passenger\nname')).toBe('"A ""quoted"", passenger\nname"');
+  });
+});
+
+describe('FlightBookingsService local booking times (GEN-06)', () => {
+  it('formats local times in different airport zones, including daylight saving time', () => {
+    const service = makeService();
+    const localTime = (
+      service as unknown as {
+        localTime: (date: Date, airportCode: string, timezones: Map<string, string>) => string | null;
+      }
+    ).localTime;
+    const timezones = new Map([
+      ['CAI', 'Africa/Cairo'],
+      ['JFK', 'America/New_York'],
+    ]);
+
+    expect(localTime(new Date('2026-07-01T12:00:00.000Z'), 'CAI', timezones)).toBe('2026-07-01T15:00');
+    expect(localTime(new Date('2026-07-01T12:00:00.000Z'), 'JFK', timezones)).toBe('2026-07-01T08:00');
+    expect(localTime(new Date('2026-01-01T12:00:00.000Z'), 'JFK', timezones)).toBe('2026-01-01T07:00');
+    expect(localTime(new Date('2026-07-01T12:00:00.000Z'), 'UNKNOWN', timezones)).toBeNull();
+  });
+});
+
+function makeService(): FlightBookingsService {
+  return new FlightBookingsService(
+    {} as Model<FlightBookingDocument>,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+}
+
+function capture(action: () => void): unknown {
+  try {
+    action();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Expected action to throw');
+}

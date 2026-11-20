@@ -1,0 +1,128 @@
+# Hotels module (Member 5: Eyad Alsayed)
+
+Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
+
+| PR | Requirements | Status |
+|---|---|---|
+| 1. Hotel profile | HTL-01, HTL-02 (profile part), HTL-03, HTL-05 (room fields), HTL-09, HTL-10 | Done |
+| 2. Rooms availability | HTL-04, HTL-05 (availability), HTL-06, HTL-08 | Done |
+| 3. Hotel search | HTL-11, HTL-12, HTL-15, HTL-02 (available rooms), ITN-25 | Done |
+| 4. Reviews | HTL-23, HTL-24, review moderation (GEN-10) | Done |
+
+## How it works
+- **Hotels** (`hotels.controller.ts`, `hotels.service.ts`):
+  - An admin creates a hotel: name, address, city and country, description, star class 1-5 and amenities.
+  - The city and country must exist in the seeded reference data, and the city must be in that country.
+  - From then on, only the hotel moderator assigned to that hotel can change it: the profile, up to 5 photos, and the policies.
+- **Policies** (`PUT /api/hotels/:id/policies`):
+  - Standard check-in and check-out times as `HH:mm` (hotel local time).
+  - A list of refund tiers: "cancel at least N days before check-in and get P% back". Each N is used once.
+  - The policy is embedded in the hotel. Member 6 copies it onto each reservation when it is held, so changing it later never changes an existing booking.
+- **Rooms** (`rooms.controller.ts`, `rooms.service.ts`):
+  - Each room is its own document in `rooms`, with a name unique within its hotel, type, beds, max occupancy (≥ 1) and price per night (> 0).
+  - A new room can't be booked until it has availability dates (A-24).
+- **Availability** (`room-availability.service.ts`):
+  - **Bookable ranges (HTL-04)** are stored on the room as half-open ranges `[startDate, endDate)`: `startDate` is the first bookable night and `endDate` is the day after the last one, like check-in and check-out. They must not overlap. Ranges that touch are merged into one (A-502).
+  - **Editing or removing a range (HTL-05)** is refused if a night that stops being bookable has a Confirmed or Pending Payment reservation.
+  - **Blocking (HTL-06)** writes one `BLOCKED` document per night into `room_nights`, the same collection Member 6 uses for held and booked nights. Unblocking deletes them by their `blockId`.
+  - **The status view (HTL-08)** shows each night of each room as AVAILABLE, BOOKED (with the reservation reference, or the id of an unpaid hold) or BLOCKED (a moderator block, or `NOT_OPEN` outside every range) (A-48).
+- **Deactivating and deleting rooms** (`rooms.service.ts`, HTL-06):
+  - Deactivating is refused while the room has an upcoming Confirmed or Pending Payment night. The save only goes through if the room's version (`__v`) is unchanged since that check; otherwise it checks again, so a hold that lands in between is caught (Q15).
+  - Deleting is allowed only if the room was never part of any reservation (A-25); otherwise the moderator deactivates it.
+- **The shared availability function** (`availability.service.ts`, contract §2): `findFreeRooms(hotelId, checkIn, checkOut)`.
+  - A room is free when the room and hotel are active, one availability range covers every night, and no night is booked, blocked or held by an unexpired hold.
+  - Search, available rooms and itinerary hotels all use it. It is exported for Member 6.
+- **Search** (`hotel-search.service.ts`, `GET /api/hotels/search`, HTL-11 and HTL-12), public:
+  1. Find the active hotels in the city, or in the country's cities.
+  2. Leave out cities where check-in is already in the past in that city's time zone (A-02).
+  3. Load all their free rooms with one query.
+  4. Keep a hotel if its N largest free rooms together fit the guests (A-26).
+  5. Its price is the cheapest "qualifying" room (A-504).
+  6. Apply the price and rating filters, sort by price or rating, and paginate.
+- **Available rooms** (`GET /api/hotels/:id/rooms/available`, HTL-15, and `GET /api/hotels/:id?checkIn&checkOut`, HTL-02): every free room, cheapest first, with the total for the stay. These are the `roomId`s the guest sends to Member 6's `POST /api/hotel-bookings`.
+- **Itinerary hotels** (`GET /api/itineraries/:id/hotels?group=N`, ITN-25):
+  - The owner picks a city group of their itinerary. Groups come from Member 7's `buildCityGroups`, so they are exactly the groups the itinerary page shows.
+  - Check-in is the group's first day and check-out the day after its last day. The same search then runs for that city.
+- **Reviews** (`reviews.service.ts`, `reviews.controller.ts`, HTL-23 and HTL-24):
+  - The owner of a Completed reservation posts one rating (1-5) and optional text (≤ 1000 characters) with `POST /api/hotel-bookings/:id/review`. They can edit it (`PATCH /api/reviews/:id`) or delete it (`DELETE /api/reviews/:id`).
+  - Each change recalculates the hotel's `ratingAvg` and `ratingCount` in the same transaction.
+  - `GET /api/hotels/:id/reviews` is public. It shows the average, the count and the reviews, newest first and paginated. The hotel page shows the 5 newest.
+- **Review moderation** (`review-moderation.ts`, GEN-10): the REVIEW handler for Member 8's report, hide and delete system.
+  - Hiding or deleting a review recalculates the rating, because hidden reviews don't count (A-49).
+  - Hidden reviews are shown only to their author and admins.
+- **Hotel page** (`GET /api/hotels/:id`): public. It shows the profile, photos, amenities, policies, average rating and rooms.
+  - A hotel deactivated by an admin (ACC-15) is a 404 for the public. Admins and its moderator still see it (A-500).
+- **Who uses this module:**
+  - Member 2 calls `HotelsService.setActive()` to deactivate and reactivate hotels.
+  - Member 6 reads the Hotel, Room and RoomNight models to hold, pay for and cancel reservations.
+
+## Key design decisions
+1. **Access is checked on the server, with the shared guards.**
+   - `@Roles(Role.HOTEL_MODERATOR)` checks the role.
+   - `@AssignedProvider(ProviderType.HOTEL)` checks that the `:id` in the URL is the moderator's own hotel. Otherwise the answer is 403 `PROVIDER_NOT_ASSIGNED`.
+   - Admins create hotels but don't edit them (A-501), like airlines.
+2. **Photos are embedded and the 5-photo limit is atomic.** The photo is added with one conditional update: "push only if `images[4]` doesn't exist yet". Two parallel uploads can never make a 6th photo; the test fires 6 uploads at once on a hotel with 3 photos and exactly 2 succeed. A rejected upload deletes its file, so nothing is left on disk.
+3. **Rooms are a separate collection.** Rooms are created, edited, deactivated and booked on their own, and reservations point at them by id. Uniqueness of the room name is a database unique index on (hotelId, name), so it also holds under concurrency (409 `ROOM_NAME_TAKEN`).
+4. **Price edits don't touch reservations.** A reservation stores the price per night it was made at. The test makes a hold at $100, changes the price to $300, and checks that the booking still says $100 × 2 nights = $200.
+5. **No module cycle.** AccountsModule, PaymentsModule and HotelBookingsModule import HotelsModule, so HotelsModule never imports them back. City and Country are registered here with `forFeature` and only read.
+6. **One night = one document, and the database guarantees no double claim (A-45).**
+   - `room_nights` has a unique index on (roomId, date). A block inserts all its nights in one transaction.
+   - If any night is already held, booked or blocked, the insert hits a duplicate key, the whole block rolls back and the answer is 409 `DATES_NOT_FREE`.
+   - The same index decides races between a block and a guest's hold: tests send a block and two holds for the same night at once, and exactly one wins.
+7. **Range edits use an optimistic version check.** The new list of ranges is saved only if the room's version hasn't changed since it was read; otherwise it is re-checked against the new list. Three parallel overlapping ranges therefore end with exactly one saved. Deactivating a room uses the same version check (Q15).
+8. **Expired holds don't count.** A HELD night whose `expiresAt` has passed is free for blocking, removing availability, deactivating and the status view, even before Member 6's expiry job deletes it.
+9. **Search is computed, not stored.** Availability changes every time someone books or blocks, so search works it out per request: one query for the hotels, one for their rooms, and one `distinct` on `room_nights` for the taken rooms. Price and rating sorting and pagination then happen in memory, because the price depends on the guests and dates.
+10. **One rule for search and booking.** Search uses the same free-room rule as `findFreeRooms`. Because touching ranges are merged (A-502), "one range covers the stay" means the same thing here and in Member 6's hold. A hotel that search shows can therefore be booked.
+11. **The rating can't go stale under concurrency.** The average is recalculated from the reviews in the same transaction that changes a review, and that update always increments the hotel's version. Two transactions changing reviews of the same hotel therefore write-conflict, and MongoDB retries the later one, which then sees both reviews. The test sends 6 reviews at once and gets exactly count 6 with the right average. One review per reservation is a unique index, so 5 parallel reviews of one stay give exactly 1 success.
+12. **The moderation handler registers itself without a module cycle.** ModerationModule → AccountsModule → HotelsModule already exists, so HotelsModule can't import ModerationModule. The handler gets the registry once at startup with `ModuleRef.get(ModerationRegistry, { strict: false })`. Member 8's two tests that expected reviews to be "not available yet" (501) were changed to expect 404 for a missing review, with Member 8's approval.
+13. **Malformed ids are 400, not 500.** Route params are validated with `@IsMongoId()` DTOs.
+14. **An action and its audit entry are saved together.** Creating a hotel, deactivating, reactivating or deleting a room, and blocking or unblocking dates each write their audit entry (GEN-07) inside the same transaction as the change. If the audit write fails, the change is rolled back, and a refused request (409 or 404) leaves no entry (Q16).
+
+## Likely TA questions
+**Q1. How do you stop a hotel moderator from editing another hotel?**
+Every write endpoint has `@Roles(HOTEL_MODERATOR)` and `@AssignedProvider(HOTEL)`. The guard compares the hotel id in the URL with the hotel saved on the moderator's account (`moderatorAssignment.providerId`). If they differ, the answer is 403 `PROVIDER_NOT_ASSIGNED`. Rooms are always looked up with both `_id` and `hotelId`, so a moderator can't reach another hotel's room through their own hotel's URL (404).
+
+**Q2. How is "at most 5 photos" enforced, even with two uploads at the same time?**
+The upload is saved with `findOneAndUpdate({ _id, 'images.4': { $exists: false } }, { $push: ... })`. MongoDB applies that update atomically, so it only succeeds while there are fewer than 5 photos. If it fails, the uploaded file is deleted and the answer is 409 `IMAGE_LIMIT_REACHED`. A test fires 6 parallel uploads at a hotel with 3 photos: exactly 2 succeed and the hotel ends with 5.
+
+**Q3. If the moderator changes the room price, what happens to existing bookings?**
+Nothing. Each reservation copies the room's price per night (and the hotel's policies) when it is created. Totals and refunds use that copy. The e2e test proves it.
+
+**Q4. How do the cancellation tiers work?**
+Each tier is "N days before check-in → P% refund", with N a whole number ≥ 0 used only once and P from 0 to 100. When a guest cancels, the refund uses the tier with the highest N that is still ≤ the days left before check-in; if none applies, the refund is 0% (same rule as FLT-09, A-22). Tiers are stored highest N first. An empty list means no refund.
+
+**Q5. Why validate city and country against the reference data?**
+Search filters hotels by city or country, and the hotel's "today" comes from its city's time zone (A-02). A free-text city would break both. So `cityId` must be a seeded city, `countryCode` a seeded country, and the city must be in that country (400 `INVALID_LOCATION`).
+
+**Q6. What happens to a hotel that an admin deactivates?**
+Member 2's endpoint calls `HotelsService.setActive(id, false)`. The public hotel page then answers 404 and search leaves the hotel out. Its moderator and admins can still open it, and existing confirmed bookings stay valid.
+
+**Q7. How do you make sure a block never overlaps a reservation, even if a guest books at the same moment?**
+Held, booked and blocked nights all live in `room_nights`, one document per room per night, with a unique index on (roomId, date). A block inserts its nights in a transaction. If a guest already holds one of them, the duplicate key error rolls back the whole block (409). If both happen at the same moment, the database lets exactly one of them insert that night. The test fires a block and two holds together and checks that exactly one succeeds and the night has exactly one document.
+
+**Q8. Why can a room with an expired booking not be deleted?**
+HTL-06 says delete only rooms that were "never reserved". We read that as any reservation in any state, including expired or cancelled ones (A-25). Bookings keep a reference to the room for their history and receipts, so deleting the room would break them. The moderator deactivates it instead, which hides it from search but keeps the history.
+
+**Q9. How does search decide that a hotel fits 5 guests in 2 rooms?**
+It takes the hotel's free rooms for the whole stay and sorts them by max occupancy. It adds up the 2 largest; if that is at least 5, the hotel is listed (A-26). For example, rooms for 4 and 2 fit (6 ≥ 5), but three rooms for 1 never fit 3 guests in 2 rooms. The price shown is the cheapest room that can be part of such a combination, so a single room too small for anyone in the party is not advertised as the price.
+
+**Q10. How do you handle "check-in can't be in the past" with time zones?**
+"Today" is taken in the hotel city's IANA time zone, from the seeded reference data (A-02). Searching a city where it is already tomorrow, with today's date somewhere else, gives 400 `CHECK_IN_IN_PAST`. In a country search, only the cities where the date is still valid are searched. A test uses two cities 25 hours apart (Kiritimati and Pago Pago) to prove it.
+
+**Q11. How does the itinerary hotel search reuse hotel search?**
+It loads the owner's itinerary (anyone else gets 404) and builds the city groups with Member 7's own function. It takes group N's city and dates: check-in is the first day, check-out the day after the last. It then calls the same private search method as `GET /api/hotels/search`, so filters, sorting and pagination behave the same way.
+
+**Q12. Who can review a hotel, and how do you stop two reviews for one stay?**
+Only a traveller whose reservation is Completed (Member 6 marks it after check-out) can review it. Anything else is 409, and someone else's reservation is 404. There is a unique index on `bookingId` in `reviews`, so a second review fails with 409 `REVIEW_ALREADY_EXISTS` even if two requests arrive at the same time (tested with 5 in parallel).
+
+**Q13. How is the average rating kept correct?**
+It is never adjusted by adding or subtracting. Every create, edit, delete, hide or unhide recalculates it with an aggregation over the hotel's visible reviews, inside the same transaction, and stores it on the hotel together with the count. Hidden reviews are excluded (A-49). Concurrent changes to one hotel are serialized by a version bump on the hotel document.
+
+**Q14. What happens when an admin hides a review?**
+Member 8's endpoint calls my handler. It flips `isHidden` with a conditional update, so of two admins acting at once exactly one "changes" it, and it recalculates the rating in the same transaction. The review disappears from the public list and the average. Its author and admins still see it, marked `isHidden: true`.
+
+**Q15. What if a guest holds a room at the same moment the moderator deactivates it?**
+Deactivating first checks that no upcoming night is held or booked, then saves `isActive: false`. A hold could slip in between those two steps, so the save is conditional: it only matches if the room's version (`__v`) is still the one read before the check, and it bumps the version. Member 6's hold bumps the same version inside its transaction. If the hold lands first, my save matches nothing, so I check again, find the hold and answer 409 `ROOM_HAS_RESERVATIONS`. If my save lands first, the hold's conditional write fails because the room is no longer active. A test forces a hold into that gap and expects the 409; a second one changes only the version and expects the deactivation to retry and succeed.
+
+**Q16. Which hotel actions are in the audit log, and what if writing the entry fails?**
+Six actions, with the names from A-33: `HOTEL_CREATED` (by the admin, target `HOTEL`, the name in `details`), and, by the hotel moderator, `ROOM_DEACTIVATED`, `ROOM_REACTIVATED`, `ROOM_DELETED`, `ROOM_DATES_BLOCKED` and `ROOM_DATES_UNBLOCKED` (target `ROOM`, with the `hotelId`, and for blocks the `blockId`, dates and number of nights in `details`). Each entry is written with Member 1's `AuditLogService` in the same transaction as the action, like Member 3's flight cancellation. So if the audit write fails, the whole action is rolled back and the API answers 500; nothing changes without a record. Deactivating a room that is already inactive, or reactivating one that is already active, changes nothing, so it writes no entry. A test checks each entry, that refused requests write none, and that a failing audit write rolls the action back.

@@ -1,1 +1,134 @@
-# Travel-Booking-Platform
+# Travel Planning & Booking Platform
+
+GIU Software Project I, Winter 2026, built by a team of 8.
+**Milestone 1** (due 20 Nov 2026) is the NestJS backend and REST API on MongoDB Atlas, graded through Swagger UI.
+
+| | |
+|---|---|
+| Stack | NestJS 12, TypeScript 6, MongoDB Atlas + Mongoose 9, Swagger, Jest + supertest + mongodb-memory-server, Stripe (test mode), FXRatesAPI |
+| API | `http://localhost:3000/api` |
+| **Swagger UI** | **`http://localhost:3000/api/docs`** (JSON: `/api/docs-json`) |
+| Rules for contributors | [CLAUDE.md](CLAUDE.md) and the work plan [docs/team-work-plan.pdf](docs/team-work-plan.pdf) |
+
+## 1. Prerequisites
+- **Node.js 26** (everyone uses the same version) and npm.
+- **Git** and the **GitHub CLI**: `winget install --id GitHub.cli`, then `gh auth login`.
+- Members 4 and 6 also need the **Stripe CLI** to test webhooks.
+
+## 2. Setup
+```bash
+git clone <repo-url>
+cd Travel-Booking-Platform
+git checkout develop && git pull
+cd backend
+cp .env.example .env       # then fill in the values the Team Leader sends you privately
+npm install
+```
+
+## 3. Environment variables (`backend/.env`)
+`.env` is git-ignored. Never commit it or paste its values anywhere (Git, chat, AI tools). The names are listed in `backend/.env.example` and the root `.env.example`.
+
+| Variable | Required | Who provides it |
+|---|---|---|
+| `MONGODB_URI` | **yes** | Team Leader, privately (the shared Atlas cluster) |
+| `MONGODB_DB_NAME` | no (default `travel_booking`) | fixed |
+| `NODE_ENV` | no (default `development`) | `production` makes cookies Secure |
+| `PORT` | no (default `3000`) | |
+| `CORS_ORIGINS` | no (default `http://localhost:3001`) | the Milestone 2 frontend origin(s), comma-separated |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | yes | Distinct secrets of at least 32 bytes, supplied privately by the Team Leader |
+| `STRIPE_SECRET_KEY` | for payments (Member 6) | Member 6's Stripe **test** account (`sk_test_...`), privately |
+| `STRIPE_WEBHOOK_SECRET` | for payments (Members 4, 6) | printed by **your own** `stripe listen` (`whsec_...`) |
+| `FXRATES_API_KEY`, `FXRATES_API_BASE_URL` | for exchange rates (Member 7's budget summary) | Team Leader, privately |
+| `UPLOAD_DIR` | no (default `uploads`, i.e. `backend/uploads/`, git-ignored) | where uploaded images are stored; served at `/uploads/<file>` |
+| `SEED_PASSWORD` | only for `npm run seed` | Team Leader only |
+
+The app checks these variables at startup and stops with a clear message naming any that are missing (it never prints their values).
+
+## 4. Run
+```bash
+cd backend
+npm run start:dev          # watch mode
+# open http://localhost:3000/api/docs
+```
+- Production build: `npm run build`, then `npm run start:prod`.
+- Format your code before committing: `npm run format`.
+
+## 5. Tests (never touch Atlas)
+```bash
+cd backend
+npm test                   # everything
+npm run test:e2e           # API tests (test/e2e/*.e2e-spec.ts)
+npm run test:schemas       # data-model indexes, rules and concurrency guards
+npm run typecheck
+```
+- Tests run on an **in-memory MongoDB replica set** (transactions work) and ignore `backend/.env`.
+- The first run downloads a MongoDB binary.
+- Copy `backend/test/e2e/reference-data.e2e-spec.ts` for your module's tests. `createTestApp({ fakeAuth: true })` overrides authentication only for isolated module tests (`backend/test/e2e/notifications.e2e-spec.ts`); `notifications-auth.e2e-spec.ts` shows the same endpoints behind the real guard. Use one `createTestApp()` per test file.
+- `backend/test/e2e/robustness.e2e-spec.ts` sends malformed IDs, queries and bodies to every route in Swagger as every role and fails if any answers 500. It covers new endpoints automatically.
+- Tests never call FXRatesAPI. The Team Leader can check the real API once with `npm run fx:check` (it prints rates, never the key, and writes nothing).
+
+## 6. Seeding: Team Leader only
+The Atlas database is shared by all 8 members. **Only the Team Leader runs the seed.** Nobody drops or deletes collections or writes test data to Atlas.
+```bash
+cd backend
+npm run seed -- --confirm=travel_booking
+```
+- The seed refuses to run without `--confirm=<database name>` (it must match `MONGODB_DB_NAME`) and a valid `SEED_PASSWORD`.
+- It never deletes anything. It is safe to rerun:
+  - the reference data is refreshed from the official file (`$set`), so new official rows are added and official values win
+  - demo documents are only inserted when missing (`$setOnInsert`), so a rerun only adds missing flight days and extends room availability
+- It loads:
+  - the official reference datasets with their **original IDs**: 8 countries, 8 cities, 8 airports (each with its official IANA `time_zone`), 8 attractions, plus the 7 supported currencies. Each city takes its airport's time zone.
+  - 2 admins
+  - 3 fictional airlines and 4 fictional hotels, each with one moderator
+  - 3 demo users
+  - rooms bookable for the next 180 days
+  - daily flights for the next 60 days on 21 routes, including Frankfurt (SPX401 CAI→FRA, SPX402 FRA→CAI)
+- Demo accounts (all use `SEED_PASSWORD`):
+
+  | Role | Emails |
+  |---|---|
+  | Admins | `admin1@travel.test`, `admin2@travel.test` |
+  | Airline moderators | `mod.spx@travel.test` (Sphinx Air), `mod.fga@travel.test` (Falcon Gulf Airways), `mod.asw@travel.test` (Atlas Skyways) |
+  | Hotel moderators | `mod.nile-garden@travel.test`, `mod.palm-creek@travel.test`, `mod.rue-lumiere@travel.test`, `mod.thames-corner@travel.test` |
+  | Users | `user1@travel.test`, `user2@travel.test`, `user3@travel.test` |
+
+## 7. Project map
+| Folder (`backend/src/`) | Owner | Area |
+|---|---|---|
+| `common/`, `config/`, `database/`, `seed/`, `reference-data/`, `notifications/`, `audit/`, `exchange-rates/`, `uploads/` | Member 1 | Foundation, shared services, reference data |
+| `accounts/` | Member 2 | Auth, sessions, profile, guards, admin accounts and providers |
+| `flights/` | Member 3 | Airlines, airports, flights, cabins, policies, search |
+| `flight-bookings/` | Member 4 | Seat holds, flight bookings, e-tickets |
+| `hotels/` | Member 5 | Hotels, rooms, availability, search, reviews |
+| `hotel-bookings/`, `payments/` | Member 6 | Hotel bookings, policies, Stripe payments, refunds |
+| `itineraries/` | Member 7 | Itineraries, days, budgets, FX summary, public itineraries |
+| `blog/`, `moderation/` | Member 8 | Posts, comments, likes, reports, admin moderation |
+
+Each folder has a README naming its owner, requirement IDs and endpoints.
+
+## 8. Documentation
+| Document | What it is |
+|---|---|
+| [docs/requirements/traceability.md](docs/requirements/traceability.md) | Every Excel requirement ID with its owner, endpoints and status |
+| [docs/requirements/requirements.md](docs/requirements/requirements.md) | The full Excel text (generated) |
+| [docs/requirements/assumptions.md](docs/requirements/assumptions.md) | Every interpretation (A-01…) |
+| [docs/data-model.md](docs/data-model.md) | All entities, embed vs reference, indexes |
+| [docs/api/evaluation-demo.md](docs/api/evaluation-demo.md) | **The Swagger walkthrough for the evaluation**: every module, in order, with example bodies |
+| [docs/contracts/](docs/contracts/) | Agreements between modules, plus [api-conventions.md](docs/contracts/api-conventions.md) and [shared-services.md](docs/contracts/shared-services.md) (audit, notifications, uploads, exchange rates) |
+| `docs/explanations/` | How each module works and what a TA may ask |
+| `docs/ai-logs/` | Each member's AI prompt log (combined into `AI_PROMPTS.txt` before submission by `python scripts/combine_ai_logs.py`) |
+
+## 9. Git workflow
+- `main` is for releases only. `develop` is for integration.
+- Branch from the latest `develop` as `feature/<REQ-ID>-<description>`.
+- Use Conventional Commits with requirement IDs, e.g. `feat(flights): FLT-22 add seat hold with expiry`.
+- Open a PR to `develop`; the Team Leader reviews and merges.
+- Line endings are LF for everyone (`.gitattributes`).
+
+## 10. Release (Team Leader)
+1. Every mandatory row in [traceability.md](docs/requirements/traceability.md) is Done (or Milestone 2 for UI-only IDs).
+2. `cd backend && npm ci && npm run typecheck && npm run build && npm test`: all green.
+3. `python scripts/combine_ai_logs.py --check` reports nothing, then `python scripts/combine_ai_logs.py` writes `AI_PROMPTS.txt`.
+4. Reseed Atlas (section 6) and walk through [docs/api/evaluation-demo.md](docs/api/evaluation-demo.md) in Swagger.
+5. Merge `develop` into `main` and tag `milestone-1`.

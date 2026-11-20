@@ -1,0 +1,165 @@
+================================================
+Date: 2026-10-31
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (plan mode)
+Related Requirement: FLT-12, FLT-19, FLT-22
+
+Prompt:
+Read CLAUDE.md, docs/team-work-plan.pdf, docs/requirements/traceability.md, docs/requirements/assumptions.md, docs/data-model.md and docs/contracts/cabin-inventory.md. I am Mohamed Nasr, Member 4 (Flight booking). My scope is exactly the Member 4 section of the work plan and my rows in traceability.md. Work only inside my module folder. List my mandatory requirements with acceptance criteria, ask me about anything unclear, show 2 seat-hold approaches with trade-offs, and wait for my OK before coding.
+
+How the output was used:
+I used this to get a plan before any code. I checked the plan against my own list: atomic hold, round trip in one transaction, infants take no seat, 10 minute pending payment, expiry job, only scheduled flights of active airlines, stay inside my module, and the 20 parallel / 5 seat test. For its questions I picked the separate hold + details flow (matches A-20 and booking-states.md), member4_only so I don't touch other people's files, and using the draft contracts for now. I picked the transaction approach because then a round trip either works fully or not at all. I also asked it to add the airline-active check, small PRs, no new packages and only staging my own files. I did not pick autopilot because I wanted to read every change.
+================================================
+Date: 2026-10-31
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI
+Related Requirement: FLT-12, FLT-19, FLT-26, GEN-11
+
+Prompt:
+Create branch feature/FLT-12-passenger-rules-pricing from develop. Work only on the parts that don't depend on Member 3 or Member 6: DTOs and validation, passenger-type and age rules (A-21), fare and baggage totals (A-42), booking list grouping (A-36), refund calculation from policy tiers, and state-transition helpers using canTransition, with unit tests. Do not write seat counters or fake payments. Commit each step separately.
+
+How the output was used:
+I used this because Member 3 and 6 haven't merged their parts yet, so I couldn't build the hold. I kept the DTOs, the rules, the tests and the contract names file. I did NOT accept the first pricing test because it said 990, but by FLT-12 it should be 945 (450 adult + 450 child + 45 infant) and 975 with the bag, so I made it fix that. I also didn't accept the DOB test because it was failing for the wrong reason (there was no adult in it), so I made it add one. I asked for the DTO tests to check the exact fields and use fake names. It didn't write any seat counters or payment stuff.
+================================================
+
+================================================
+Date: 2026-11-02
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI
+Related Requirement: FLT-21, FLT-25, GEN-05, A-36, A-400, A-401, A-402
+
+Prompt:
+Implement the Member 4 flight-bookings Mongoose/module read slice on a new feature branch from the current passenger-rules branch. Add owner-only GET /api/flight-bookings and GET /api/flight-bookings/:id, reuse rules.ts and existing DTOs, add Swagger decorators and mongodb-memory-server tests, then update the related assumptions, traceability and explanation documentation.
+How the output was used:
+I reviewed and accepted the implementation on feature/FLT-25-flight-booking-list. It added the owner-scoped service and controller, response DTOs, authentication extraction, grouped/paginated list behavior, owner-safe detail projection, and an in-memory e2e suite. The build passed and the targeted flight-bookings tests passed; the generated test artifacts were removed before committing.
+================================================
+Date: 2026-11-06
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI
+Related Requirement: FLT-12, A-42, A-58, A-59, A-60
+
+Prompt:
+I'm Member 4. Team Leader requested changes on PR #6 (branch feature/FLT-12-passenger-rules-pricing). Please plan the fixes for the 3 blockers below. Stay on that branch and do not touch the feature/FLT-25 branch. Only change backend/src/flight-bookings/ and my own docs. No new packages. Do not push or commit until I approve.
+
+1. Sync: merge origin/develop into this branch. In docs/requirements/assumptions.md keep every entry already on develop (A-54 Exchange-rate details, A-55 Stored image files, A-56 reserved for another PR, A-57 official update). Move my three entries to the end of the file, after A-57, and renumber them: cabin inventory adapter -> A-58, payment adapter -> A-59, extra bags once per booking -> A-60. Then search the whole repo for any reference to my old numbers (A-54, A-55, A-56) in my code and docs and update only the ones that mean my entries. Verify each A-number heading appears exactly once.
+
+2. Rounding (A-42): in backend/src/flight-bookings/rules.ts, calculateFlightPricing must use roundMoney(segment.unitFare * 0.1) for each infant on each segment instead of rounding only the grand total. Use the existing shared roundMoney helper. Add a test in rules.spec.ts first and show me it fails before the fix: one segment at 33.33, 2 adults and 2 infants, expecting fareTotal 73.32 (66.66 + 3.33 + 3.33). Do not change the expected value to make the test pass.
+
+3. AI log (docs/ai-logs/mohamed-nasr.txt): do NOT decide this one yourself. Show me the first entry's [CONFIRM: ...] line and ask me whether I really gave those instructions. Then, according to my answer, either remove only the marker or delete the sentence. Also fix the second entry's closing line from "47 =" to "48 =". Do not add any prompts or claims that did not happen.
+
+After the plan, run npm test -- src/flight-bookings and npx tsc --noEmit, and show me the git diff --stat before any commit. Use two commits: one for the rounding code and test, one for the docs.
+
+How the output was used:
+The per-infant rounding regression test was added first and initially failed with 73.33, then the implementation was fixed using the shared roundMoney helper and the test passed at 73.32. The Member 4 assumption entries were moved after A-57 and renumbered A-58, A-59 and A-60. I was asked whether I really gave the instructions in the [CONFIRM: ...] line and answered yes, so only the marker was removed. The second entry's closing separator was corrected from 47 equals signs to 48. An A-56 placeholder was added during that round and is now being removed because develop supplies the real A-56 entry. The prompt was drafted with help from Claude (claude.ai) and I pasted it into Copilot.
+
+================================================
+Date: 2026-11-06
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (plan mode)
+Related Requirement: FLT-21, FLT-25, A-400, A-401, A-402
+Prompt:
+(1) Sync prompt: the exact prompt was not saved. In my own words, I asked Copilot to merge the latest develop into this branch after PR #6 was merged, renumber my PR 2 assumptions, and update the FLT-25 traceability entry.
+(2) Fixes for Team Leader's review of PR #9. This is a summary, not word for word. I told Copilot to stay on this branch and not commit or push until I approved, and gave it 5 tasks: renumber A-61..A-63 to A-400..A-402 and update the citations; make the status filter accept only EXPIRED, adding the failing e2e test first; set FLT-21 and FLT-25 to In progress; fix the AI log separators and requirement numbers and add this entry without inventing prompts; add TA questions to the explanation doc.
+How the output was used:
+The status test failed first (CONFIRMED returned 200), then the DTO was fixed. The assumptions were renumbered, traceability set to In progress, and the explanation doc got TA questions. The prompts were drafted with help from Claude (claude.ai) and I pasted them into Copilot.
+================================================
+Date: 2026-11-10
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (plan mode)
+Related Requirement: FLT-22, FLT-12, GEN-11, A-403 to A-407
+Prompt:
+(Short version, not word for word. The real prompt was long.)
+I asked Copilot to plan the seat hold endpoint (POST /api/flight-bookings/hold) and the expiry. I told it to hold seats only through Member 3's CabinInventoryService, put both legs of a round trip and the booking in one transaction, make an expired hold release its seats, and write the tests first (20 parallel holds on 5 seats should give exactly 5). Plan only, no commit or push, and ask me before choosing assumptions from A-403.
+How the output was used:
+I read the plan and answered its assumption questions (A-403 to A-407). I added two things to the answers: the expiry has to be one atomic update so only one caller releases the seats, and the hold price is only preliminary because bags come later. Things I sent back: the first test file (the helper read models from globalThis and used random airline codes), the DTO file twice (a class was used before it was defined), the plan to delete and recreate the service file, and the assertPayable test (it only checked the expired case). The tests were written first and failed first. After the implementation the unit tests, the hold e2e tests, typecheck and build passed. The payment endpoint test waits for Member 6's adapter. The prompts were drafted with help from Claude (claude.ai) and I pasted them into Copilot.
+================================================
+Date: 2026-11-11
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (interactive mode)
+Related Requirement: FLT-19, FLT-21, A-408 to A-410
+Prompt:
+I asked Copilot to implement passenger details for a held flight booking, including validation, baggage pricing, ownership, expiry handling, tests, and documentation. I told it not to commit, not to edit the AI log, and to stay within my module scope.
+How the output was used:
+Copilot added the passenger-details endpoint, DTO validation, rules, pricing updates, tests, and documentation. I asked Claude (the chat) to review each Copilot approval prompt. I caught the missing fullName/documentNumber in addPassengers, the race with the expiry job, the 201 versus 200 response status, and the misplaced validatePassengerDetails function in rules.ts. The unit tests, e2e tests, full test suite, typecheck, build, formatting, and scope checks passed. The prompts and review notes were drafted with help from Claude (claude.ai) and I pasted them into Copilot.
+================================================
+Date: 2026-11-11
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (interactive mode)
+Related Requirement: GEN-11, FLT-19, A-411
+Prompt:
+I asked Copilot to finish the confirmed-to-completed flight-booking job, add the tests and documentation, add payability tests for confirmed and cancelled bookings, and run a break-it check without committing. I told it to preserve the uncommitted service file with an external backup, restore it from that backup, and run the full validation checks.
+How the output was used:
+Copilot added the completion service method, ten-minute job, e2e tests, A-411, and traceability/explanation updates. The break-it check removed the CONFIRMED filter temporarily; the non-confirmed-state and idempotence tests failed as expected, then the original file was restored with the same SHA256 and all completion tests passed. It also added the two BOOKING_NOT_PAYABLE unit cases. The full suite passed with 27 suites and 308 tests, along with typecheck, build, forbidden-write and duplicate-assumption checks. No commit or push was made.
+================================================
+Date: 2026-11-11
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (interactive mode)
+Related Requirement: FLT-22, FLT-19, A-412, A-413
+Prompt:
+I asked Copilot to add Member 2's role guards and CurrentUser pattern to the flight-booking endpoints, expire stale holds when passenger details are used, and then implement Mazen's round-trip sanity and mixed-airline review items. I told it not to commit, not to edit shared or Member 2/3 files, and to run the requested tests and checks.
+How the output was used:
+Copilot added USER role protection, moderator/admin 403 tests, stale-hold expiry assertions, round-trip validation for timing, reverse route and same-flight cases, mixed-airline baggage pricing coverage, A-412/A-413, and the explanation updates. I corrected the round-trip fixtures so valid return legs use the reverse route and depart after outbound arrival. The full suite passed with 27 suites and 317 tests, plus typecheck and build. No commit or push was made.
+================================================
+
+================================================
+Date: 2026-11-12
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (interactive mode)
+Related Requirement: FLT-19, FLT-21, A-408
+
+Prompt:
+Short version, not word for word: Mazen's review of my PR found that the passenger-details endpoint did not match the agreed path (POST /api/flight-bookings). The /:id/passengers path came from advice by Claude (the chat) and my earlier plan. I asked Copilot to move it to POST /api/flight-bookings with bookingId in the body, update tests and docs, and fix the separator lines.
+
+How the output was used:
+Copilot moved the endpoint, updated the tests and docs, and fixed the separator lines. Tests, typecheck and build passed. No commit was made.
+================================================
+
+================================================
+Date: 2026-11-12
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (interactive mode)
+Related Requirement: FLT-29, GEN-06, A-414, A-415, A-416
+Prompt:
+Implement the Member 4 flight-booking moderator views and booking local-time fields on feature/FLT-29-moderator-bookings. Use the exact FLT-29 routes, enforce assigned-airline moderator access, exclude documentNumber and date of birth from the CSV, include Confirmed, Completed and Cancelled bookings only, preserve UTC fields, return null local fields with warnings for invalid airport time zones, update the explanation, assumptions and approved traceability rows, and do not commit.
+
+How the output was used:
+Copilot added the separate moderator controller, paginated booking view, CSV export with escaping and formula-injection protection, local departure and arrival fields, authorization and validation tests, Swagger schema assertions, A-414 through A-416, explanation and traceability updates. The focused and full test suites passed (343 tests before the final Swagger-only check), followed by typecheck and build. No commit was made.
+================================================
+
+================================================
+Date: 2026-11-12
+Student: Mohamed Nasr
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-29, GEN-06, A-414, A-415, A-416
+Prompt:
+I asked Claude to review the FLT-29 moderator-booking and GEN-06 local-time work against the requirements, contracts, assumptions and Member 4 scope, and to help check the implementation decisions, documentation wording and test coverage before the Copilot changes were finalized.
+
+How the output was used:
+I used Claude's review to refine the implementation and documentation decisions: the exact moderator routes, assigned-airline authorization, inclusion of Confirmed/Completed/Cancelled bookings, exclusion of document numbers and date of birth from the CSV, local-time fallback behavior, Swagger assertions, assumptions A-414 to A-416, and traceability wording. I reviewed the resulting changes and ran the focused and full tests, typecheck and build.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI
+Related Requirement: FLT-29, GEN-06, A-414, A-415, A-416
+Prompt:
+Resolve the merge conflict in docs/requirements/assumptions.md after merging origin/develop into feature/FLT-29-moderator-bookings. Keep develop's A-800 to A-805 entries and my A-414 to A-416 entries, check for duplicate numbers and conflict markers, preserve only my FLT-29 and GEN-06 traceability changes, finish the merge with the default merge message, run tests, typecheck and build, and push if all checks pass.
+
+How the output was used:
+The merge conflict was resolved by keeping both members' assumption entries in the requested order with blank lines and no duplicate numbers. The traceability check preserved only my FLT-29 and GEN-06 row changes. The merge commit b2108fd was created with the default merge message and the Copilot co-author trailer. The full suite passed with 32 suites and 398 tests, typecheck and build passed, and the branch was pushed.
+================================================
+
+================================================
+Date: 2026-11-16
+Student: Mohamed Nasr
+Tool: Codex
+Related Requirement: FLT-06, FLT-23, FLT-26, GEN-06, GEN-11, A-37, A-417
+Prompt:
+Complete the remaining Member 4 flight-booking requirements on the current branch. Review the project guidance, work plan, traceability, assumptions, contracts and existing implementation before making changes. Implement FLT-23 e-ticket generation, FLT-26 cancellation with a refund preview and explicit confirmation, and the Member 4 provider-cancellation hook needed for FLT-06. Follow the agreed module boundaries and payment contracts, add focused tests, and update the relevant explanations, traceability, assumptions and AI log.
+
+How the output was used:
+I reviewed and applied the changes to complete the remaining Member 4 booking flows. The work adds an owner-only PDF e-ticket with local and UTC flight times, and a two-step FLT-26 cancellation flow that checks the confirmed refund quote before changing the booking, releasing seats or creating a refund. It also adds the Member 4 FLT-06 integration hook for Member 3 to expire pending holds and cancel confirmed bookings with a full provider refund; Member 3's endpoint still needs to call this hook.
+
+I added unit and e2e coverage, updated assumptions A-37 and A-417, traceability, the module README and explanation, and this log. All 10 flight-booking-related test suites (99 tests), typecheck and build passed. The e2e tests used no Stripe credentials, so they covered refund-record creation and missing-key handling without making a live Stripe request.
+================================================

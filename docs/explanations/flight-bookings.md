@@ -1,0 +1,422 @@
+# Flight bookings: rules and read endpoints
+
+**Owner:** Mohamed Nasr, Member 4
+
+This document explains the flight-booking rules implemented in
+`backend/src/flight-bookings/`. Seat reservation uses Member 3's atomic
+`CabinInventoryService`. Member 6's verified payment webhook confirms bookings and exposes
+the refund hooks used by Member 4's cancellation flow.
+
+## Passenger types and age
+
+Each passenger is declared as an adult, child, or infant. The declaration is checked against
+the passenger's date of birth on the outbound flight's local departure date:
+
+- **Adult:** age 12 or older.
+- **Child:** age 2 through 11.
+- **Infant:** younger than 2.
+
+The booking must contain at least one adult. There cannot be more infants than adults. Adults
+and children occupy seats; infants do not. The passenger counts must match the actual passenger
+types, and a declared type that does not match the date of birth is rejected.
+
+This age calculation is deliberately based on the outbound local date rather than the current
+date. That makes a booking deterministic even if the request is made days before departure,
+and it applies the same passenger type to both legs of a round trip.
+
+## DTO validation
+
+The DTOs validate the request shape before business logic runs:
+
+- Hold requests validate the trip type, flight and cabin MongoDB IDs, passenger counts, and
+  nested segments.
+- Passenger details validate type, full name, ISO date of birth, document number, and optional
+  extra-bag weights.
+- Booking list queries reuse the shared pagination DTO and allow only the documented booking
+  groups: Upcoming, Past, Cancelled, or explicitly requested Expired.
+
+DTO validation catches malformed input. The rule helpers then check relationships that require
+business logic, such as whether a passenger's declared type matches their age.
+
+## Fare and baggage pricing
+
+The server calculates prices; clients do not submit the final total. For every segment:
+
+- Each adult and child pays the segment's cabin fare.
+- Each infant pays 10% of that fare.
+- Extra-bag fees are the number of extra bags multiplied by the airline's extra-bag price,
+  charged once per booking rather than once per segment.
+- All intermediate totals and the final total are rounded to cents with the shared `roundMoney`
+  helper.
+- The currency is USD, matching the platform-wide currency rule.
+
+For example, with two segments priced at `$200` and `$250`, one adult, one child, and one
+infant:
+
+`adult: 200 + 250 = 450`
+
+`child: 200 + 250 = 450`
+
+`infant: 10% × (200 + 250) = 45`
+
+`fare total = 450 + 450 + 45 = 945`
+
+With one `$30` extra-bag fee, the booking total is `$975`.
+
+The current `calculateFlightPricing` helper calculates baggage outside the per-segment fare
+loop, so the same extra bag is not charged again for the return segment.
+
+## Seat holds and preliminary pricing
+
+`POST /api/flight-bookings/hold` is owner-only and accepts the trip type, one or
+two flight/cabin selections, and passenger counts. A one-way request has one
+outbound segment; a round trip has outbound then return. The service reads the
+flight and airline snapshots, requires an active airline and a future Scheduled
+flight, and never writes `Flight.cabins` directly.
+
+The service starts one MongoDB transaction for every hold. It calls
+`CabinInventoryService.hold(flightId, cabinId, adults + children, session)` for
+each segment and creates the `PENDING_PAYMENT` booking with the same session.
+Therefore a failed return-leg hold aborts the outbound hold and the booking
+insert as one operation. Transient transaction conflicts are retried in a
+bounded whole-transaction retry; inventory conflicts remain `409
+NOT_ENOUGH_SEATS`.
+
+The stored price is preliminary because passenger details and baggage arrive at
+the later FLT-19 details step. Hold-time pricing uses the passenger counts and
+zero extra bags, stores USD and `baggageTotal: 0`, and is recomputed from the
+real passengers and bags later. `expiresAt` is `now + HOLD_MINUTES` (10
+minutes), and the airline's cancellation and baggage policies are copied into
+the booking snapshot.
+
+Round-trip holds also validate the segment relationship before starting the
+transaction: the return flight must be different, depart no earlier than the
+outbound arrival, and reverse the outbound route. These checks happen before
+either cabin is held, so invalid round trips leave both inventories unchanged.
+
+If the two legs use different airlines, the outbound airline's snapshot supplies
+the extra-bag price, per-passenger bag-count limit, and cancellation tiers
+(FLT-12(a)). Baggage weight is still checked against every segment cabin's
+stored `maxBagKg`.
+
+## Passenger details and final pre-payment summary
+
+`POST /api/flight-bookings` is owner-only and accepts the booking ID and
+passenger list for an active `PENDING_PAYMENT` hold. The service loads the
+owner-scoped booking and calls `assertPayable()` before validating or writing
+anything, so an expired hold returns `409 HOLD_EXPIRED` and another user's
+booking returns `404 FLIGHT_BOOKING_NOT_FOUND`.
+
+The list length must equal adults plus children plus infants. Passenger type is
+checked against the outbound local departure date, dates of birth after the
+current UTC calendar date are rejected, and today's date is valid. Each
+passenger's extra bags are checked against the airline's per-passenger maximum
+and every segment cabin's `maxBagKg`. Infants remain seat-free.
+
+Passenger details can be submitted again while the hold is payable; a successful
+request replaces the list. Fare totals continue to use the immutable segment
+fare snapshots from the hold. Baggage is charged once per booking, and the
+shared `roundMoney` helper preserves A-42 rounding. The conditional update
+requires the booking to remain `PENDING_PAYMENT` and unexpired, preventing an
+expiry race from saving passenger details after the hold ends.
+
+The response is the owner-facing FLT-21 summary. It includes passengers,
+baggage, pricing, status and flight snapshots, but never returns
+`documentNumber`.
+
+## Booking hold expiry and payability
+
+`expireIfStale()` conditionally updates only an expired
+`PENDING_PAYMENT` booking (`status` plus `expiresAt <= now`) to `EXPIRED`.
+Only the caller that wins that update releases every segment through
+`CabinInventoryService.release(..., session)`, in the same transaction. This
+prevents the scheduled job and an access check from releasing the same seats
+twice. `FlightBookingExpiryJob` scans the indexed stale holds every minute and
+reuses this method.
+
+List and detail access expire stale owner holds before returning them, so an
+expired hold is never presented as live. `assertPayable(booking)` is the
+reusable payment guard for Member 6: an expired or stale pending hold throws
+`409 HOLD_EXPIRED`; an unexpired pending hold is accepted, while other booking
+states are not payable. Cancelling the associated Stripe PaymentIntent on hold
+expiry is waiting on Member 6's payment adapter. The actual payment endpoint
+test remains deferred until that adapter is merged.
+
+## Confirmed booking completion
+
+`FlightBookingCompletionJob` runs every 10 minutes and calls
+`completeFinishedBookings()`. The service uses the denormalized
+`lastArrivalAt` value from the final segment and performs one conditional
+update for bookings whose status is `CONFIRMED` and whose arrival is at or
+before the current UTC time. It validates the
+`CONFIRMED -> COMPLETED` transition with `assertBookingTransition`, sets
+`completedAt`, and returns the number of modified bookings.
+
+The conditional status filter makes repeated runs and multiple application
+instances idempotent. The completion path never calls
+`CabinInventoryService` and never changes flight cabin counters: seats remain
+booked after the flight. A round trip is completed only after its return
+segment's denormalized arrival time has passed. Completion errors are logged by
+the scheduler without stopping future runs, and successful work is logged only
+when at least one booking was completed.
+
+## Booking groups
+
+The grouping helper follows A-36:
+
+- **Upcoming:** an unexpired Pending Payment booking or a Confirmed booking whose first
+  departure is still in the future.
+- **Past:** a Completed booking or a Confirmed booking whose departure has already passed but
+  has not yet been marked Completed by the scheduled job.
+- **Cancelled:** a Cancelled booking.
+- **Expired:** excluded from the default three groups. It can be requested explicitly with `status=EXPIRED`.
+
+This keeps expired holds from appearing as upcoming trips while allowing the user to retrieve
+them when needed.
+
+## Refund tiers
+
+For a user cancellation, the helper calculates whole days remaining using:
+
+`floor((departure UTC - current UTC) / 24 hours)`
+
+It selects the tier with the highest `daysBefore` value that is less than or equal to the
+calculated days. If no tier applies, the refund is 0%. The refund amount is the booking total
+multiplied by the selected percentage and rounded to cents.
+
+For a round trip, the outbound segment's cancellation tier is used for the whole booking
+(FLT-12). Cancellation is rejected once the outbound departure has passed (FLT-26).
+`POST /api/flight-bookings/:id/cancel` first accepts `confirm: false` and returns the quote
+without changing the booking. The confirmation call sends the quoted percent and amount back;
+the service recomputes the quote and returns `409 REFUND_QUOTE_CHANGED` if either value changed.
+This makes the user confirm the same amount that will be charged against the policy snapshot.
+
+After confirmation, one transaction conditionally moves the booking from Confirmed to Cancelled,
+releases every segment's booked seats and creates the refund record through Member 6's payment
+service. The refund is submitted to Stripe after commit. A zero-dollar tier creates no refund
+record. A failed Stripe request leaves the booking cancelled and the refund record marked failed
+for the existing payment support flow.
+
+## E-ticket PDF
+
+`GET /api/flight-bookings/:id/e-ticket` is owner-only and returns a downloadable `application/pdf`
+for Confirmed or Completed bookings. It uses the immutable flight snapshots, the generated booking
+reference, passenger names and types, cabin, seat count, baggage and USD totals. Each segment
+shows both airport-local wall time and the authoritative UTC instant. Passenger document numbers
+are omitted. A Pending Payment, Expired or Cancelled booking receives `409 ETICKET_NOT_AVAILABLE`.
+
+## State transitions
+
+The helper delegates the legal-transition decision to the shared `canTransition` function.
+The allowed lifecycle is:
+
+`PENDING_PAYMENT -> CONFIRMED -> COMPLETED`
+
+There are also two terminal paths:
+
+`PENDING_PAYMENT -> EXPIRED`
+
+`CONFIRMED -> CANCELLED`
+
+Any other transition raises a conflict error. This prevents, for example, an expired booking
+from becoming confirmed or a completed booking from being cancelled.
+
+## Owner list and detail endpoints
+
+`GET /api/flight-bookings` is owner-scoped through `request.user.id`. It uses the shared
+pagination fields and returns one page of summary items. Each item is assigned a computed
+Upcoming, Past or Cancelled group by `groupFlightBooking()`. Expired bookings are excluded from
+the default result and are available with `status=EXPIRED`, matching A-36 and A-400.
+
+Pagination is global across the eligible owner bookings before group labels are attached (A-401).
+The list projection contains the booking reference, status, segment flight snapshot, cabin,
+passenger count, amount and first departure date, but does not return the full passenger array.
+
+`GET /api/flight-bookings/:id` applies the owner ID in the database query. A booking owned by
+another user is indistinguishable from a missing booking and returns the standard 404. The
+owner-facing summary includes segments, passengers, extra bags, pricing, status, reference and
+dates. Passenger document numbers and policy/payment internals are omitted under A-402.
+
+Both routes use DTO validation, cookie-auth Swagger documentation, the shared error format, and
+the in-memory replica-set e2e harness. The e2e test also verifies owner isolation, expired
+filtering, malformed IDs and the documented Swagger operation summaries.
+
+## Payment confirmation
+
+Member 6 verifies Stripe webhook signatures and calls the flight booking payment integration.
+The confirmation transaction conditionally moves an unexpired Pending Payment booking to
+Confirmed, transfers held seats to booked seats, assigns the unique reference and sends the
+confirmation notification. If the hold expired first, the flight booking remains unconfirmed,
+its seats are released once, and Member 6 requests a full late-payment refund.
+
+For Member 3's FLT-06 scheduled-flight cancellation, `cancelBookingsForFlight(flightId, session)`
+must run inside the same transaction that marks the flight Cancelled. It expires each affected
+Pending Payment booking with `FLIGHT_CANCELLED` and releases all its held segments. It cancels
+each affected Confirmed booking with a 100% provider refund and releases all booked segments.
+The method returns affected passenger user IDs and refund IDs; Member 3 sends the
+`FLIGHT_CANCELLED` notifications after commit and calls
+`processProviderCancellationRefunds(refundIds)` to submit the refunds through Member 6.
+
+## Likely TA questions
+
+### How does owner isolation work, and why is the error 404 instead of 403?
+
+Both list and detail queries include `request.user.id` as the owner. If another user's booking
+is requested, it is indistinguishable from a missing booking and returns 404, so the endpoint
+does not reveal that the resource exists.
+
+### Why is Expired separate from the three groups, and why is the filter `status=EXPIRED`?
+
+Upcoming, Past and Cancelled describe the user-facing trip groups. An expired payment hold is
+not a trip and was not cancelled by the user, so it is excluded from the default list. The
+explicit `status=EXPIRED` filter retrieves those records for support and review.
+
+### Why is pagination global, and what is the in-memory trade-off?
+
+The service selects the owner's eligible bookings, sorts and paginates that complete set, then
+computes each returned item's group. This keeps page counts and group filtering consistent,
+but it means the current read slice loads the eligible owner records in memory instead of
+performing all grouping and pagination in MongoDB.
+
+### What does the detail view hide, and why?
+
+The owner-facing detail includes segments, passengers, extra bags, pricing, status, reference
+and dates. It omits passenger document numbers, policy snapshots, policy acceptance and payment
+internals because they are sensitive implementation or payment data rather than booking-summary
+data required by FLT-21.
+
+### How are prices rounded? Give the 2-adult, 2-infant example.
+
+Each infant fare is rounded per segment with `roundMoney`, then the fare and total are rounded
+to cents. For two adults and two infants at 33.33, the segment total is 66.66 + 3.33 + 3.33 =
+73.32, not a grand-total rounding artifact such as 73.33.
+
+### How does the cancellation endpoint make sure the user confirms the displayed refund?
+
+The first call uses `confirm: false` and returns the refund percent and amount without mutation.
+The second call includes both values. The service recomputes from the stored cancellation tiers
+and current time; a changed quote returns 409 with the updated amount and leaves the booking and
+inventory untouched.
+
+### Why does the flight booking service call Member 6's payment service?
+
+Member 6 owns payment records and Stripe communication. Member 4 owns the booking state and seat
+inventory. The shared payment service creates a refund record inside the cancellation transaction
+and submits it to Stripe after the transaction commits.
+
+### How does the flight catalog cancel bookings when a moderator cancels a flight?
+
+Member 3 calls `cancelBookingsForFlight(flightId, session)` inside the flight-cancellation
+transaction. It returns the user and refund IDs so Member 3 can send notifications and process
+refunds after commit. Pending holds expire and confirmed bookings receive a full provider refund.
+
+### Why can a stale PENDING_PAYMENT hold appear in no group yet?
+
+`groupFlightBooking` puts only an unexpired PENDING_PAYMENT hold in Upcoming. Once its
+`expiresAt` has passed, it returns no group; the record is then omitted from the normal list
+while the expiry transition and inventory release are handled by the hold-expiry integration.
+
+### Why are infants treated differently from adults and children?
+
+Infants are under two, pay 10% of the fare, and do not take a seat. Adults and children use
+full fare and count toward the seat total, while the passenger-count and date-of-birth rules
+are checked server-side.
+
+### How can a round trip avoid a partial hold?
+
+Both segment holds and the booking insert share one MongoDB transaction and
+session. If either leg fails, MongoDB aborts the transaction, restoring the
+outbound inventory and leaving no booking.
+
+### How do concurrent holds avoid overselling?
+
+The inventory service places the availability condition and `$inc` in one
+atomic update. The booking service also retries transient transaction conflicts
+around the entire transaction. The concurrency test keeps the strict result:
+five successes for five seats, all other requests return
+`NOT_ENOUGH_SEATS`, and `seatsAvailable` never becomes negative.
+
+### Why is the hold price called preliminary?
+
+The hold request contains counts but not passenger dates, names or baggage.
+The server can calculate the fare and infant component immediately, but the
+final baggage amount is only known at FLT-19. The details step therefore
+recomputes the snapshot from the real passengers and bags.
+
+### How do expiry races avoid double release?
+
+Expiry filters on both `status: PENDING_PAYMENT` and `expiresAt <= now`.
+Only the caller whose conditional update returns a booking proceeds to release
+its segments. The update and releases are in one transaction, so a failed
+release rolls back the state change.
+
+### What happens when payment is attempted after expiry?
+
+Member 6 calls `assertPayable()`. A stale pending hold or an already expired
+booking produces `409 HOLD_EXPIRED`; the guard does not release inventory itself.
+The expiry operation owns the transactional release.
+
+## Moderator flight-booking views
+
+`GET /api/flights/:id/bookings` and
+`GET /api/flights/:id/passengers/export` are separate routes in
+`FlightReservationsController`, so they do not change the flights module.
+The service first loads the flight, returns 404 when it does not exist, and
+checks that the authenticated airline moderator is assigned to the flight's
+airline. The role decorator rejects other roles, including admins, for these
+FLT-29 routes.
+
+The moderator list is paginated with the shared `ListQueryDto` defaults and
+contains only `CONFIRMED`, `COMPLETED` and `CANCELLED` bookings. It reports
+passenger names and types, the cabin(s) used on the selected flight, the
+booking seat count and status, plus each cabin's `seatsAvailable` value.
+The CSV uses the same status filter, excludes document numbers, quotes every
+cell, doubles embedded quotes, handles commas and newlines, and prefixes
+formula-like cells beginning with `=`, `+`, `-`, `@`, tab or carriage return
+with an apostrophe.
+
+## Local times in booking responses
+
+Hold, detail and list segment responses keep `departureAt` and `arrivalAt`
+unchanged as UTC `Date` values and add `departureLocalTime` and
+`arrivalLocalTime`. The service reads each airport's IANA timezone from the
+read-only reference collection and uses the shared Luxon helper
+`utcToLocal()`. That helper returns `YYYY-MM-DDTHH:mm` without a UTC offset;
+the airport code and the stored UTC field identify the zone and instant.
+When reference data is missing or malformed, only that segment's local field
+is `null` and a warning is logged. No UTC fallback is fabricated.
+
+## Additional likely TA questions
+
+### Why are Completed bookings visible to the moderator?
+
+FLT-29 explicitly requires the flight's bookings and the shared booking-state
+contract defines Completed as the post-trip state of a confirmed booking.
+The moderator view therefore includes Confirmed, Completed and Cancelled, while
+pending, expired and other non-passenger states remain excluded.
+
+### Why is documentNumber excluded?
+
+The module stores it for booking validation, but the explicit Member 4 decision
+for this implementation limits the airline-facing view to the operational
+passenger data required by FLT-29. Neither the JSON moderator response nor the
+CSV projection reads or serializes it.
+
+### Why does an admin receive 403?
+
+FLT-29 names the assigned airline moderator as its actor. The shared auth
+contract says admin booking access must be provided by a separate explicit
+admin endpoint, so admin is not an implicit bypass here.
+
+### Why does a missing timezone not fail the whole booking response?
+
+A-01 and A-57 require valid zones in official seeded data, but the endpoint is
+defensive against malformed read-only data. It preserves the authoritative UTC
+instant, returns `null` only for the affected local field, and logs the airport
+code for repair.
+
+### Does a local-time string include the UTC offset?
+
+No. `utcToLocal()` formats a wall-clock value as `YYYY-MM-DDTHH:mm`. The
+unchanged UTC field remains in the same response when an offset or exact
+instant is needed.

@@ -1,0 +1,1057 @@
+AI_PROMPTS.txt: Travel Planning & Booking Platform, Milestone 1
+Combined from docs/ai-logs/ by scripts/combine_ai_logs.py. Each member's entries are verbatim.
+
+================================================
+MEMBER 1 (mazen-osama.txt)
+================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: All Excel IDs (requirements analysis): ACC-01..ACC-19, FLT-01..FLT-30, HTL-01..HTL-24, PAY-01..PAY-04, ITN-01..ITN-26, BLG-01..BLG-12, GEN-01..GEN-17, bonus ACC-02, ACC-07, GEN-01-B, FLT-27, FLT-28, HTL-26, ITN-27, ITN-28, BLG-13, BON-01, BON-02
+Prompt:
+Phase 0: Requirements (no app code). Parse every sheet and row of the
+requirements Excel with a script and save the result as
+docs/requirements/requirements.md. Create docs/requirements/traceability.md
+with columns: requirement ID | mandatory/optional | endpoint(s) | owner
+(Member 1-8, from the work plan) | acceptance criteria summary | status. For
+any ID the work plan doesn't cover, propose an owner and list it for me.
+Create docs/requirements/assumptions.md with every ambiguity and your
+proposed interpretation. Summarize the structure of Mock Data.xlsx (sheets,
+columns, ID fields, row counts) in docs/requirements/reference-data.md. Tell
+me anything in the Excel that the work plan misses or contradicts, including
+any bonus items.
+Plan review feedback: never write "M1"/"M2"; write "Member N" and
+"Milestone N". In the final report, also list exactly what in
+docs/team-work-plan.pdf needs updating.
+How the output was used:
+Claude Code wrote a standard-library Python parser
+(docs/requirements/scripts/parse_excel.py) that generates requirements.md
+(104 mandatory + 11 bonus rows) and the generated part of reference-data.md.
+It then wrote traceability.md (115 rows, owners from the work plan, proposed
+owners for the uncovered IDs), assumptions.md (interpretations A-01..A-41
+and work plan corrections W-01..W-35) and docs/explanations/foundation.md.
+Claude Code verified that the parser output is deterministic and that every
+Excel ID appears exactly once in traceability.md. The student reviews the
+proposed owners, the assumptions and the work plan corrections at the
+Phase 0 checkpoint before the PR is merged.
+================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: PAY-04, FLT-02, GEN-06, ITN-18, plus the confirmed owners for ACC-10, ACC-18, ACC-19, FLT-02, FLT-30, GEN-06, HTL-09, HTL-17, ITN-09, ITN-25, PAY-04, GEN-01, GEN-02, GEN-05, GEN-11, GEN-12, GEN-13, GEN-01-B, BON-01, BON-02
+Prompt:
+My decisions on Phase 0: 1. Platform currency: USD (A-06 confirmed).
+2. Time zones: the A-01/A-02 mapping is confirmed. 3. Owners: all proposed
+owners are confirmed. 4. Exchange rates: follow ITN-18 and fall back to the
+last saved rates. 5. Work plan: docs/team-work-plan.pdf will be regenerated
+outside this session from the W-list, so don't edit the PDF. Mark these as
+confirmed in assumptions.md and traceability.md, add an AI log entry,
+commit, and push to the same branch so PR #1 updates. Don't merge and don't
+start Phase 1 yet.
+How the output was used:
+Claude Code recorded the student's decisions:
+- assumptions.md: a "Team Leader decisions" table; A-01, A-02, A-06 (USD)
+  and A-28 marked confirmed; a note on the W-list that the PDF is
+  regenerated outside the repo.
+- traceability.md: the 21 owner cells for IDs the work plan doesn't cover
+  changed from proposed to confirmed, and USD added to PAY-04. Proposed
+  extra endpoints stay proposed, because they weren't part of the decision.
+- reference-data.md and foundation.md: reworded to match.
+The decisions are the student's own. Claude Code only applied them to the
+documents. The work plan PDF was not edited.
+================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-11, GEN-12, FLT-04, FLT-22, HTL-18, PAY-01, ACC-13, ACC-15, GEN-09, GEN-10, ITN-05 (data model for all modules)
+Prompt:
+continue. Before Phase 1: develop now contains the merged Phase 0 work
+and work plan v2; re-read it. Confirmed endpoints: POST /api/auth/refresh
+and provider deactivate/reactivate (Member 2), POST /api/airlines/:id/logo
+(Member 3), hotel image endpoints (Member 5), PATCH
+/api/admin/content/:type/:id/hide (Member 8), and the
+countries/cities/currencies/attractions read endpoints (Member 1). Mark
+A-11, A-15, A-19, A-32 and A-40 and those traceability rows as confirmed,
+and mark the W-list as applied. Use every other "proposed" assumption as
+the working interpretation for the data model. Start Phase 1 on a new
+branch from the latest develop.
+Phase 1 (from the original brief): docs/data-model.md with every entity,
+fields, relationships, embed vs reference with the reason, and indexes;
+Mongoose schema files for every entity in the owning module folder; draft
+the agreements from the work plan in docs/contracts/.
+Plan review answers: add a minimal backend now so the schemas are
+type-checked and tested; draft all 5 agreements. Use 2026-10-30 for the
+confirmations; package versions must satisfy @nestjs/mongoose's peer
+dependencies.
+How the output was used:
+Claude Code recorded the confirmations in assumptions.md and
+traceability.md. It created a minimal backend (NestJS 12.3,
+@nestjs/mongoose 12, Mongoose 9.11, TypeScript 6.0, Jest 30; no
+peer-dependency warnings). NestJS 12 ships ES modules, so the config
+follows the official Nest 12 starter. It wrote:
+- shared enums, constants and subschemas in backend/src/common/
+- schemas for all 26 collections in their owners' folders
+- docs/data-model.md and five contract drafts in docs/contracts/
+- assumptions A-42..A-50
+- a Phase 1 section in docs/explanations/foundation.md
+19 schema tests pass on an in-memory replica set, including 20 parallel
+holds on 5 seats giving exactly 5 successes and two parallel multi-room
+transactions giving exactly one. The student reviews the data model and
+the contracts at the Phase 1 checkpoint; the owners confirm the contracts.
+================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-02, GEN-05, GEN-12, GEN-13, ACC-18, ACC-19, FLT-02 (seed), A-40, A-11, A-51, A-52
+Prompt:
+continue. Before Phase 2: PR #2 is merged into develop. backend/.env now
+exists with MONGODB_URI (database name: travel_booking). Don't read it.
+Tell me exactly which other variables to add and where to get each one.
+Yes, add .gitattributes (* text=auto eol=lf) in this phase. When the seed
+is ready, stop and tell me the exact command to run it myself. Don't run
+it on Atlas yourself. Start Phase 2 on a new branch from the latest
+develop.
+Phase 2 (from the original brief): NestJS app with one module folder per
+work-plan area, each with a README naming its owner; config and Mongo
+connection, global ValidationPipe, global exception filter, shared
+pagination/filter/sort DTO and list envelope; Swagger with cookie auth,
+cookie-parser, helmet, CORS with credentials, raw body for the Stripe
+webhook; a seed script that refuses to run without an explicit
+confirmation flag; Jest + supertest + mongodb-memory-server replica set
+with one example e2e test; README, .gitignore and .env.example files.
+Plan review: seed scheduled flights for the next 60 days (not 14), and
+reruns must extend the window without duplicates.
+How the output was used:
+Claude Code built:
+- the NestJS 12 skeleton (all versions within the peer ranges)
+- env validation, the global error filter and ValidationPipe
+- ListQueryDto/paginate and Swagger with cookie auth
+- helmet, cookie-parser, CORS and rawBody
+- 14 feature modules with READMEs
+- the 4 reference-data endpoints
+- the guarded upsert-only seed (60 days of flights, extended on rerun)
+- the test-app helper and the example e2e test
+- docs/contracts/api-conventions.md, the README, .gitattributes and the
+  .env.example files
+41 tests pass (schemas, seed, e2e). The built app and the seed CLI were
+also run against an in-memory MongoDB (never Atlas): the refusals,
+seeding, reruns, Swagger and error shape were all checked. The seed has
+NOT been run on Atlas; the student runs it.
+================================================
+================================================
+Date: 2026-10-30
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-01, GEN-07, GEN-08, ITN-18, A-53, A-54, A-55
+Prompt:
+continue. Before Phase 3: PR #3 is merged into develop. I ran the seed
+on Atlas (8 countries, 7 cities, 7 airports, 7 attractions, 7 currencies,
+12 users, 3 airlines, 4 hotels, 15 rooms, 1140 flights; a second run
+created nothing; GET /api/countries returns Atlas data). FXRATES_API_KEY
+is now in backend/.env; don't read the file. Tests must mock FXRatesAPI,
+never call the real one; if you want one manual check, give me the exact
+command and I'll run it. Login and auth guards belong to Member 2; if any
+part of Phase 3 needs the logged-in user, propose how to handle that in
+the plan instead of building auth yourself. Start Phase 3 on a new
+branch from the latest develop.
+Phase 3 (from the original brief): AuditLogService plus the data
+GET /api/admin/audit-logs needs; NotificationsService plus
+GET /api/notifications and PATCH /api/notifications/:id/read; image
+upload validation; ExchangeRatesService for FXRatesAPI (convert, cache,
+clear errors); docs/contracts/shared-services.md.
+How the output was used:
+The student approved the plan's proposal: an AuthUser contract on
+request.user for Member 2 to fill, 401 until then, and a test-only fake
+login. Claude Code then wrote:
+- AuditLogService and NotificationsService with both endpoints
+- UploadsService with ImageUploadInterceptor and static /uploads serving
+- ExchangeRatesService with an injectable FxRatesClient, a daily cache,
+  the stale fallback and the 400/422/503 errors
+- the npm run fx:check script for the student's one manual call
+- shared-services.md, assumptions A-53..A-55 and the doc updates
+73 tests pass (FXRatesAPI always faked; no test touches Atlas). The
+student runs fx:check against the real API and reviews the PR.
+================================================
+================================================
+Date: 2026-11-06
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-12, FLT-02, A-01, A-02, A-03, A-04, A-07, A-12, A-19, A-57
+Prompt:
+Context: on 2026-11-03 the instructors updated the project description
+PDF, the requirements Excel and the reference datasets. I replaced
+Software_Project.pdf, Final_ SP1_Reviewed_Requirements.xlsx and
+Mock Data.xlsx with the new versions (uncommitted on develop). Don't read
+backend/.env. Verify my findings and report anything I missed:
+Airports.csv has an official time_zone column matching A-01; new city
+frankfurt, airport FRA (Europe/Berlin) and attraction att-8; the Excel has
+the same 115 IDs and the NEW-01..NEW-07 dependencies are replaced with
+real IDs; the PDF removes ACC-03 and BLG-11, fixes several ID labels and
+adds the provider deactivate/reactivate endpoints.
+Tasks: (1) branch feature/GEN-12-official-reference-data from develop with
+the 3 files; (2) rerun parse_excel.py and diff the old and new PDF and
+Excel; (3) seed: airport time zones from the official column (same field
+name, clear error if missing), city zones from their airport, reference
+data refreshed with $set on every run, demo data keeps $setOnInsert, no
+deletes, FRA on one or two demo routes with no duplicates on rerun, and
+tests for the counts, the official zones and an idempotent rerun;
+(4) docs: assumptions A-01, A-02, A-03, A-12, A-19, a new entry for the
+update, the superseded work-plan line, traceability, README; (5)
+typecheck, tests, AI log, explanation, small commits, push, PR to develop.
+Don't run the seed on Atlas; give me the command and expected output.
+Plan review feedback: A-56 is reserved for Member 7's PR #5, so the new
+entry is A-57 and this branch must not create or reference A-56.
+How the output was used:
+Claude Code diffed the workbooks cell by cell against git history and the
+PDFs as text. It confirmed the student's findings and reported what was
+missed:
+- ITN-18's requirement text also changed (NEW-04 -> PAY-04).
+- NEW-02 became FLT-30, not GEN-01 as A-03 guessed.
+- PDF §5.1 now confirms A-07 (supported currencies).
+- /airports was labelled FLT-03, FLT-11 in the old PDF.
+- GET /api/users/me is still labelled ACC-11.
+Claude Code then:
+- regenerated the requirement and reference files; the parser now checks
+  the time_zone column
+- changed the seed to read the official zones (stopping before any write
+  if one is blank or invalid), derive city zones, refresh reference data
+  with $set and add SPX401/SPX402 CAI<->FRA
+- updated the seed and e2e tests
+- wrote A-57 and the other doc updates
+Typecheck and build are clean, and 78 tests pass on in-memory MongoDB.
+The seed was NOT run on Atlas; the student runs it and reviews the PR.
+================================================
+================================================
+Date: 2026-11-06
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: Team process (assumption numbering; A-56 to A-60)
+Prompt:
+New small task (Member 1, docs only). On a new branch from the latest
+develop, add an assumption-numbering rule. (1) In CLAUDE.md, under
+"Sources of truth", add: new assumptions use only your own number block
+(Member 1 A-61 to A-99, Member 2 A-200+, Member 3 A-300+, Member 4 A-400+,
+Member 5 A-500+, Member 6 A-600+, Member 7 A-700+, Member 8 A-800+;
+existing numbers up to A-60 stay); add new entries at the end and never
+add placeholder or "reserved" entries for someone else's numbers; before
+committing, check for duplicate A-numbers with a one-line PowerShell check
+shown in CLAUDE.md. (2) Add the same rule in two or three lines at the top
+of assumptions.md. (3) Add an AI log entry. (4) Commit, push, open a PR
+to develop, merge it myself and pull develop.
+Context: PR #6 collided with A-54, A-55 and A-56 (PR #5), and its fix
+added a "reserved" A-56 placeholder that duplicated PR #5's A-56 after
+the merge.
+How the output was used:
+Claude Code added the rule to CLAUDE.md ("Sources of truth") and to the
+header bullets of assumptions.md. It replaced the old "next number"
+wording, which contradicted the blocks. It tested the PowerShell check
+before documenting it: it prints nothing for the current file (57
+headings, no duplicates) and reports "A-56 2" on a copy with a duplicate
+added. Docs only; no code or tests changed. On the student's
+instruction, Claude Code merged the PR itself as the Team Leader's own
+docs-only PR; the student reviews the merged rule afterwards.
+================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-07, GEN-12, HTL-01, HTL-06, A-33
+Prompt:
+After the review of PR #34 and the "what's left" audit, finish step 2:
+add the AuditAction values Member 5 is waiting for (hotel creation, room
+delete, deactivate and block) and change the attractions endpoint's
+Swagger summary from "A-11" to a requirement ID.
+How the output was used:
+Claude Code added six values to AuditAction: HOTEL_CREATED,
+ROOM_DEACTIVATED, ROOM_REACTIVATED, ROOM_DELETED, ROOM_DATES_BLOCKED and
+ROOM_DATES_UNBLOCKED (reactivate and unblock added for symmetry with the
+existing PROVIDER_* and CONTENT_HIDDEN/UNHIDDEN pairs). It updated A-33,
+the "who logs what" list in shared-services.md, the enum list in
+data-model.md, the GEN-07 traceability row and foundation.md (new Q8),
+and added a unit test that logs and filters the new actions. The
+attractions summary is now "GEN-12: List attractions" with A-11 in the
+description. It did not touch Member 5's hotels module: Member 5 writes
+the audit calls. Typecheck, build and the full test suite were run before
+the PR.
+================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-01, GEN-02, GEN-05, GEN-08, GEN-13, ACC-18 (release readiness)
+Prompt:
+Finish everything Member 1 can finish right now, so only the other
+members' work is left: merge PR #36, check my own requirement rows against
+the code and close them honestly, and prepare the release.
+How the output was used:
+Claude Code merged PR #36, then checked each Member 1 row against develop:
+every GEN-01 notification type is sent by its module; every list uses the
+shared envelope with page size 10 except HTL-15 available rooms (left to
+Member 5); all four image endpoints use UploadsService; register and
+moderator creation reject role ADMIN. It replaced the temporary
+notifications auth helper with Member 2's @CurrentUser() and @Roles(), and
+added notifications-auth.e2e-spec.ts (real guard, forged header gets 401).
+It added robustness.e2e-spec.ts, which sends malformed ids, queries and
+bodies to every Swagger route as every role (about 4,400 requests, no
+500s). It wrote docs/api/evaluation-demo.md after running the whole demo
+on the seeded data in memory with real logins, the README release
+section, scripts/combine_ai_logs.py (its --check flags the damaged entry
+in mohamed-sayed.txt) and foundation.md Phase 5. The demo run found two
+cross-module problems, reported separately: itinerary reports answer 501
+(Member 7) and ITN-25 returns 404 for itineraries created through the API
+(ObjectId fields compile to Mixed; fixed on its own branch).
+================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: ITN-25, ITN-26, GEN-07, GEN-09, GEN-10, GEN-11, ACC-15, HTL-16 to HTL-22, PAY-01 to PAY-04 (deadline-day review, fixes and release preparation)
+Prompt:
+Tell me where we are in the project, the deadline is today. Then: "Do whatever is the best for us, you are the boss here" (run /review-prs and take every Team Leader decision needed to finish the mandatory requirements and prepare the submission).
+How the output was used:
+Claude Code reported the gaps against traceability.md and the test suite, then
+acted as Team Leader. It reviewed and merged PR #38 (Member 2 statuses), #39
+(Member 5 GEN-07 hotel and room audit entries) and #40 (Member 6 HTL-21 refund
+preview and missing tests), each after testing it merged onto develop. It
+landed Member 3's ITN-26 (#35) through #41: it merged develop into the branch,
+resolved the docs conflicts keeping both sides and rebuilt the damaged FLT-06
+entry in mohamed-sayed.txt, marked as repaired by the Team Leader. While
+checking a note from the previous session it found that itinerary ObjectId
+fields compiled to Mixed, so ITN-25 and ITN-26 answered 404 for itineraries
+created through the API. It fixed the schema with a regression test that
+fails without the fix (#42, A-61). It wrote the missing ITINERARY moderation
+handler so reporting, hiding and deleting itineraries no longer answer 501
+(#43, A-62, 6 e2e tests; Member 8's two 501 tests updated), and refused
+payment for holds whose provider was deactivated (#44, ACC-15, A-63, 2 e2e
+tests that fail without the fix). It marked GEN-07 and GEN-11 Done after
+checking that all 17 audit actions are written, and regenerated
+AI_PROMPTS.txt. When Member 7 opened #46 with their own itinerary moderation
+handler, it adopted the owner's handler and tests in place of #43 through a
+Team Leader merge branch (#46 merged with develop), and moved Member 7's AI
+log entry from Member 5's file into eyad.txt. Every merge was followed by a full run on develop; the final
+run passed 47 suites and 600 tests. The Atlas reseed, the Swagger demo
+walkthrough, a live Stripe test-mode payment and the merge to main are left
+for me to do personally.
+================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-02 (shared app setup, release check)
+Prompt:
+The API fails to load but the Swagger is working.
+How the output was used:
+Claude Code called the running server on port 3000: the Swagger UI, its JSON
+document and every endpoint it tried (countries, airports, flight search,
+itinerary search) answered correctly. Only the bare address and /api answered
+"Cannot GET", because no endpoint lives there. So that a grader who opens
+either one lands in Swagger, it added a 302 redirect from /, /api and /api/
+to /api/docs in app.setup.ts, plus test/e2e/swagger-entry.e2e-spec.ts
+(4 tests). Typecheck, build and the full suite passed (48 suites, 604 tests).
+================================================
+
+================================================
+MEMBER 2 (ziad-abdou.txt)
+================================================
+================================================
+Date: 2026-11-07
+Student: Ziad Abdou
+Tool: OpenAI Codex
+Related Requirement: ACC-01, ACC-04, ACC-05, ACC-06, ACC-07a, ACC-08, ACC-09, ACC-10, ACC-11, ACC-12, ACC-13, ACC-14, ACC-15, ACC-16, ACC-17, ACC-19, GEN-07
+Prompt:
+https://github.com/BigM3za/Travel-Booking-Platform
+"this the github repo where some of the members worked I am member 2 do my work , clone the repo do the my work on a branch member 2 then merge and do a pull reuest and stick to the project description iw will clarify everything"
+Follow-up: "My name is Ziad Abdou". The user clarified that the repository is private, they are a collaborator, and they cloned it locally.
+How the output was used:
+Codex read the official project description, team work plan, repository CLAUDE.md, generated authoritative requirement text, traceability, assumptions, data model and contracts. It implemented Member 2's 18 mandatory account/admin endpoints, DTO validation and Swagger, cookie-only authentication, session rotation/revocation, role/ownership/provider guards, profile/deactivation logic and administration with shared audit/notifications. It wrote automated tests, the module explanation, auth contract and Swagger walkthrough, and prepared separate reviewable GitHub branches/PRs. Optional email flows and analytics were not implemented. Codex verified typechecking/build and 157 tests across 12 suites with Node 26 and isolated MongoDB replica sets. No shared Atlas seed, write or migration was run, and no .env was read or modified. The tests found and drove fixes for ObjectId metadata, revoked-session lookup and deactivated-author search. This records AI-authored implementation and automated review honestly; Ziad and the team leader still need to read, explain and review the code before merging.
+================================================
+Date: 2026-11-07
+Student: Ziad Abdou
+Tool: OpenAI Codex
+Related Requirement: ACC-06, ACC-12, ACC-15, GEN-07, integration test setup
+Prompt:
+Codex asked whether to include the small integration changes required for Member 2 (provider-owned setActive methods, JWT secret validation, shared test-auth helper and the existing schema-registry type error), explaining CLAUDE.md's ownership boundary and offering a concrete patch for review.
+User answer: "Yes, include the integration fixes".
+How the output was used:
+Codex added transaction-capable AirlinesService.setActive and HotelsService.setActive and module exports, required distinct JWT keys of at least 32 bytes, supplied test-only signing keys, isolated the fake-auth bypass in the test helper, updated the upload test fixture, and corrected the heterogeneous schema-registry return type. A deactivation regression also exposed historical string itinerary owner IDs; the public query now excludes both string/ObjectId forms without a data migration or changing moderation flags. Shared changes are separated for leader/owner review; this does not claim those members have reviewed them.
+================================================
+Date: 2026-11-07
+Student: Ziad Abdou
+Tool: OpenAI Codex
+Related Requirement: ACC-01, ACC-04 through ACC-17, ACC-19, GEN-07; PR #11 and PR #12 merge-conflict resolution
+Prompt:
+The user relayed the team leader's review requesting a merge of the latest develop into docs/member-2-accounts and member-2, keeping A-400 to A-402 before A-200 and A-201 with no extra blank line, running the duplicate check and the implementation branch's install/typecheck/build/tests, then pushing without rebasing or force-pushing. Shared files under separate owner review must not be changed further.
+How the output was used:
+Codex merged origin/develop at a30d4dd into both branches and resolved their only conflict, docs/requirements/assumptions.md, identically. Both sets of assumptions were preserved unchanged in the requested order with one blank line between entries. PowerShell is unavailable on this Mac, so the equivalent heading-extraction/sort/duplicate check was run using rg, sort and uniq -d; it printed nothing on both branches. npm ci, npm run typecheck, npm run build and npm test -- --runInBand passed on the merged member-2 branch using Node 26: 164 tests across 13 suites, with isolated MongoDB replica sets. No additional edits were made to the shared files named in the review; Member 4's changes arrived through the develop merge. No .env was read or changed, and no shared Atlas operations were performed. The merge commits use Ziad Abdou's configured Git identity with no co-author trailers. Team-leader review and PR merging remain pending.
+================================================
+Date: 2026-11-20
+Student: Ziad Abdou
+Tool: OpenAI Codex
+Related Requirement: ACC-01, ACC-04, ACC-05, ACC-06, ACC-07a, ACC-08, ACC-09, ACC-10, ACC-11, ACC-12, ACC-13, ACC-14, ACC-15, ACC-16, ACC-17, ACC-19
+Prompt:
+The user relayed the team leader's paperwork-only request to mark the merged Member 2 requirements Done and re-check ACC-10, ACC-11, ACC-12 and ACC-15 against other members' completed work, then instructed: "ok update them".
+How the output was used:
+Codex inspected origin/develop at 8003bd5, the official requirement text, account guards, ownership queries, moderator views, deactivated-author handling, provider search/hold checks, payment start/confirmation and existing test assertions. It updated traceability: the twelve explicitly listed merged requirements and ACC-10/11/12 are Done for the backend; ACC-10 retains its frontend redirect boundary. ACC-15 remains In progress because payment start/confirmation does not recheck provider activity for holds created before deactivation. It refreshed the account explanation with current integration evidence. Validation was documentation diff review, exact row/column preservation and the duplicate-assumption check; no runtime tests were rerun for this paperwork-only change. No application code, .env or shared Atlas data was changed. Team-leader review of this documentation update remains pending.
+================================================
+
+================================================
+MEMBER 3 (mohamed-sayed.txt)
+================================================
+================================================
+Date: 2026-11-07
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-04, FLT-22
+Prompt:
+Review the cabin inventory contract (docs/contracts/cabin-inventory.md) and fix anything wrong.
+How the output was used:
+Found that the changeCapacity filter had no $elemMatch on the cabin, which breaks the positional operator, and that hold returned a misleading error. I applied the corrected changeCapacity and hold sections to the contract (PR #13) after checking field names against flight.schema.ts.
+================================================
+
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-01, FLT-08, FLT-09
+Prompt:
+Write the airline create, read and edit endpoints, then the baggage and cancellation policy endpoints, following the project conventions and Member 2's guards.
+How the output was used:
+Created airline DTOs, AirlinesService methods and AirlinesController. I built, ran the app, checked the routes in the Nest startup log, and committed. I reviewed the guard usage (@Roles plus assertModeratorAssignment).
+================================================
+
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-22, FLT-23, FLT-26, FLT-05
+Prompt:
+Implement CabinInventoryService from the confirmed contract, and write a concurrency test with 20 parallel holds on a 5-seat cabin.
+How the output was used:
+Added the service (hold, confirm, release, cancelBooked, changeCapacity as single atomic findOneAndUpdate calls with $inc) and test/schemas/cabin-inventory.spec.ts. The tests pass, including exactly 5 successes out of 20.
+================================================
+
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-02, FLT-03
+Prompt:
+Write GET /api/airports and POST /api/flights with local-time to UTC conversion using common/time.ts, with e2e tests.
+How the output was used:
+Added the airports and flights endpoints and their e2e tests. Tests pass. Reviewed how localToUtc and departureLocalDate work.
+================================================
+
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-04, FLT-05, FLT-30
+Prompt:
+Write cabin create and edit endpoints, the Departed scheduled job, and PATCH /api/flights/:id with an airport lock and schedule-change notifications.
+How the output was used:
+Added the cabin endpoints, FlightStatusJob and FlightsService.update with tests. One generated test was wrong (it assumed an empty database), so I fixed it. Recorded my interpretations as A-300 to A-304.
+================================================
+
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-01, FLT-08, FLT-09
+Prompt:
+Write e2e tests for the airline endpoints to satisfy the team leader's review of PR #14, and draft the explanation document and assumptions.
+How the output was used:
+Added test/e2e/airlines.e2e-spec.ts, updated traceability.md, wrote docs/explanations/flights.md and the assumptions. I fixed a truncated paste of the test file.
+================================================
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-17, FLT-30, GEN-06
+Prompt:
+Write GET /api/flights/:id with airline, local and UTC times, duration, cabins with seats remaining and baggage, and the airline policies, with e2e tests.
+How the output was used:
+Added FlightDetailsService, the response DTOs, the controller route and test/e2e/flights-details.e2e-spec.ts. Recorded the decision to show non-bookable flights with a bookable flag as A-305.
+================================================
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-01, GEN-08
+Prompt:
+Write POST /api/airlines/:id/logo using the shared UploadsService: one logo, replaced on each upload, with e2e tests.
+How the output was used:
+Added AirlineLogoService, the controller route and test/e2e/airlines-logo.e2e-spec.ts. I checked that the old file is deleted on replacement and that rejected uploads keep the old logo. Recorded the replace decision as A-306.
+================================================
+================================================
+Date: 2026-11-08
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-11, FLT-12, FLT-15, FLT-30, GEN-06
+Prompt:
+Write GET /api/flights/search: one-way and round trip, passenger counts, cabin filter, inclusive price filter, sorting, pagination, local dates and times, with e2e tests.
+How the output was used:
+Added FlightSearchService, the query and response DTOs, the controller route (declared above GET :id) and test/e2e/flights-search.e2e-spec.ts. Recorded the round-trip response shape and the pricing rules as A-307 and A-308.
+================================================
+================================================
+Date: 2026-11-09
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-11, FLT-12, FLT-15, GEN-06, GEN-08
+Prompt:
+Fix the team leader's second review of PR #14: typecheck error in the airlines test, per-infant rounding in search to match the booking, remove the passenger maximum, make search use ListQueryDto and the shared sort, and update the PR description, explanation, assumptions and traceability.
+How the output was used:
+Replaced the search DTO, service and tests, added tests for the 33.33 rounding example, 10 adults on a 20-seat flight and INVALID_SORT, updated A-307 and A-308, flights.md and the traceability rows. I ran typecheck, build and the tests before pushing.
+================================================
+================================================
+Date: 2026-11-09
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat, separate conversation)
+Related Requirement: FLT-06
+Prompt:
+Write a first draft of the cancel flight endpoint (checks and status change only).
+How the output was used:
+A draft of FlightsService.cancel and the POST /api/flights/:id/cancel route was accidentally included in PR #14. I removed it from this PR after review. It is incomplete (no booking release, refunds, notifications, audit entry or tests), so FLT-06 will be rewritten and tested in a separate PR.
+================================================
+================================================
+Date: 2026-11-18
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-06
+Prompt:
+Write POST /api/flights/:id/cancel using Member 4's cancelBookingsForFlight and processProviderCancellationRefunds: cancel a Scheduled flight, release or refund its bookings, notify the passengers and write the audit entry in one transaction.
+How the output was used:
+(Entry repaired by the Team Leader, Mazen Osama, on 2026-11-20: the original text was damaged by a bad paste during the PR #33 merge. The prompt is completed from its surviving first line; this section is rebuilt from the PR #33 description and the merged code.) Claude drafted FlightCancellationService and the cancel route in the flights module. In one MongoDB transaction the flight becomes CANCELLED only if it is still SCHEDULED, Member 4's cancelBookingsForFlight expires Pending Payment bookings and cancels Confirmed ones with a 100% refund, FLIGHT_CANCELLED notifications are sent and the FLIGHT_CANCELLED audit entry is written; refunds are submitted to Stripe after the commit. PR #33 added test/e2e/flights-cancel.e2e-spec.ts (6 tests), assumptions A-309 to A-311, the traceability row and the explanation section; the Team Leader reviewed and merged it after the full suite passed. Member 4's code was only called, not changed.
+================================================
+================================================
+Date: 2026-11-18
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: ITN-26
+Prompt:
+Build GET /api/itineraries/:id/flights step by step: read the traceability row, assumptions, Member 7's itinerary helpers and Member 5's ITN-25 code, then write the code and the e2e test, the assumptions, traceability row and explanation.
+How the output was used:
+Added ItineraryFlightsController, ItineraryFlightsService and the query DTO in the flights module (reusing FlightSearchService and Member 7's date helpers read-only), registered the Itinerary model with forFeature, and added test/e2e/itinerary-flights.e2e-spec.ts. Recorded A-312 and A-313. One test failed because I used airport codes with digits, and I renamed them. I ran typecheck, build and the full e2e suite before committing.
+================================================
+================================================
+Date: 2026-11-19
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-12, ITN-26
+Prompt:
+Check whether the infant fare rounding in flight search matches the booking total (A-308) by reading Member 4's code only, and check that my flights code never writes to bookings (A-304).
+How the output was used:
+Claude compared Member 4's calculateFlightPricing (A-42) with my search code. Both round each infant fare first and then the total, so I did not need to ask Member 4. I changed totalFare in flight-search.service.ts to use the same formula as booking (fare * 0.1) and recorded A-314. A search for the word "booking" in my flights code showed only read-only lookups, so A-304 stays as written. Member 4's code was only read, not changed. I ran typecheck and the flight e2e tests. I did not test a fare that lands exactly on half a cent, so the formula change is a safety step and not a confirmed bug fix.
+================================================
+
+================================================
+MEMBER 4 (mohamed-nasr.txt)
+================================================
+================================================
+Date: 2026-10-31
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (plan mode)
+Related Requirement: FLT-12, FLT-19, FLT-22
+
+Prompt:
+Read CLAUDE.md, docs/team-work-plan.pdf, docs/requirements/traceability.md, docs/requirements/assumptions.md, docs/data-model.md and docs/contracts/cabin-inventory.md. I am Mohamed Nasr, Member 4 (Flight booking). My scope is exactly the Member 4 section of the work plan and my rows in traceability.md. Work only inside my module folder. List my mandatory requirements with acceptance criteria, ask me about anything unclear, show 2 seat-hold approaches with trade-offs, and wait for my OK before coding.
+
+How the output was used:
+I used this to get a plan before any code. I checked the plan against my own list: atomic hold, round trip in one transaction, infants take no seat, 10 minute pending payment, expiry job, only scheduled flights of active airlines, stay inside my module, and the 20 parallel / 5 seat test. For its questions I picked the separate hold + details flow (matches A-20 and booking-states.md), member4_only so I don't touch other people's files, and using the draft contracts for now. I picked the transaction approach because then a round trip either works fully or not at all. I also asked it to add the airline-active check, small PRs, no new packages and only staging my own files. I did not pick autopilot because I wanted to read every change.
+================================================
+Date: 2026-10-31
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI
+Related Requirement: FLT-12, FLT-19, FLT-26, GEN-11
+
+Prompt:
+Create branch feature/FLT-12-passenger-rules-pricing from develop. Work only on the parts that don't depend on Member 3 or Member 6: DTOs and validation, passenger-type and age rules (A-21), fare and baggage totals (A-42), booking list grouping (A-36), refund calculation from policy tiers, and state-transition helpers using canTransition, with unit tests. Do not write seat counters or fake payments. Commit each step separately.
+
+How the output was used:
+I used this because Member 3 and 6 haven't merged their parts yet, so I couldn't build the hold. I kept the DTOs, the rules, the tests and the contract names file. I did NOT accept the first pricing test because it said 990, but by FLT-12 it should be 945 (450 adult + 450 child + 45 infant) and 975 with the bag, so I made it fix that. I also didn't accept the DOB test because it was failing for the wrong reason (there was no adult in it), so I made it add one. I asked for the DTO tests to check the exact fields and use fake names. It didn't write any seat counters or payment stuff.
+================================================
+
+================================================
+Date: 2026-11-02
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI
+Related Requirement: FLT-21, FLT-25, GEN-05, A-36, A-400, A-401, A-402
+
+Prompt:
+Implement the Member 4 flight-bookings Mongoose/module read slice on a new feature branch from the current passenger-rules branch. Add owner-only GET /api/flight-bookings and GET /api/flight-bookings/:id, reuse rules.ts and existing DTOs, add Swagger decorators and mongodb-memory-server tests, then update the related assumptions, traceability and explanation documentation.
+How the output was used:
+I reviewed and accepted the implementation on feature/FLT-25-flight-booking-list. It added the owner-scoped service and controller, response DTOs, authentication extraction, grouped/paginated list behavior, owner-safe detail projection, and an in-memory e2e suite. The build passed and the targeted flight-bookings tests passed; the generated test artifacts were removed before committing.
+================================================
+Date: 2026-11-06
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI
+Related Requirement: FLT-12, A-42, A-58, A-59, A-60
+
+Prompt:
+I'm Member 4. Team Leader requested changes on PR #6 (branch feature/FLT-12-passenger-rules-pricing). Please plan the fixes for the 3 blockers below. Stay on that branch and do not touch the feature/FLT-25 branch. Only change backend/src/flight-bookings/ and my own docs. No new packages. Do not push or commit until I approve.
+
+1. Sync: merge origin/develop into this branch. In docs/requirements/assumptions.md keep every entry already on develop (A-54 Exchange-rate details, A-55 Stored image files, A-56 reserved for another PR, A-57 official update). Move my three entries to the end of the file, after A-57, and renumber them: cabin inventory adapter -> A-58, payment adapter -> A-59, extra bags once per booking -> A-60. Then search the whole repo for any reference to my old numbers (A-54, A-55, A-56) in my code and docs and update only the ones that mean my entries. Verify each A-number heading appears exactly once.
+
+2. Rounding (A-42): in backend/src/flight-bookings/rules.ts, calculateFlightPricing must use roundMoney(segment.unitFare * 0.1) for each infant on each segment instead of rounding only the grand total. Use the existing shared roundMoney helper. Add a test in rules.spec.ts first and show me it fails before the fix: one segment at 33.33, 2 adults and 2 infants, expecting fareTotal 73.32 (66.66 + 3.33 + 3.33). Do not change the expected value to make the test pass.
+
+3. AI log (docs/ai-logs/mohamed-nasr.txt): do NOT decide this one yourself. Show me the first entry's [CONFIRM: ...] line and ask me whether I really gave those instructions. Then, according to my answer, either remove only the marker or delete the sentence. Also fix the second entry's closing line from "47 =" to "48 =". Do not add any prompts or claims that did not happen.
+
+After the plan, run npm test -- src/flight-bookings and npx tsc --noEmit, and show me the git diff --stat before any commit. Use two commits: one for the rounding code and test, one for the docs.
+
+How the output was used:
+The per-infant rounding regression test was added first and initially failed with 73.33, then the implementation was fixed using the shared roundMoney helper and the test passed at 73.32. The Member 4 assumption entries were moved after A-57 and renumbered A-58, A-59 and A-60. I was asked whether I really gave the instructions in the [CONFIRM: ...] line and answered yes, so only the marker was removed. The second entry's closing separator was corrected from 47 equals signs to 48. An A-56 placeholder was added during that round and is now being removed because develop supplies the real A-56 entry. The prompt was drafted with help from Claude (claude.ai) and I pasted it into Copilot.
+
+================================================
+Date: 2026-11-06
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (plan mode)
+Related Requirement: FLT-21, FLT-25, A-400, A-401, A-402
+Prompt:
+(1) Sync prompt: the exact prompt was not saved. In my own words, I asked Copilot to merge the latest develop into this branch after PR #6 was merged, renumber my PR 2 assumptions, and update the FLT-25 traceability entry.
+(2) Fixes for Team Leader's review of PR #9. This is a summary, not word for word. I told Copilot to stay on this branch and not commit or push until I approved, and gave it 5 tasks: renumber A-61..A-63 to A-400..A-402 and update the citations; make the status filter accept only EXPIRED, adding the failing e2e test first; set FLT-21 and FLT-25 to In progress; fix the AI log separators and requirement numbers and add this entry without inventing prompts; add TA questions to the explanation doc.
+How the output was used:
+The status test failed first (CONFIRMED returned 200), then the DTO was fixed. The assumptions were renumbered, traceability set to In progress, and the explanation doc got TA questions. The prompts were drafted with help from Claude (claude.ai) and I pasted them into Copilot.
+================================================
+Date: 2026-11-10
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (plan mode)
+Related Requirement: FLT-22, FLT-12, GEN-11, A-403 to A-407
+Prompt:
+(Short version, not word for word. The real prompt was long.)
+I asked Copilot to plan the seat hold endpoint (POST /api/flight-bookings/hold) and the expiry. I told it to hold seats only through Member 3's CabinInventoryService, put both legs of a round trip and the booking in one transaction, make an expired hold release its seats, and write the tests first (20 parallel holds on 5 seats should give exactly 5). Plan only, no commit or push, and ask me before choosing assumptions from A-403.
+How the output was used:
+I read the plan and answered its assumption questions (A-403 to A-407). I added two things to the answers: the expiry has to be one atomic update so only one caller releases the seats, and the hold price is only preliminary because bags come later. Things I sent back: the first test file (the helper read models from globalThis and used random airline codes), the DTO file twice (a class was used before it was defined), the plan to delete and recreate the service file, and the assertPayable test (it only checked the expired case). The tests were written first and failed first. After the implementation the unit tests, the hold e2e tests, typecheck and build passed. The payment endpoint test waits for Member 6's adapter. The prompts were drafted with help from Claude (claude.ai) and I pasted them into Copilot.
+================================================
+Date: 2026-11-11
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (interactive mode)
+Related Requirement: FLT-19, FLT-21, A-408 to A-410
+Prompt:
+I asked Copilot to implement passenger details for a held flight booking, including validation, baggage pricing, ownership, expiry handling, tests, and documentation. I told it not to commit, not to edit the AI log, and to stay within my module scope.
+How the output was used:
+Copilot added the passenger-details endpoint, DTO validation, rules, pricing updates, tests, and documentation. I asked Claude (the chat) to review each Copilot approval prompt. I caught the missing fullName/documentNumber in addPassengers, the race with the expiry job, the 201 versus 200 response status, and the misplaced validatePassengerDetails function in rules.ts. The unit tests, e2e tests, full test suite, typecheck, build, formatting, and scope checks passed. The prompts and review notes were drafted with help from Claude (claude.ai) and I pasted them into Copilot.
+================================================
+Date: 2026-11-11
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (interactive mode)
+Related Requirement: GEN-11, FLT-19, A-411
+Prompt:
+I asked Copilot to finish the confirmed-to-completed flight-booking job, add the tests and documentation, add payability tests for confirmed and cancelled bookings, and run a break-it check without committing. I told it to preserve the uncommitted service file with an external backup, restore it from that backup, and run the full validation checks.
+How the output was used:
+Copilot added the completion service method, ten-minute job, e2e tests, A-411, and traceability/explanation updates. The break-it check removed the CONFIRMED filter temporarily; the non-confirmed-state and idempotence tests failed as expected, then the original file was restored with the same SHA256 and all completion tests passed. It also added the two BOOKING_NOT_PAYABLE unit cases. The full suite passed with 27 suites and 308 tests, along with typecheck, build, forbidden-write and duplicate-assumption checks. No commit or push was made.
+================================================
+Date: 2026-11-11
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (interactive mode)
+Related Requirement: FLT-22, FLT-19, A-412, A-413
+Prompt:
+I asked Copilot to add Member 2's role guards and CurrentUser pattern to the flight-booking endpoints, expire stale holds when passenger details are used, and then implement Mazen's round-trip sanity and mixed-airline review items. I told it not to commit, not to edit shared or Member 2/3 files, and to run the requested tests and checks.
+How the output was used:
+Copilot added USER role protection, moderator/admin 403 tests, stale-hold expiry assertions, round-trip validation for timing, reverse route and same-flight cases, mixed-airline baggage pricing coverage, A-412/A-413, and the explanation updates. I corrected the round-trip fixtures so valid return legs use the reverse route and depart after outbound arrival. The full suite passed with 27 suites and 317 tests, plus typecheck and build. No commit or push was made.
+================================================
+
+================================================
+Date: 2026-11-12
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (interactive mode)
+Related Requirement: FLT-19, FLT-21, A-408
+
+Prompt:
+Short version, not word for word: Mazen's review of my PR found that the passenger-details endpoint did not match the agreed path (POST /api/flight-bookings). The /:id/passengers path came from advice by Claude (the chat) and my earlier plan. I asked Copilot to move it to POST /api/flight-bookings with bookingId in the body, update tests and docs, and fix the separator lines.
+
+How the output was used:
+Copilot moved the endpoint, updated the tests and docs, and fixed the separator lines. Tests, typecheck and build passed. No commit was made.
+================================================
+
+================================================
+Date: 2026-11-12
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI (interactive mode)
+Related Requirement: FLT-29, GEN-06, A-414, A-415, A-416
+Prompt:
+Implement the Member 4 flight-booking moderator views and booking local-time fields on feature/FLT-29-moderator-bookings. Use the exact FLT-29 routes, enforce assigned-airline moderator access, exclude documentNumber and date of birth from the CSV, include Confirmed, Completed and Cancelled bookings only, preserve UTC fields, return null local fields with warnings for invalid airport time zones, update the explanation, assumptions and approved traceability rows, and do not commit.
+
+How the output was used:
+Copilot added the separate moderator controller, paginated booking view, CSV export with escaping and formula-injection protection, local departure and arrival fields, authorization and validation tests, Swagger schema assertions, A-414 through A-416, explanation and traceability updates. The focused and full test suites passed (343 tests before the final Swagger-only check), followed by typecheck and build. No commit was made.
+================================================
+
+================================================
+Date: 2026-11-12
+Student: Mohamed Nasr
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-29, GEN-06, A-414, A-415, A-416
+Prompt:
+I asked Claude to review the FLT-29 moderator-booking and GEN-06 local-time work against the requirements, contracts, assumptions and Member 4 scope, and to help check the implementation decisions, documentation wording and test coverage before the Copilot changes were finalized.
+
+How the output was used:
+I used Claude's review to refine the implementation and documentation decisions: the exact moderator routes, assigned-airline authorization, inclusion of Confirmed/Completed/Cancelled bookings, exclusion of document numbers and date of birth from the CSV, local-time fallback behavior, Swagger assertions, assumptions A-414 to A-416, and traceability wording. I reviewed the resulting changes and ran the focused and full tests, typecheck and build.
+================================================
+
+================================================
+Date: 2026-11-13
+Student: Mohamed Nasr
+Tool: GitHub Copilot CLI
+Related Requirement: FLT-29, GEN-06, A-414, A-415, A-416
+Prompt:
+Resolve the merge conflict in docs/requirements/assumptions.md after merging origin/develop into feature/FLT-29-moderator-bookings. Keep develop's A-800 to A-805 entries and my A-414 to A-416 entries, check for duplicate numbers and conflict markers, preserve only my FLT-29 and GEN-06 traceability changes, finish the merge with the default merge message, run tests, typecheck and build, and push if all checks pass.
+
+How the output was used:
+The merge conflict was resolved by keeping both members' assumption entries in the requested order with blank lines and no duplicate numbers. The traceability check preserved only my FLT-29 and GEN-06 row changes. The merge commit b2108fd was created with the default merge message and the Copilot co-author trailer. The full suite passed with 32 suites and 398 tests, typecheck and build passed, and the branch was pushed.
+================================================
+
+================================================
+Date: 2026-11-16
+Student: Mohamed Nasr
+Tool: Codex
+Related Requirement: FLT-06, FLT-23, FLT-26, GEN-06, GEN-11, A-37, A-417
+Prompt:
+Complete the remaining Member 4 flight-booking requirements on the current branch. Review the project guidance, work plan, traceability, assumptions, contracts and existing implementation before making changes. Implement FLT-23 e-ticket generation, FLT-26 cancellation with a refund preview and explicit confirmation, and the Member 4 provider-cancellation hook needed for FLT-06. Follow the agreed module boundaries and payment contracts, add focused tests, and update the relevant explanations, traceability, assumptions and AI log.
+
+How the output was used:
+I reviewed and applied the changes to complete the remaining Member 4 booking flows. The work adds an owner-only PDF e-ticket with local and UTC flight times, and a two-step FLT-26 cancellation flow that checks the confirmed refund quote before changing the booking, releasing seats or creating a refund. It also adds the Member 4 FLT-06 integration hook for Member 3 to expire pending holds and cancel confirmed bookings with a full provider refund; Member 3's endpoint still needs to call this hook.
+
+I added unit and e2e coverage, updated assumptions A-37 and A-417, traceability, the module README and explanation, and this log. All 10 flight-booking-related test suites (99 tests), typecheck and build passed. The e2e tests used no Stripe credentials, so they covered refund-record creation and missing-key handling without making a live Stripe request.
+================================================
+
+================================================
+MEMBER 5 (eyad-alsayed.txt)
+================================================
+================================================
+Date: 2026-11-16
+Student: Eyad Alsayed
+Tool: Claude Code
+Related Requirement: HTL-01, HTL-02, HTL-03, HTL-05, HTL-09, HTL-10, GEN-08, A-500, A-501
+Prompt:
+I am Eyad Alsayed, Member 5 (Hotels Catalog, Search & Reviews). Read CLAUDE.md, the work plan, traceability.md,
+assumptions.md, data-model.md and the hotels README. List my mandatory requirements, acceptance criteria and
+assumptions, check what other modules (Member 2 setActive, Member 6 hotel-bookings and payments) already use
+from hotels, and propose small PRs. After my OK, implement PR 1 (hotel profile, photos, policies, rooms) with
+e2e tests for every acceptance criterion, update traceability, write docs/explanations/hotels.md and open a PR.
+How the output was used:
+Claude Code planned 4 stacked PRs, which I approved (decisions: ask the Team Leader for hotel AuditAction values;
+stack branches). For PR 1 it generated HotelsController/HotelsService (create, public details, moderator edit,
+up to 5 photos with an atomic limit, policies), RoomsController/RoomsService (add room with unique name, edit
+beds/occupancy/price), DTOs with class-validator and Swagger docs, and 34 e2e tests in
+backend/test/e2e/hotels-profile.e2e-spec.ts (including 403/401/400/404/409 cases, parallel photo uploads and a
+price change not affecting an existing reservation). It kept HotelsService.setActive unchanged for Member 2 and
+avoided module cycles with Accounts/Payments/HotelBookings. The full e2e suite (26 suites, 372 tests) passed,
+the build succeeded and the 8 endpoints appear in Swagger. Added A-500, A-501.
+================================================
+================================================
+Date: 2026-11-16
+Student: Eyad Alsayed
+Tool: Claude Code
+Related Requirement: HTL-01 (docs fix), HTL-04, HTL-05, HTL-06, HTL-08, A-25, A-48, A-502, A-503
+Prompt:
+Before PR 2, fix the AI log on the PR 1 branch: restore docs/ai-logs/eyad.txt (it belongs to another teammate
+also called Eyad) to its develop version, move my entry to docs/ai-logs/eyad-alsayed.txt with my full name and
+without the sentence saying I reviewed the code, name me "Eyad Alsayed" wherever I'm listed as owner, commit and
+push to PR #27, then start PR 2 (availability ranges, blocks, room deactivation/deletion, room status view).
+How the output was used:
+Claude Code restored eyad.txt (identical to develop), created eyad-alsayed.txt, renamed the owner in A-500, A-501,
+docs/explanations/hotels.md and the hotels README, and pushed this to PR #27. For PR 2 it generated
+RoomAvailabilityService (add/update/remove ranges with merging of touching ranges and an optimistic version check,
+BLOCK/UNBLOCK through room_nights in a transaction, HTL-08 status view), room deactivation/reactivation and
+deletion in RoomsService, the endpoints with Swagger docs, and 25 e2e tests in
+backend/test/e2e/hotels-availability.e2e-spec.ts (409 cases over held/confirmed nights, expired holds, parallel
+blocks, a block racing two holds, deletion of a previously reserved room, every status of the view). The full
+suite (38 suites, 504 tests) passed, the build succeeded and the endpoints appear in Swagger. Added A-502, A-503.
+The code has not been reviewed by me yet.
+================================================
+================================================
+Date: 2026-11-16
+Student: Eyad Alsayed
+Tool: Claude Code
+Related Requirement: HTL-11, HTL-12, HTL-15, HTL-02, ITN-25, A-02, A-24, A-26, A-504
+Prompt:
+OK, start PR 3 (hotel search with filters and sorting, available rooms for dates, and the itinerary hotel search).
+How the output was used:
+Claude Code generated AvailabilityService.findFreeRooms (the shared availability function from the room-availability
+contract, exported for Member 6), HotelSearchService (city or country search with the A-26 capacity rule, check-in
+not in the past in the hotel city's time zone, cheapest qualifying room price, inclusive price and min rating
+filters, price/rating sort, pagination), GET /api/hotels/:id/rooms/available, availableRooms on GET /api/hotels/:id
+when dates are given, and GET /api/itineraries/:id/hotels (owner only, group dates, reusing the search). It added 21
+e2e tests in backend/test/e2e/hotels-search.e2e-spec.ts, including booked/blocked/held/expired nights, the capacity
+rule, two cities 25 hours apart for the time zone rule, every filter and sort, and ITN-25 access and group dates.
+The full suite (39 suites, 525 tests) passed, the build succeeded and the endpoints appear in Swagger. Added A-504.
+The code has not been reviewed by me yet.
+================================================
+================================================
+Date: 2026-11-16
+Student: Eyad Alsayed
+Tool: Claude Code
+Related Requirement: HTL-23, HTL-24, HTL-02, GEN-09, GEN-10, A-49, A-505
+Prompt:
+OK, start PR 4 (reviews). When you get to Member 8's moderation tests, stop before editing their files and show me
+the exact change and why, as a short message I can send to Member 8. (After Member 8 approved:) Include the exact
+change to their moderation tests in a separate commit that says they approved it, run the full suite, finish the
+docs, push and open PR 4.
+How the output was used:
+Claude Code generated ReviewsService and controllers (POST /api/hotel-bookings/:id/review for the owner of a
+Completed reservation, PATCH/DELETE /api/reviews/:id for the author, GET /api/hotels/:id/reviews newest first and
+paginated, the 5 newest reviews on the hotel page), rating recalculation inside the same transaction with a hotel
+version bump, and ReviewModeration (the REVIEW handler for Member 8's registry, registered via ModuleRef to avoid a
+module cycle). It added 18 e2e tests in backend/test/e2e/hotels-reviews.e2e-spec.ts (status checks, validation,
+ownership, parallel duplicate reviews, 6 parallel reviews with an exact average, hidden reviews, Deleted user,
+report/hide/unhide/admin delete). It stopped before touching Member 8's test file and drafted the message and diff;
+after Member 8 approved, it applied exactly that change in a separate commit. Full suite: 40 suites, 544 tests
+passed; build succeeded; endpoints appear in Swagger. Added A-505. The code has not been reviewed by me yet.
+================================================
+================================================
+Date: 2026-11-18
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-02, A-500
+Prompt:
+The leader's review of PR #28 said hotels.service.ts and hotels-profile.e2e-spec.ts cite A-502 for deactivated hotel visibility, but the rule is A-500. Walk me through fixing it in my Codespace.
+How the output was used:
+Claude checked every A-502 reference: only these two were wrong (the others are about merged ranges and are correct). It gave me the git and sed commands. I changed both lines to A-500, checked git diff and ran test/e2e/hotels-profile: 34 tests passed.
+================================================
+================================================
+Date: 2026-11-18
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-06, A-503
+Prompt:
+In his review of PR #31 the leader said room deactivation in rooms.service.ts is still check-then-write and asked me to make it conditional on the room version (__v) that Member 6's hold now bumps. Guide me through the fix in my Codespace.
+How the output was used:
+Claude explained the race (a hold landing between the reservation check and the save) and drafted the change: a deactivate() method that reads __v, checks for upcoming reservations, saves only if __v is unchanged (bumping it) and otherwise checks again, plus 2 e2e tests that force a version change into that gap (with a hold: 409; without: retry and 200). It also drafted the updates to A-503, hotels.md (new Q15) and the HTL-06 traceability row. I applied them, ran typecheck, the availability suite (27 passed), the full suite (40 suites, 551 tests passed) and the build.
+================================================
+================================================
+Date: 2026-11-20
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: GEN-07, HTL-01, HTL-06, A-33
+Prompt:
+The leader asked Member 5 to call AuditLogService in backend/src/hotels for HOTEL_CREATED, ROOM_DEACTIVATED, ROOM_REACTIVATED, ROOM_DELETED, ROOM_DATES_BLOCKED and ROOM_DATES_UNBLOCKED (names added in PR #36), following flight-cancellation.service.ts, with e2e tests, the GEN-07 traceability row and the AI log. Guide me through it in my Codespace.
+How the output was used:
+Claude wrote the change as a patch: the controllers pass the logged-in user, and each action writes its audit entry with AuditLogService in the same transaction as the change (deactivate/reactivate only when the state really changes; a refused request writes nothing; a failed audit write rolls the action back). It also wrote test/e2e/hotels-audit.e2e-spec.ts (5 tests), Q16 in hotels.md and the HTL-01, HTL-06 and GEN-07 traceability notes. I applied the patch in my Codespace (checksum and git status checked), ran typecheck, the three hotel suites (66 passed), the full suite (44 suites, 566 tests passed) and the build.
+================================================
+
+================================================
+MEMBER 6 (mohamed-reyad-mohamed.txt)
+================================================
+================================================
+Date: 2026-11-11
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: HTL-16, HTL-18, HTL-20, HTL-22, GEN-11, A-08, A-39
+Prompt:
+I am Member 6. Start work on my hotel booking and payment module using the updated requirements and work plan. Keep edits to my part only; stop if a change is needed in shared code or another member's module.
+
+How the output was used:
+Created feature/HTL-16-hotel-booking and implemented multi-room hotel holds, owner list/detail,
+the hotel moderator reservations view, scheduled expiry/completion jobs, and Member 6's hotel-booking tests.
+Added e2e cases for atomic holds, rollback, concurrency, ownership, moderator access,
+adult/child occupancy, and expiry releasing inventory. Updated only Member 6's relevant hotel traceability rows.
+Payment creation, webhook, cancellation and refunds are not part of this PR.
+After the review fixes, typecheck and build passed; all 8 hotel-booking e2e tests passed.
+The full test run had 26 of 27 suites pass (293 of 294 tests); one unrelated reference-data Swagger request got ECONNRESET.
+Rerunning that reference-data suite by itself passed all 13 tests.
+ No shared source files or other members' module files were edited.
+================================================
+Date: 2026-11-16
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: PAY-01, PAY-02, PAY-03, PAY-04, HTL-17, HTL-21
+Prompt:
+“now lets do the second pr”; “keep in mind already merged pr1”; “look I just merged pr1 I but this project is still the same as the last edits as I just want to make at least 3 pulls so in the code we are still where we left off and started the PRs”.
+
+How the output was used:
+Created the payment implementation on feature/PAY-01-stripe-payments: policy acceptance, Stripe PaymentIntents, signed idempotent webhooks, hotel cancellation and refunds, payment/refund records, and Member 6 e2e tests. Kept PR1 merged into develop and isolated payment work in its own PR. Added payment explanation and traceability updates.
+
+================================================
+Date: 2026-11-16
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: PAY-01, PAY-02, PAY-03, PAY-04, HTL-17, HTL-21
+Prompt:
+The reviewer approved the code fixes and asked to restore the Nov 11 AI log exactly, add a separate implementation entry with the actual prompt, list requirement IDs and done/open work in the PR description, then push these documentation-only changes.
+
+How the output was used:
+Restored the Nov 11 hotel-only entry from origin/develop unchanged. Added a separate entry for payment implementation commit 3932731 and this entry for the documentation follow-up. The live Stripe run, refund-failure/notification tests, and Member 4's FLT-26 refund-hook integration remain open.
+================================================
+Date: 2026-11-16
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: PAY-01, PAY-03, HTL-17, HTL-21
+Prompt:
+“finally merged now lets finish this project to make the final pr” and the reviewer follow-up requesting the AI-log correction, final requirement status, and Member 6 remaining follow-ups.
+
+How the output was used:
+Created the final Member 6 follow-up branch from the latest develop. Updated cancellation refund selection to skip charges whose refundable balance is exhausted, added an e2e case proving a previously refunded duplicate charge is not chosen again, and added failure-webhook, refund-failure, and notification assertions. Updated Member 6 traceability and payment docs. Member 4's FLT-26 route wiring and real Stripe test-mode verification remain external follow-ups.
+Verification: typecheck and build passed; payment e2e passed 16/16; full suite passed 33/34 suites (435/436 tests) with one unrelated Member 4 Swagger ECONNRESET, and that suite passed 7/7 on isolated rerun.
+================================================
+Date: 2026-11-16
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: PAY-01, PAY-02, PAY-03, PAY-04, HTL-17, HTL-21
+Prompt:
+Apply the pasted reviewer-requested fixes to Member 6's payment PR only. PR1 is already merged; keep the payment work on its own branch, and prepare the requested fixes for re-review.
+
+How the output was used:
+Added duplicate-payment protection and full refunds for distinct duplicate successes; fixed Cairo/New York hotel calendar-date comparisons; required complete flight passenger details before payment; and added illegal transition tests. Added card-only PaymentIntents, shared FlightBookingsService.assertPayable usage, conditional expired-seat release, policy matchedCount validation, handled canceled/succeeded expired intents, response DTO schemas, contract reference formats, and Member 6's flight cancellation refund hook. Restored this original 2026-11-11 hotel-only entry unchanged.
+Typecheck and build passed; the payment e2e suite passed 14/14 and the hotel-booking suite passed 10/10. The full backend suite passed 32/34 suites (432/434 tests); two unrelated Accounts and Notifications Swagger requests failed with ECONNRESET. Rerunning those two suites together passed 2/2 suites and 34/34 tests. The live Stripe test-mode/CLI flow was not run because the CLI and local test credentials are unavailable; no secret values were accessed. Member 4 still needs to call the exposed FLT-26 refund hook in their route.
+================================================================================================
+Date: 2026-11-18
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: HTL-16, HTL-18
+Prompt:
+Apply Member 1's requested changes to PR #31: fix the `__v` type error, preserve 404 for inactive rooms, add a hold-versus-range-removal regression test, run typecheck, build and the full suite, include the requirement IDs in the PR and commit, and push the fixes for review.
+
+How the output was used:
+Used the room version from the active-room snapshot read in the transaction and restored `isActive: true` to the room lookup. Added a five-round e2e race check between a hotel hold and range removal. Updated the hotel-booking explanation, traceability and this AI log. Typecheck and build passed. The full backend run passed 39/40 suites (549/550 tests); its only failure was an Accounts Swagger request with ECONNRESET. The Accounts suite passed 26/26 on isolated rerun, and the hotel-booking suite passed 11/11. OpenAI Codex generated the edits, which were reviewed and tested before pushing.
+================================================
+================================================
+Date: 2026-11-20
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: HTL-21, PAY-02, PAY-03, PAY-04
+Prompt:
+Implement the team leader's Member 6 follow-up: add a refund preview before hotel cancellation, add Member 6's remaining listed tests, and update requirement statuses honestly. Preserve the Stripe API parameter change already made by the student.
+
+How the output was used:
+Added a two-step hotel cancellation flow that previews the policy refund and requires confirmation with the same amount and percent; a changed quote is rejected before cancellation. Added e2e cases for zero-refund cancellation, quote changes, flight policy acceptance and USD/non-USD flight payments, and updated the existing Stripe request assertion to match the student's automatic payment methods parameters. Updated the payments explanation, Member 6 README, and relevant traceability rows. The new e2e cases were not run in this change, so the touched rows remain In progress pending execution and any fixes.
+================================================
+================================================
+Date: 2026-11-20
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-16, HTL-17, HTL-18, HTL-20, HTL-21, HTL-22, HTL-23, PAY-01, PAY-02, PAY-03, PAY-04, GEN-11, A-600
+Prompt:
+Finish the work Codex left unfinished for the team leader's Member 6 follow-up: a refund preview before hotel cancellation (HTL-21, like flights), my own listed missing tests, and set my rows to Done honestly. The Stripe automatic_payment_methods change was already made by me.
+How the output was used:
+Moved the uncommitted Codex work onto feature/HTL-21-refund-preview from the latest develop and ran it: the two-step hotel cancellation and Codex's new tests passed. Added payment e2e tests for webhook amount/currency mismatch and a late success after hold expiry. Added hotel-booking e2e tests for booking-time pricing, occupancy/child-age/duplicate/foreign-room rejection, the 10-minute hold, overlap with Confirmed nights and live holds, elapsed-hold replacement, invalid and out-of-range dates, the Completed transition, grouping and filters, and pagination for the owner and moderator lists. Recorded A-600, updated traceability rows to Done (noting the live Stripe test-mode run is still to be done), the explanations, the READMEs and this log. Typecheck and build pass; payments 22/22 and hotel-bookings 22/22. Full parallel runs pass 571-574/576. The failures are read ECONNRESET on Swagger/robustness requests in several members' suites, and each passes when rerun alone. Reviewed and tested by the student at the checkpoint.
+================================================
+
+================================================
+MEMBER 7 (eyad.txt)
+================================================
+================================================
+Date: 2026-11-01
+Student: Eyad
+Tool: agy cli
+Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, GEN-08, GEN-10, A-28, A-29, A-30, A-31, A-44, A-47, A-50
+Prompt:
+Implement Member 7 (Itineraries and Budgets) backend module in NestJS for Milestone 1.
+Follow all requirements from the requirements Excel, project description PDF, work plan,
+CLAUDE.md, and docs/data-model.md.
+Build all endpoints for itineraries, days with reordering and city grouping, activities with media upload,
+budgets, transport costs, budget summary with FXRatesAPI currency conversion and daily caching/stale fallback,
+public search with filters, public read-only view, and itinerary cloning with attribution.
+Implement comprehensive e2e tests covering all acceptance criteria, validation rules,
+ownership isolation, and Swagger UI documentation.
+How the output was used:
+The agy CLI generated:
+1. ItinerariesController, ActivitiesController, BudgetsController, TransportCostsController covering all 24 REST endpoints.
+2. ItinerariesService implementing business logic for itinerary CRUD, atomic day addition/editing/deletion/reordering,
+   activity and image attachment/deletion (integrated with UploadsService and ImageUploadInterceptor under GEN-08),
+   budget entries, transport costs with day linkage (A-47), budget summary with FX conversion via ExchangeRatesService,
+   public search with filters (duration, country, city, keywords, deactivated author exclusion under A-50),
+   and deep cloning with independent IDs and author attribution (A-31).
+3. Derived read-side logic (A-44) computing day numbering, calendar dates, and consecutive-day city groups (ITN-09)
+   dynamically on read, preventing stale data.
+4. Comprehensive e2e test suite (32 tests in backend/test/e2e/itineraries.e2e-spec.ts) covering all endpoints,
+   validation errors (400), authentication (401), role access (403), ownership isolation (404),
+   consecutive city groups, reordering, day deletion cascade, budget currency conversion, public search and cloning.
+5. All 105 tests across the entire repository pass with zero regressions.
+The student reviewed the plan, code, Swagger annotations, and verified the test suite.
+================================================
+Date: 2026-11-03
+Student: Eyad
+Tool: agy cli
+Related Requirement: ITN-01, ITN-05, ITN-18, ITN-21, A-31, A-56
+Prompt:
+Address code review blockers from Team Leader Mazen on PR #5:
+1. Prevent image deletion in parent itineraries from breaking clones by checking references before unlinking (A-31).
+2. Enhance public search keyword matching: escape regex special characters (e.g. parens) and resolve country/city names via ReferenceData.
+3. Add work-plan required tests: 61st day rejection (409) and clone editing independence + image preservation.
+4. Document assumption A-56 in assumptions.md.
+5. Update traceability.md status to 'Done (auth wiring pending Member 2)' and add ITN-18 default currency test.
+How the output was used:
+The agy CLI updated ItinerariesService, ItinerariesModule, assumptions.md, traceability.md, and test/e2e/itineraries.e2e-spec.ts.
+All 109 tests across all 8 test suites pass cleanly.
+================================================
+Date: 2026-11-06
+Student: Eyad
+Tool: agy cli
+Related Requirement: ITN-21, A-56, A-57
+Prompt:
+Resolve the merge conflict with origin/develop in docs/requirements/assumptions.md (keeping A-56 before the Official update 2026-11-03 / A-57 section), strengthen the city-name keyword search test to use 'New York' (cityId 'new_york') so it proves City name resolution rather than matching cityId, and run full typecheck, build, and test suite.
+How the output was used:
+The agy CLI merged origin/develop, resolved the assumptions.md conflict, updated itineraries.e2e-spec.ts to assert q=New York against cityId 'new_york', and verified that npm run typecheck, npm run build, and all 114 tests across 8 suites pass.
+================================================
+================================================
+Date: 2026-11-20
+Student: Eyad
+Tool: Codex (GPT-6)
+Related Requirement: GEN-09, GEN-10
+Prompt:
+I am Eyad, Member 7. Review the project history, moderation contract and related PR reviews, then register itinerary moderation in backend/src/itineraries, add end-to-end tests for reporting, hiding and deleting itineraries, update the GEN-09/GEN-10 traceability rows and AI log, and open a PR.
+How the output was used:
+Added ItineraryModeration and registered it with ModerationRegistry from ItinerariesModule. Reports now check itinerary visibility; admin hide/unhide uses a conditional update and logs only actual changes through the existing moderation service; admin deletion uses the itinerary cleanup path and leaves independent clones intact. Added four itinerary moderation e2e tests and updated the shared moderation test's missing-itinerary expectations from 501 to 404. Updated the itineraries README, content moderation contract, itineraries explanation and GEN-09/GEN-10 traceability rows. Targeted moderation tests passed (2 suites, 24 tests); the full backend suite passed (47 suites, 598 tests), and typecheck and build passed. Pushed the feature branch and opened PR #46 to develop. (Moved here from eyad-alsayed.txt by the Team Leader: the entry was saved in Member 5's log by mistake.)
+================================================
+
+================================================
+MEMBER 8 (mekabaty.txt)
+================================================
+================================================
+Date: 2026-11-12
+Student: mekabaty
+Tool: Claude Code
+Related Requirement: BLG-01, BLG-02, BLG-03, BLG-04, BLG-08
+Prompt:
+I am Member 8 (Blog, Community & Moderation). After a summary of my mandatory requirements, I asked Claude Code to "start posts": implement the post endpoints in my module, following CLAUDE.md, the data model and the API conventions.
+How the output was used:
+Claude Code created branch feature/BLG-01-posts from develop and implemented POST /api/posts, GET /api/posts (with tag filter), GET /api/posts/mine, and GET, PATCH and DELETE /api/posts/:id in backend/src/blog/ (DTOs, PostsService, PostsController with Swagger docs). Drafts, admin-hidden posts (GEN-10) and posts of deactivated authors (A-50) are excluded from public views; tag limits and normalization follow BLG-08; deleting a post removes its comments and likes in one transaction. It wrote 30 e2e tests (backend/test/e2e/blog-posts.e2e-spec.ts) on the in-memory replica set; the full suite (229 tests) passed and the six endpoints were confirmed in the generated Swagger JSON. It recorded assumptions A-800 to A-802, updated traceability.md and wrote docs/explanations/blog.md. It did not read or edit .env and did not touch Atlas. I reviewed the plan, the assumptions and the Swagger test script, and will test the endpoints in Swagger at the checkpoint.
+================================================
+Date: 2026-11-12
+Student: mekabaty
+Tool: Claude Code
+Related Requirement: BLG-05, BLG-06, BLG-07
+Prompt:
+"yes finish all the work please" (after Claude Code listed my remaining Member 8 work). This step: comments and likes.
+How the output was used:
+Claude Code implemented POST /api/posts/:id/comments, PATCH and DELETE /api/comments/:id, and POST and DELETE /api/posts/:id/like (CommentsService, LikesService, controllers with Swagger docs). Likes rely on the unique { postId, userId } index; the like or comment and the post's likeCount/commentCount/interactionScore change in one transaction. It wrote 13 e2e tests, including two concurrency tests (10 parallel likes by one user give exactly one like; 8 users at once give a count of 8); all blog tests passed. It recorded A-803, updated traceability.md and docs/explanations/blog.md. No .env or Atlas access in tests. I will review the code and test it in Swagger at the checkpoint.
+================================================
+Date: 2026-11-12
+Student: mekabaty
+Tool: Claude Code
+Related Requirement: BLG-02, BLG-08, BLG-09, BLG-10, BLG-12
+Prompt:
+"yes finish all the work please". This step: tag pages, keyword search, post images and the author page.
+How the output was used:
+Claude Code added GET /api/tags/:tag/posts, keyword search on GET /api/posts?q= (title, tags and author name, ordered by interaction score then newest, keyword escaped), POST and DELETE /api/posts/:id/images using the shared UploadsService with a conditional push for the 5-image limit, and GET /api/authors/:id with published posts and public itineraries read from Member 7's collection. It wrote 12 e2e tests (blog-discovery.e2e-spec.ts); all 55 blog tests passed. It recorded A-804 and A-805, updated traceability.md and docs/explanations/blog.md. I will review the code and test it in Swagger at the checkpoint.
+================================================
+Date: 2026-11-12
+Student: mekabaty
+Tool: Claude Code
+Related Requirement: GEN-09, GEN-10, GEN-07
+Prompt:
+"yes finish all the work please". This step: reports and admin moderation.
+How the output was used:
+Claude Code implemented POST /api/reports, GET /api/admin/reports, PATCH /api/admin/reports/:id (DISMISS, HIDE, DELETE), PATCH /api/admin/content/:type/:id/hide and DELETE /api/admin/content/:type/:id in backend/src/moderation/, with a ModerationRegistry where each content owner registers a ModeratableContentService (contract §3). It wrote the POST and COMMENT handlers in the blog module; REVIEW and ITINERARY answer 501 CONTENT_TYPE_NOT_AVAILABLE until Members 5 and 7 register theirs, and it documented how in content-moderation.md §5. Every admin action writes an audit entry; hiding or deleting closes all open reports about the item. It wrote 16 e2e tests (moderation.e2e-spec.ts), including concurrent duplicate reports. The full suite passed except one assertion in Member 2's accounts test, which counts every /api/admin route and now sees the 4 moderation routes; Claude Code did not edit that file and I will ask Member 2 to narrow the filter. It recorded A-806, updated traceability.md, the contract and docs/explanations/moderation.md. I will review the code and test it in Swagger at the checkpoint.
+================================================
+Date: 2026-11-15
+Student: mekabaty
+Tool: Claude Code
+Related Requirement: GEN-09, GEN-10, GEN-07
+Prompt:
+The Team Leader's review of PR #21 (shared as a screenshot): fix the failing Swagger count test in backend/test/e2e/accounts.e2e-spec.ts by counting Member 2's operations by Swagger tag, and remove .vscode/settings.json.
+How the output was used:
+Claude Code merged the latest develop into the branch earlier (assumptions.md and traceability.md conflicts kept both sides). For this review it changed only the approved assertion so it counts operations tagged Accounts or Administration instead of every /api/admin path, and removed .vscode/settings.json, each in its own commit. The full suite passed (415 tests, 33 suites) and tsc was clean. The optional follow-ups (importing AccountsModule, avoiding a duplicate audit entry when two admins hide the same item at once) were not done in this step.
+================================================
+Date: 2026-11-15
+Student: mekabaty
+Tool: Claude Code
+Related Requirement: GEN-10, GEN-07
+Prompt:
+"Yes, do both": the two optional follow-ups from the Team Leader's PR #21 review (import AccountsModule in the moderation module; avoid duplicate audit entries when two admins hide the same item at once).
+How the output was used:
+Claude Code changed moderation.module.ts to import AccountsModule for the User model instead of registering it with forFeature. It changed ModeratableContentService.setHidden to return whether the flag actually changed, using a conditional update on isHidden in the POST and COMMENT handlers, and ReportsService now writes the CONTENT_HIDDEN/UNHIDDEN audit entry only for a real change (or when reports were closed); the response gained a `changed` field. It added 3 e2e tests, including two concurrency tests (5 admins hiding the same post or comment at once give one change, one audit entry and a comment count lowered once), and updated the contract §3 and §5, A-806 and docs/explanations/moderation.md. Full suite passed.
+================================================
+

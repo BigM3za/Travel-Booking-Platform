@@ -1,0 +1,1044 @@
+# Assumptions and interpretations
+
+Every place where the Excel (authoritative), the project PDF or the work plan is ambiguous, incomplete or contradictory is recorded here with a proposed interpretation.
+
+- **Status:** `proposed` means it waits for the Team Leader (and the owning member where named). `confirmed` means agreed; it then becomes binding for the owner. `rejected` means replaced by a newer entry.
+- **Adding entries:** members add new entries at the end of the file and never renumber existing ones. Numbers up to A-60 stay as they are.
+- **Number blocks:** new entries use only your own block: Member 1 A-61 to A-99, Member 2 A-200+, Member 3 A-300+, Member 4 A-400+, Member 5 A-500+, Member 6 A-600+, Member 7 A-700+, Member 8 A-800+. Never add placeholder or "reserved" entries for someone else's numbers.
+- **Duplicate check:** before committing, run the PowerShell one-liner in CLAUDE.md ("Sources of truth", Assumption numbers). It must print nothing.
+- **Precedence:** the Excel wins over the PDF and the work plan (CLAUDE.md, "Sources of truth").
+
+## Team Leader decisions
+
+| Date | Decision | Entries |
+|---|---|---|
+| 2026-10-30 | Platform currency is **USD**. | A-06 confirmed |
+| 2026-10-30 | The airport and city IANA time zone mapping is confirmed. | A-01, A-02 confirmed |
+| 2026-10-30 | All proposed owners for IDs the work plan doesn't cover are confirmed. | traceability.md owner column and "Owners for IDs the work plan doesn't cover" |
+| 2026-10-30 | Exchange rates follow ITN-18: if FXRatesAPI is down, use the last saved rates; error only when there is no saved rate. | A-28 confirmed |
+| 2026-10-30 | `docs/team-work-plan.pdf` will be regenerated outside the repo workflow from the W-list below. The PDF isn't edited here. | W-01 to W-35 |
+| 2026-10-30 | Work plan v2 (commit 9de32e2) is merged into `develop` and applies W-01 to W-35. | W-list applied |
+| 2026-10-30 | Confirmed endpoints: `POST /api/auth/refresh` and `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate` (Member 2); `POST /api/airlines/:id/logo` (Member 3); `POST /api/hotels/:id/images` and `DELETE /api/hotels/:id/images/:imageId` (Member 5); `PATCH /api/admin/content/:type/:id/hide` (Member 8); `GET /api/countries`, `/api/cities`, `/api/currencies`, `/api/attractions` (Member 1). | A-11, A-15, A-19, A-32, A-40 confirmed |
+| 2026-11-06 | The instructors' 2026-11-03 update (project PDF, requirements Excel, reference datasets) is adopted. The seed takes airport time zones from the official `time_zone` column and refreshes the reference data on every run. | A-57; A-01, A-07, A-19 confirmed by the official files; A-02 extended; A-03 resolved; A-04 mostly resolved; A-12 superseded |
+| 2026-10-30 | Every other `proposed` entry is the working interpretation for the data model and implementation. Owners may challenge one in their first PR; they must not silently do something else. | All remaining `proposed` entries |
+
+Entries still marked `proposed` are the working interpretation (decision of 2026-10-30) until the Team Leader or the owning member confirms or replaces them.
+
+## Reference data
+
+### A-01: Airport IANA time zones (now an official column)
+- **Sources:** FLT-02, FLT-03, GEN-06, PDF §5.1, Mock Data.xlsx `Airports.csv`
+- **Ambiguity (until 2026-11-03):** FLT-02 says each airport has an IANA time zone, but the official dataset only had `iata_code, name, city_id, country_code`.
+- **Interpretation:** each airport is stored with a `timezone` field (the schema field name is unchanged), and the original columns and IDs stay unchanged. Our mapping was CAI Africa/Cairo, DXB Asia/Dubai, LHR Europe/London, JFK America/New_York, CDG Europe/Paris, HND Asia/Tokyo, RUH Asia/Riyadh.
+- **Update (2026-11-03):** the official `Airports.csv` now has a `time_zone` column, and PDF §5.1 says "each airport includes its IANA time zone". The official values match our mapping for all 7 airports, and the new FRA is Europe/Berlin. The seed now copies `time_zone` into `timezone` and has no hard-coded mapping. It refuses to run, before writing anything, if an airport has a blank or invalid zone. See A-57.
+- **Owner:** Member 1 (seed), Member 3 (use)
+- **Status:** confirmed (Team Leader, 2026-10-30), and confirmed by the official data (2026-11-03)
+
+### A-02: Hotels and itineraries need a local "today"
+- **Sources:** HTL-11, HTL-18, HTL-21, HTL-23, ITN-05
+- **Ambiguity:** "check-in not in the past", "before the check-in date" and "after the check-out date" need a calendar date in some time zone. Hotels have no time zone in the data.
+- **Interpretation:** the seed also gives each city the same IANA `timezone` as its airport, taken from the airport's official `time_zone` (table in reference-data.md). Every official city has exactly one airport. The new city `frankfurt` (DE) gets Europe/Berlin from FRA. The seed refuses to run if a city has no airport, or has airports in different zones. Hotel stay dates are calendar dates (stored as UTC midnight, `YYYY-MM-DD` in the API). "Today" for a hotel is today's date in its city's time zone.
+- **Owner:** Member 1 (seed), Members 5 and 6
+- **Status:** confirmed (Team Leader, 2026-10-30). Frankfurt added 2026-11-03 (A-57).
+
+### A-07: Meaning of "supported currencies"
+- **Sources:** GEN-12, ACC-09, ITN-14, ITN-16, ITN-18
+- **Ambiguity:** GEN-12 requires seeding "supported currencies", but the reference data has no currency sheet.
+- **Interpretation:** the supported list is the distinct `Countries.currency` values: AED, EGP, EUR, GBP, JPY, SAR, USD. The preferred currency (ACC-09), the budget entry currency (ITN-14, ITN-16) and the display currency (ITN-18) must come from this list; any other code gets a clear 400 "unsupported currency".
+- **Update (2026-11-03):** PDF §5.1 now says "the supported currencies are the currency codes listed in the Countries.csv", which is this interpretation.
+- **Owner:** Member 1 (seed and ExchangeRatesService), Members 2 and 7
+- **Status:** confirmed by the official PDF (2026-11-03)
+
+### A-11: Attractions are seeded but no requirement uses them
+- **Sources:** PDF §5.1, Mock Data.xlsx `Attractions.csv`
+- **Ambiguity:** no Excel row mentions attractions.
+- **Interpretation:** they are seeded with their original IDs (PDF §5.1 requires it). A read-only list (`GET /api/attractions?cityId=`) may be offered so users can pick an attraction as an activity name (ITN-10). Nothing requires linking them.
+- **Owner:** Member 1 (seed), Member 7 (optional use)
+- **Status:** confirmed (Team Leader, 2026-10-30)
+
+### A-12: Germany (DE) has no city, airport or attraction (superseded)
+- **Sources:** Mock Data.xlsx
+- **Ambiguity:** DE was a country with no data under it.
+- **Interpretation:** DE stays as is and can be selected as an itinerary country (ITN-01). Days, hotels and flights can't be in Germany with the official data. No extra German data is invented.
+- **Owner:** Member 1
+- **Status:** superseded (2026-11-03). The official data now has the city `frankfurt`, the airport FRA and the attraction `att-8` in Germany, so German days, hotels and flights are possible (A-57).
+
+### A-40: The read endpoints for countries, cities and currencies are missing
+- **Sources:** ITN-01 ("countries selected from a predefined list"), ITN-05 ("predefined city list"), ACC-09, ITN-18, HTL-01
+- **Ambiguity:** PDF §8 only lists `GET /api/airports`. Clients (Swagger, then the Milestone 2 frontend) have no way to read the valid countries, cities or currencies.
+- **Interpretation:** Member 1 adds `GET /api/countries`, `GET /api/cities?countryCode=`, `GET /api/currencies` (and `GET /api/attractions?cityId=`, see A-11) as read-only public endpoints in a `reference-data` module.
+- **Owner:** Member 1 (proposed)
+- **Status:** confirmed (Team Leader, 2026-10-30)
+
+## Requirement IDs
+
+### A-03: Dependency IDs NEW-01, NEW-02, NEW-04, NEW-05, NEW-07 don't exist (resolved)
+- **Sources:** the Dependencies column of ACC-06, ACC-12, FLT-02, FLT-05, FLT-06, FLT-22, HTL-01, HTL-18, HTL-23, ITN-01, ITN-05, ITN-18
+- **Ambiguity:** there were no rows with these IDs. They looked like leftovers from before the sheet's IDs were renumbered.
+- **Resolution (2026-11-03):** the instructors replaced every NEW-xx with a real ID in the Dependencies column, and in ITN-18's requirement text ("Booking prices are not converted (PAY-04)"). Four of our five guesses were right. NEW-02 was not.
+
+  | Dangling ID | Referenced by | Our guess | Official replacement |
+  |---|---|---|---|
+  | NEW-01 | ACC-12, FLT-22, HTL-18, HTL-23 | GEN-11 (booking lifecycle) | **GEN-11** |
+  | NEW-02 | FLT-05, FLT-06 | GEN-01 (in-app notifications) | **FLT-30** (flight status: only Scheduled flights are searchable, editable or bookable). GEN-01 was already listed separately. |
+  | NEW-04 | ITN-18 | PAY-04 (single platform currency) | **PAY-04** |
+  | NEW-05 | FLT-02, HTL-01, ITN-01, ITN-05 | GEN-12 (reference data seeding) | **GEN-12** |
+  | NEW-07 | ACC-06 | ACC-19 (httpOnly cookie tokens) | **ACC-19** |
+
+  Nothing changes in the code. FLT-05 (schedule change) and FLT-06 (flight cancellation) were already built around FLT-30's statuses (W-13). requirements.md no longer reports any unresolved dependency.
+- **Owner:** Member 1
+- **Status:** resolved by the instructors (2026-11-03)
+
+### A-04: IDs used in the PDF or work plan that differ from the Excel
+- **Sources:** PDF §8.1, §8.5, §8.8, §8.9; work plan Members 2, 5, 8
+- **Ambiguity:**
+  - ACC-03 and BLG-11 don't exist in the Excel.
+  - PDF §8.8 and the work plan label `GET /api/itineraries/:id/hotels` as ITN-09, but the Excel's ITN-09 is day/city grouping; the itinerary hotel search is ITN-25.
+  - PDF §8.1 labels `/auth/me` and `/users/me` as ACC-11, which is the ownership rule.
+  - PDF §8.5 labels `PUT /hotels/:id/policies` as HTL-08, which is the room-status view.
+- **Update (2026-11-03):** the new PDF fixes all of these except one. ACC-03 and BLG-11 are gone. `/itineraries/:id/hotels` is ITN-25. `/auth/me` is ACC-04, ACC-19. `PUT /hotels/:id/policies` is HTL-09, HTL-10. `GET /api/airports`, which the old PDF labelled FLT-03, FLT-11, is FLT-02. **Still different:** PDF §8.1 labels `GET /api/users/me` as ACC-11. Swagger keeps ACC-09 for it.
+- **Interpretation:** Swagger summaries and commits use the Excel IDs:
+  - register → ACC-01
+  - tag and keyword search → BLG-08 and BLG-09
+  - `/itineraries/:id/hotels` → ITN-25 (Member 5)
+  - grouping → ITN-09 (Member 7)
+  - `/auth/me` → ACC-04 and ACC-19
+  - `/users/me` GET and PATCH → ACC-09
+  - policies → HTL-09 and HTL-10
+
+  The paths in PDF §8 don't change.
+- **Owner:** Members 2, 5, 7, 8
+- **Status:** proposed. Only `GET /api/users/me` still differs from the PDF since 2026-11-03.
+
+## Bookings, payments and inventory
+
+### A-05: Booking states (the work plan contradicts the Excel)
+- **Sources:** GEN-11, FLT-22, HTL-18, HTL-23; work plan Member 4 item 4
+- **Ambiguity:** the work plan lists the states "held, pending payment, confirmed, expired, cancelled". GEN-11 defines Pending Payment → Confirmed → Completed, Pending Payment → Expired, and Confirmed → Cancelled as the only transitions.
+- **Interpretation:** the Excel wins. Both flight bookings and hotel reservations use exactly `PENDING_PAYMENT`, `CONFIRMED`, `COMPLETED`, `EXPIRED`, `CANCELLED`. There is no separate "held" state: a hold *is* a Pending Payment booking with an `expiresAt` 10 minutes ahead (FLT-22, HTL-18). Any other transition is rejected (409).
+- **Owner:** Member 6 (contract), Member 4
+- **Status:** proposed
+
+### A-06: What the single platform currency is
+- **Sources:** PAY-04, ITN-18
+- **Ambiguity:** PAY-04 requires one currency but doesn't name it.
+- **Interpretation:** **USD**, set once in config (`PLATFORM_CURRENCY=USD`). All flight and hotel prices, Stripe PaymentIntents and refunds use it. Booking prices are never converted (ITN-18). Itinerary budgets are converted separately.
+- **Owner:** Member 1 (config), Member 6
+- **Status:** confirmed (Team Leader, 2026-10-30): **USD**
+
+### A-08: When a booking becomes Completed
+- **Sources:** GEN-11, HTL-23
+- **Ambiguity:** HTL-23 says a hotel reservation is Completed once its check-out date has passed. There is no equivalent rule for flights.
+- **Interpretation:**
+  - Hotels: Confirmed → Completed when today (hotel city time) is after the check-out date.
+  - Flights: Confirmed → Completed once the arrival time (UTC) of the last segment has passed.
+  - Both are applied by a scheduled job plus a check whenever the booking is read.
+- **Owner:** Members 4 and 6
+- **Status:** proposed
+
+### A-09: A Pending Payment booking can't be "cancelled"
+- **Sources:** GEN-11, FLT-06, ACC-15
+- **Ambiguity:** GEN-11 allows Cancelled only from Confirmed. FLT-06 says "pending seat holds are released" when a flight is cancelled.
+- **Interpretation:**
+  - Pending Payment bookings only move to Confirmed or Expired.
+  - When a flight is cancelled (FLT-06), its Pending Payment bookings are expired immediately and their seats released (state Expired, reason `FLIGHT_CANCELLED`). Their PaymentIntents are cancelled.
+  - Users can't cancel a Pending Payment booking; it expires after 10 minutes.
+  - When a provider is deactivated (ACC-15), payments for its Pending Payment bookings are refused and those bookings expire normally.
+- **Owner:** Members 3, 4, 6
+- **Status:** proposed
+
+### A-20: How the flight hold relates to booking details
+- **Sources:** FLT-19, FLT-21, FLT-22; PDF §8.4 (`POST /flight-bookings/hold` and `POST /flight-bookings`)
+- **Ambiguity:** FLT-22 creates the Pending Payment booking "when a user proceeds to payment". FLT-19 collects passengers "during booking". The PDF has two endpoints but doesn't give their order.
+- **Interpretation:**
+  1. `POST /api/flight-bookings/hold` takes the flight(s), cabin and passenger counts by type. It atomically reserves the seats and creates the Pending Payment booking with `expiresAt = now + 10 min`.
+  2. `POST /api/flight-bookings` takes the hold ID, passenger details and baggage, and must happen before the hold expires. It prices and stores the booking.
+  3. Then come policies (PAY-02), then payment (PAY-01).
+
+  Member 4 may instead merge the two steps into one if Member 6 agrees; the result must be written down in docs/contracts/.
+- **Owner:** Member 4 (with Member 6)
+- **Status:** proposed
+
+### A-21: The date a passenger's age is measured on
+- **Sources:** FLT-12(b)
+- **Ambiguity:** whether a passenger counts as adult, child or infant depends on the date the age is measured.
+- **Interpretation:** age is measured on the outbound flight's departure date (local date at the departure airport). The same type applies to both legs of a round trip.
+- **Owner:** Member 4
+- **Status:** proposed
+
+### A-22: How "days remaining" is computed for refund tiers
+- **Sources:** FLT-09, HTL-10, FLT-26, HTL-21
+- **Ambiguity:** whole days or partial days, and in which time zone.
+- **Interpretation:**
+  - Flights: `floor((departureUtc − nowUtc) / 24 h)`.
+  - Hotels: check-in date − today's date in the hotel city's time zone, in whole days.
+  - Then pick the tier with the highest threshold ≤ that number. If none applies, the refund is 0%.
+  - The tiers used are the ones copied onto the booking when it was created (CLAUDE.md: "Refunds follow the policy that applied to the booking").
+- **Owner:** Members 3, 4, 5, 6
+- **Status:** proposed
+
+### A-35: What is stored when policies are accepted
+- **Sources:** PAY-02; CLAUDE.md "Payments"
+- **Ambiguity:** PAY-02 only requires a timestamp.
+- **Interpretation:** the booking stores `policyAcceptance = { acceptedAt, policySnapshot }`, where the snapshot is a copy of the cancellation tiers plus the baggage policy (flights) or the check-in/out times (hotels) as shown. Refunds use this snapshot.
+- **Owner:** Member 6
+- **Status:** proposed
+
+### A-36: Grouping into Upcoming, Past and Cancelled
+- **Sources:** FLT-25, HTL-20
+- **Ambiguity:** the requirements don't say where Pending Payment and Expired bookings go.
+- **Interpretation:**
+  - Upcoming = Confirmed with a future departure or check-in, plus unexpired Pending Payment.
+  - Past = Completed (and Confirmed whose date has passed, until the job marks them).
+  - Cancelled = Cancelled.
+  - Expired bookings are excluded by default but can be listed with `status=EXPIRED`.
+- **Owner:** Members 4 and 6
+- **Status:** proposed
+
+### A-37: E-ticket format
+- **Sources:** FLT-23
+- **Ambiguity:** the work plan says only "e-ticket", but FLT-23 says "downloadable e-ticket (PDF)".
+- **Interpretation:** `GET /api/flight-bookings/:id/e-ticket` returns `application/pdf`, for Confirmed (and Completed) bookings only. Any other state gets 409.
+- **Owner:** Member 4
+- **Status:** confirmed by Member 4 for FLT-23 implementation
+
+## Flights
+
+### A-23: "Same departure date" for duplicate flight numbers
+- **Sources:** FLT-03
+- **Ambiguity:** the date could be the UTC date or the local date.
+- **Interpretation:** the local calendar date at the departure airport, stored as a `departureLocalDate` field with a unique index on (airline, flightNumber, departureLocalDate).
+- **Owner:** Member 3
+- **Status:** proposed
+
+### A-38: How flights become Departed
+- **Sources:** FLT-30
+- **Ambiguity:** the requirement doesn't say how the status changes.
+- **Interpretation:** a scheduled job sets Scheduled → Departed once the departure time passes. Search, edit and booking also check `departureUtc > now`, so a late job never lets a departed flight be booked.
+- **Owner:** Member 3
+- **Status:** proposed
+
+## Hotels
+
+### A-24: Rooms with no availability range
+- **Sources:** HTL-04, HTL-11, HTL-15, HTL-18
+- **Ambiguity:** HTL-04 defines "date ranges when a room is bookable" but doesn't say what happens with no range.
+- **Interpretation:** a room is bookable for a stay only if every night of the stay falls inside one of its availability ranges, is not blocked, and is not taken by a Confirmed or unexpired Pending Payment reservation. A room with no ranges is never bookable. The seed defines ranges for demo rooms.
+- **Owner:** Members 5 and 6
+- **Status:** proposed
+
+### A-25: "Rooms that have never been reserved" (HTL-06)
+- **Sources:** HTL-06
+- **Ambiguity:** it isn't clear whether expired or cancelled reservations count as "reserved".
+- **Interpretation:** a room counts as reserved if any hotel reservation in any state ever referenced it. This keeps booking history intact. Such rooms can only be deactivated.
+- **Owner:** Member 5
+- **Status:** proposed
+
+### A-26: Which rooms count towards guest capacity in search
+- **Sources:** HTL-11
+- **Ambiguity:** "at least that many rooms free … whose combined maximum occupancy covers the guests" doesn't say which N rooms.
+- **Interpretation:** a hotel qualifies if, among its free rooms for the whole stay, the N rooms with the largest maximum occupancy add up to at least the guest count.
+- **Owner:** Member 5
+- **Status:** proposed
+
+### A-27: No date-specific pricing
+- **Sources:** HTL-03, HTL-05, HTL-12; work plan Member 5 item 3 ("price changes")
+- **Ambiguity:** the work plan mentions "price changes" with availability, but the Excel only has one price per night per room, which HTL-05 lets the moderator edit.
+- **Interpretation:** there is no per-date or seasonal pricing. "Price changes" means editing the room's price (HTL-05), which doesn't affect existing reservations.
+- **Owner:** Member 5
+- **Status:** proposed
+
+### A-39: Children's ages and occupancy
+- **Sources:** HTL-16
+- **Ambiguity:** whether children count towards a room's maximum occupancy.
+- **Interpretation:** adults are 18+ and children are 0-17, with ages given per child. Adults and children both count towards a room's maximum occupancy. The price is per room per night, not per guest.
+- **Owner:** Member 6
+- **Status:** proposed
+
+## Accounts
+
+### A-15: Session expiry and refresh tokens
+- **Sources:** ACC-06, ACC-19
+- **Ambiguity:** "no authenticated request for 30 minutes" is an inactivity timeout. ACC-06 and ACC-19 also mention access and refresh tokens and revoking on the server.
+- **Interpretation:**
+  - Short-lived access JWT (≤ 15 min) in an httpOnly cookie.
+  - Refresh token in a second httpOnly cookie, stored hashed in a server-side session record with `lastActivityAt`.
+  - Each authenticated request slides the 30-minute inactivity window. After 30 idle minutes the session is invalid.
+  - Logout revokes the session record and clears both cookies.
+  - Member 2 adds `POST /api/auth/refresh`, which isn't in PDF §8.
+- **Owner:** Member 2
+- **Status:** confirmed (Team Leader, 2026-10-30)
+
+### A-16: Failed-login lockout scope
+- **Sources:** ACC-05
+- **Ambiguity:** whether failures are counted per account or per IP address.
+- **Interpretation:** the counter is per account (email), stored on the user. While locked, even a correct password gets the lockout message with the remaining time. For unknown emails, the generic message is returned and nothing is stored.
+- **Owner:** Member 2
+- **Status:** proposed
+
+### A-17: Temporary passwords
+- **Sources:** ACC-07a, ACC-13
+- **Ambiguity:** what an account with a temporary password may do before changing it.
+- **Interpretation:** the account gets `mustChangePassword = true`. Until it changes the password, only `GET /api/auth/me`, `PATCH /api/auth/change-password` and `POST /api/auth/logout` are allowed; everything else returns 403 "password change required".
+- **Owner:** Member 2
+- **Status:** proposed
+
+### A-18: Deactivated and suspended accounts
+- **Sources:** ACC-04, ACC-12, ACC-15, ACC-16
+- **Ambiguity:** both statuses block login, but the requirements don't say how they differ or how a self-deactivated account comes back.
+- **Interpretation:**
+  - Account status is `ACTIVE`, `SUSPENDED` (by an admin) or `DEACTIVATED` (by the user).
+  - Both non-active statuses block login and every authenticated request. Suspended accounts get "account suspended"; deactivated accounts get "account deactivated".
+  - "Upcoming Confirmed bookings" means Confirmed flight bookings with a future departure or Confirmed hotel reservations with a future check-out.
+  - Only an admin can reactivate a deactivated account, using the same reactivate endpoint.
+- **Owner:** Member 2
+- **Status:** proposed
+
+### A-19: Provider (airline or hotel) deactivation endpoints
+- **Sources:** ACC-15
+- **Ambiguity:** ACC-15 requires deactivating and reactivating a hotel or airline, but PDF §8.2 has no endpoint for it.
+- **Interpretation:**
+  - Member 2 adds `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate`, with `type` = `airline` or `hotel`.
+  - These set `isActive` on the Airline or Hotel document (a field owned by Members 3 and 5), audit-log the action and notify the provider's moderator.
+  - Search and booking (Members 3 to 6) exclude inactive providers. A moderator of an inactive provider can still log in.
+- **Update (2026-11-03):** PDF §8.2 now lists exactly these two endpoints for ACC-15 ("Here, :type is hotel or airline"). It adds that a deactivated provider is hidden from search and can't be booked, that its existing Confirmed bookings stay valid, and that affected parties get an in-app notification. This matches ACC-15 and this entry.
+- **Owner:** Member 2, with Members 3 and 5
+- **Status:** confirmed (Team Leader, 2026-10-30), and confirmed by the official PDF (2026-11-03)
+
+### A-41: Profile field formats
+- **Sources:** ACC-01, ACC-09
+- **Ambiguity:** the Excel gives no format for name or phone.
+- **Interpretation:**
+  - Name: trimmed, 1-100 characters.
+  - Phone: optional, E.164-style (`+` and 7-15 digits).
+  - Email: stored lowercase, unique case-insensitively.
+  - Preferred currency: from the supported list (A-07), defaulting to the platform currency.
+- **Owner:** Member 2
+- **Status:** proposed
+
+## Itineraries
+
+### A-28: Exchange-rate behaviour (the Excel differs from the work plan)
+- **Sources:** ITN-18; work plan Member 1 item 8 and Member 7 rules
+- **Ambiguity:** the work plan asks for "clear errors for … the API being down". ITN-18 says to fall back to the last cached rates.
+- **Interpretation:**
+  - FXRatesAPI is called at most once per day per base currency, and the rates are cached in an `exchange_rates` collection with their rate date.
+  - If the API is down, the last cached rates are used and their (older) rate date is shown.
+  - An error is returned only for an invalid or unsupported currency (400), a missing rate for a pair (422), or the API being down with no cache at all (503).
+- **Owner:** Member 1 (service), Member 7
+- **Status:** confirmed (Team Leader, 2026-10-30): follow ITN-18 and fall back to the last saved rates
+
+### A-29: The currency of budget entries
+- **Sources:** ITN-14, ITN-16, ITN-18
+- **Ambiguity:** whether all entries share one currency.
+- **Interpretation:** each budget entry, activity cost and transport cost stores its own amount and currency (from the supported list). The budget summary converts everything to the user's preferred currency, or to a `currency` query parameter if one is given.
+- **Owner:** Member 7
+- **Status:** proposed
+
+### A-30: Day cities versus itinerary countries
+- **Sources:** ITN-01, ITN-05
+- **Ambiguity:** whether a day's city must be in one of the itinerary's countries.
+- **Interpretation:** this is not enforced. The Excel doesn't require it, and inventing the rule could block valid plans. The city must exist in the reference list.
+- **Owner:** Member 7
+- **Status:** proposed
+
+### A-31: What a clone contains
+- **Sources:** ITN-21; work plan Member 7 item 7
+- **Ambiguity:** ITN-21 lists days, activities and budgets; the work plan adds transport costs.
+- **Interpretation:**
+  - The clone copies days, activities (with references to their images), budget entries and transport costs. It keeps the start date and title, and is private.
+  - It stores `clonedFrom: { itineraryId, authorId, authorName }`, so attribution survives even if the original is later deleted (ITN-01).
+  - Images are shared files: deleting an image from the clone removes only the clone's reference.
+- **Owner:** Member 7
+- **Status:** proposed
+
+## Community and moderation
+
+### A-32: Report targets and the admin "hide" action
+- **Sources:** GEN-09, GEN-10; work plan Member 8 item 6 ("possibly reviews and public itineraries")
+- **Ambiguity:** the work plan says reviews and public itineraries are "possibly" reportable, and PDF §8.2 only has a delete endpoint, while GEN-10 also requires hiding.
+- **Interpretation:**
+  - The reportable types are fixed by GEN-09: post, comment, review, itinerary. There is one report per user per item (unique index).
+  - GEN-10 also requires hiding content directly, so Member 8 adds `PATCH /api/admin/content/:type/:id/hide`, which takes `{ hidden: true or false }` so admins can also unhide.
+  - Hidden content has `isHidden = true`. Public lists exclude it; only its author and admins can see it.
+  - Members 5 and 7 add `isHidden` to Review and Itinerary.
+- **Owner:** Member 8, with Members 5 and 7
+- **Status:** confirmed (Team Leader, 2026-10-30)
+
+### A-33: Audit log scope
+- **Sources:** GEN-07; work plan Members 2 and 8; CLAUDE.md
+- **Ambiguity:** GEN-07 names only "suspensions, deletions".
+- **Interpretation:** an entry is written for:
+  - moderator creation
+  - account suspend and reactivate
+  - provider deactivate and reactivate
+  - admin password reset
+  - report resolution
+  - hide, unhide and delete of content
+  - flight cancellation by a moderator
+  - hotel creation by an admin, and a hotel moderator deactivating, reactivating or deleting a room, or blocking or unblocking its dates (added 2026-11-20 for Member 5, HTL-01 and HTL-06)
+
+  Each entry stores the actor, action, target type and ID, a short details object, and a timestamp.
+- **Owner:** Member 1 (service), Members 2, 3, 5, 8
+- **Status:** proposed
+
+### A-34: Which events send notifications
+- **Sources:** GEN-01, ACC-15, FLT-05, FLT-06, FLT-23, HTL-17, PAY-03; work plan Member 6
+- **Ambiguity:** the triggers are spread across several rows.
+- **Interpretation:** notifications are sent for:
+  - booking or reservation confirmed
+  - booking cancelled (by the user or the provider)
+  - refund created and refund status change
+  - payment failed
+  - flight schedule change
+  - flight cancelled
+  - account suspended or reactivated
+  - provider deactivated or reactivated (sent to its moderator)
+
+  Each notification has a type, title, message, a link (resource type and ID), `readAt` and `createdAt`. `GET /api/notifications` also returns `unreadCount`.
+- **Owner:** Member 1 (service), Members 2 to 6
+- **Status:** proposed
+
+## Cross-cutting
+
+### A-10: Frontend-only requirements in Milestone 1
+- **Sources:** GEN-03, GEN-04, GEN-14, GEN-15, GEN-16, GEN-17, ACC-10, and the UI parts of ACC-04 and GEN-02
+- **Ambiguity:** these describe UI behaviour, but Milestone 1 is backend only and is graded through Swagger.
+- **Interpretation:** they are marked `Milestone 2 (frontend)` in traceability.md. The backend parts are still delivered in Milestone 1: field-level validation errors (GEN-02), empty list envelopes rather than errors (GEN-04), 401 for guests (ACC-10), the role in the login and me responses (ACC-04), and understandable error messages (GEN-16).
+- **Owner:** all
+- **Status:** proposed
+
+### A-13: Where images are stored
+- **Sources:** GEN-08
+- **Ambiguity:** "stored on the server and served by URL".
+- **Interpretation:**
+  - Files are saved on the backend's local disk under `backend/uploads/` (git-ignored) and served statically at `/uploads/<file>`. Only metadata (URL, MIME type, size, original name) goes into MongoDB.
+  - The type is checked against both the MIME type and the file signature (JPG or PNG only). Each file is ≤ 5 MB.
+  - The per-entity limits are 5 per post, activity or hotel and 1 airline logo.
+  - Because the database is shared, an image uploaded on one member's machine isn't served from another's. That's acceptable for development, and the final demo runs from one machine.
+- **Owner:** Member 1 (validation service); Members 3, 5, 7, 8
+- **Status:** proposed
+
+### A-14: Pagination
+- **Sources:** GEN-05
+- **Ambiguity:** "page size 10" could mean exactly 10 or a default of 10.
+- **Interpretation:** every list endpoint accepts `page` (default 1) and `limit` (default **10**, max 50), and returns `{ items, page, limit, total, totalPages }`. Clients that send nothing get 10 rows per page, as the Excel requires.
+- **Owner:** Member 1 (shared DTO), all
+- **Status:** proposed
+
+## Data model (Phase 1)
+
+These come from designing the schemas in `docs/data-model.md`. Like the other `proposed` entries, they are the working interpretation; owners may challenge them in their first PR.
+
+### A-42: How money is stored
+- **Sources:** PAY-04, FLT-12 (infant 10% fare), FLT-09, HTL-10 (percentage refunds), PAY-01
+- **Ambiguity:** the requirements say USD everywhere but not how fractions of a cent are handled.
+- **Interpretation:** USD amounts are stored as numbers rounded to cents with the shared `roundMoney()` (`backend/src/common/money.ts`), after every multiplication by a percentage. They are converted to integer cents only when calling Stripe (`toMinorUnits()`).
+- **Owner:** Member 1 (helper), Members 4, 6
+- **Status:** proposed
+
+### A-43: Reference data keeps its original IDs as `_id`
+- **Sources:** GEN-12, FLT-02, PDF §5.1
+- **Ambiguity:** whether seeded reference records get new ObjectIds or keep their dataset identifiers.
+- **Interpretation:** each country, city, airport, attraction and currency uses its original identifier as a string `_id` (`EG`, `cairo`, `CAI`, `att-1`, `USD`), and also keeps it in its original column (`code`, `cityId`, `iataCode`, `attractionId`). Other collections store these strings directly. Graders' IDs therefore work in every endpoint without translation.
+- **Owner:** Member 1
+- **Status:** proposed
+
+### A-44: Itinerary day numbers and dates are derived, not stored
+- **Sources:** ITN-05, ITN-07, ITN-08, ITN-09
+- **Ambiguity:** how numbering, dates and city groups stay consistent after adding, deleting or moving days.
+- **Interpretation:** days are an ordered embedded array. Day N is `days[N-1]` and its date is `startDate + (N-1)` days. City groups are runs of consecutive days with the same city. All of these are computed when reading and never stored, so a change to the array can't leave them stale. Each day keeps a stable `_id` for `/days/:dayId`.
+- **Owner:** Member 7
+- **Status:** proposed
+
+### A-45: How hotel overlap is prevented
+- **Sources:** HTL-06, HTL-18, HTL-21
+- **Ambiguity:** the requirements say what to reject but not how to guarantee it under concurrency.
+- **Interpretation:** every occupied room-night is one `room_nights` document (HELD, BOOKED or BLOCKED) with a unique index on (room, date). A reservation inserts all its nights in one transaction; any taken night causes a duplicate-key error and rolls back the whole reservation. See docs/contracts/room-availability.md.
+- **Owner:** Member 5 (model), Member 6 (writes)
+- **Status:** proposed
+
+### A-46: Airline code format
+- **Sources:** FLT-01
+- **Ambiguity:** FLT-01 lists a code but no format.
+- **Interpretation:** 2-3 uppercase letters or digits (IATA style, for example `MS`), unique across airlines. Flight numbers are 2-8 uppercase letters or digits (for example `MS777`).
+- **Owner:** Member 3
+- **Status:** proposed
+
+### A-47: Transport costs belong to a day
+- **Sources:** ITN-07, ITN-16
+- **Ambiguity:** ITN-16 gives each transport cost a day, but ITN-07 doesn't say what happens to it when that day is deleted.
+- **Interpretation:** a transport cost references one day of the same itinerary. Deleting the day deletes its activities, budget entries and transport costs, and budget totals are recalculated.
+- **Owner:** Member 7
+- **Status:** proposed
+
+### A-48: Room status view for holds and closed dates
+- **Sources:** HTL-08
+- **Ambiguity:** HTL-08 has only Available, Booked (with reference) and Blocked, but a night can also be held or outside every availability range.
+- **Interpretation:**
+  - A night held by an unexpired Pending Payment reservation shows as Booked with that reservation's ID and status, because there is no reference before confirmation.
+  - A night outside every availability range shows as Blocked with reason `NOT_OPEN`.
+  - A moderator block shows as Blocked with reason `BLOCKED_RANGE`.
+- **Owner:** Member 5
+- **Status:** proposed
+
+### A-49: Hidden reviews and the average rating
+- **Sources:** HTL-23, HTL-24, GEN-10
+- **Ambiguity:** whether a review hidden by an admin still counts towards the hotel's rating.
+- **Interpretation:** no. Hidden reviews are left out of `ratingAvg` and `ratingCount`, which are recalculated when a review is hidden, unhidden or deleted.
+- **Owner:** Member 5
+- **Status:** proposed
+
+### A-50: Deactivated users' content
+- **Sources:** ACC-12, GEN-10
+- **Ambiguity:** whether hiding a deactivated user's posts and public itineraries reuses the moderation `isHidden` flag.
+- **Interpretation:** no. Public queries exclude posts and itineraries whose author is DEACTIVATED, by checking the author's status. `isHidden` stays reserved for admin moderation, so reactivating an account never un-hides content an admin hid. Comments and reviews stay visible with the author shown as "Deleted user".
+- **Owner:** Members 7, 8 (with Member 2)
+- **Status:** proposed
+
+## Skeleton and seed (Phase 2)
+
+### A-51: How passwords are hashed
+- **Sources:** ACC-01, GEN-13, ACC-18
+- **Ambiguity:** GEN-13 requires salted hashes but no algorithm. The seed has to create accounts before Member 2's auth exists, and both must agree or seeded accounts can't log in.
+- **Interpretation:** bcrypt (the pure-JS `bcryptjs` package, so there's no native build on Windows) with cost 12, through the shared `hashPassword()` and `verifyPassword()` in `backend/src/common/security/password.ts`. The ACC-01 rule (8+ characters, a letter and a digit) is exported from the same file. Member 2's auth uses these helpers.
+- **Owner:** Member 1 (helper), Member 2
+- **Status:** proposed
+
+### A-52: Demo data created by the seed
+- **Sources:** ACC-18, GEN-12, PDF §5.1
+- **Ambiguity:** the work plan asks for seeded admins, demo moderators, users, flights, hotels and rooms, without saying what they contain or how a shared database is re-seeded safely.
+- **Interpretation:**
+  - The demo providers, addresses and people are **fictional**, so no real brand is used.
+  - Demo emails use the reserved `.test` domain, and all demo accounts share the password from `SEED_PASSWORD`, which is never committed.
+  - There are flights every day for the next 60 days, and rooms are bookable for the next 180 days.
+  - The seed is upsert-only and never deletes. A rerun only adds what's missing (new flight days, extended availability) and never resets existing documents, seat counters or passwords.
+  - No bookings are seeded: they must go through the real hold and payment flow.
+- **Owner:** Member 1
+- **Status:** proposed
+
+## Shared services (Phase 3)
+
+### A-53: How shared code reads the logged-in user
+- **Sources:** GEN-01, ACC-04, ACC-11, ACC-19
+- **Ambiguity:** the notification endpoints need the logged-in user, but login and guards are Member 2's work (due Tue 3 Nov). Shared code needs to know where the user will be.
+- **Interpretation:**
+  - Member 2's JwtAuthGuard puts an `AuthUser { id, email, role, moderatorAssignment? }` (`backend/src/common/auth/auth-user.ts`) on `request.user`. Every module reads the user only through it.
+  - Until the guard is merged, endpoints that need a user answer 401 `UNAUTHORIZED`. Member 1 doesn't build any auth.
+  - Tests may set `request.user` through the test-only `fakeAuth` option of `createTestApp`.
+- **Owner:** Member 1 (contract), Member 2 (to confirm the field names)
+- **Status:** proposed
+
+### A-54: Exchange-rate details
+- **Sources:** ITN-18, A-07, A-28
+- **Ambiguity:** "fetched once per day" doesn't say which day, base or currencies, and the key handling isn't specified.
+- **Interpretation:**
+  - One call per UTC day fetches USD-based rates for the other 6 supported currencies. Every other pair is a cross rate through USD, rounded to cents (A-42).
+  - The cache is keyed by the provider's rate date.
+  - The API key is sent in the `Authorization: Bearer` header, never in the URL, and requests time out after 5 seconds.
+  - Converting amounts that are already in the target currency needs no rates.
+- **Owner:** Member 1, Member 7
+- **Status:** proposed
+
+### A-55: Stored image files
+- **Sources:** GEN-08, A-13
+- **Ambiguity:** file naming, the URL form and deletion aren't specified.
+- **Interpretation:**
+  - Each image is saved as `<random UUID>.jpg|png`, so the user's file name never becomes a path.
+  - Files live in `UPLOAD_DIR` (default `backend/uploads/`) and are served at `/uploads/<file>`, outside `/api`, readable cross-origin for the frontend.
+  - The stored `url` is that relative path.
+  - Removing an image from its document also deletes the file. The type check uses both the declared MIME type and the file's first bytes.
+- **Owner:** Member 1, Members 3, 5, 7, 8
+- **Status:** proposed
+
+### A-56: Itinerary creation and cloning are restricted to travellers
+- **Sources:** ITN-01, ITN-21, ACC-01
+- **Ambiguity:** Can platform administrators and moderators create or clone personal travel itineraries?
+- **Interpretation:**
+  - Itineraries represent personal trip plans authored by end-users.
+  - Platform administrators and airline/hotel moderators perform moderation and administrative duties (GEN-10), not end-user trip planning.
+  - Creating (`POST /api/itineraries`) or cloning (`POST /api/itineraries/:id/clone`) an itinerary is restricted to users with role `USER`. Non-travellers receive `403 Forbidden` (`TRAVELLERS_ONLY`).
+- **Owner:** Member 7
+- **Status:** proposed
+
+## Official update (2026-11-03)
+
+### A-57: The instructors' 2026-11-03 update of the description, the Excel and the reference datasets
+- **Sources:** `docs/requirements/Software_Project.pdf`, `Final_ SP1_Reviewed_Requirements.xlsx` and `Mock Data.xlsx`, all replaced on 2026-11-03
+- **What changed:**
+  - **Reference datasets:**
+    - `Airports.csv` has a new `time_zone` column. The 7 existing airports keep their IDs and match A-01.
+    - New rows: city `frankfurt` (Frankfurt, DE), airport `FRA` (Frankfurt Airport, Europe/Berlin), attraction `att-8` (Römerberg, frankfurt).
+    - Countries are unchanged. The totals are now 8 countries, 8 cities, 8 airports, 8 attractions and 7 currencies.
+  - **Requirements Excel:**
+    - The same 115 IDs (104 mandatory, 11 bonus), and no requirement text changed apart from IDs.
+    - Every NEW-xx dependency is replaced with a real ID, and ITN-18's text now says PAY-04 instead of NEW-04 (A-03).
+  - **Project PDF:**
+    - A note says the changes are highlighted.
+    - §5.1 says each airport includes its IANA time zone, and the supported currencies are the Countries.csv currency codes (A-01, A-07).
+    - §8.1 drops ACC-03 and labels `/auth/me` ACC-04, ACC-19.
+    - §8.2 adds `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate` (ACC-15) with a paragraph on their effect (A-19).
+    - §8.3 labels `/airports` FLT-02. §8.5 labels policies HTL-09, HTL-10. §8.8 labels `/itineraries/:id/hotels` ITN-25. §8.9 drops BLG-11 (A-04).
+    - Everything else is the same text, reflowed across pages.
+- **Interpretation:**
+  - The seed reads airport time zones from the official file (A-01), and each city takes its airport's zone (A-02).
+  - Reference data is refreshed with `$set` on every run, so the shared database gets the new rows and the official values. Demo data still uses `$setOnInsert`, and nothing is ever deleted.
+  - Two demo routes, SPX401 CAI→FRA and SPX402 FRA→CAI, use the new airport. They are new flight numbers, so existing flights are untouched.
+  - A-12 is superseded. The work plan's "the mock data has none" (W-03) is out of date; see the note under the work plan section.
+- **Owner:** Member 1
+- **Status:** confirmed (Team Leader, 2026-11-06)
+
+### A-58: Member 3 cabin inventory adapter is not yet implemented
+- **Sources:** `docs/contracts/cabin-inventory.md`, Member 4 implementation plan
+- **Gap:** the draft contract requires Member 4 to call an exported `CabinInventoryService` for `hold`, `confirm`, `release` and `cancelBooked`, but no such service or agreed code-level export currently exists in `backend/src/flights/`.
+- **Working interpretation:** Member 4 will not update `Flight.cabins` directly and will not create a duplicate inventory implementation. The flight-bookings implementation is blocked until Member 3 exports the agreed adapter with the contract's method names and optional `ClientSession`.
+- **Owner:** Member 3 with Member 4
+- **Status:** proposed; confirm before implementation
+
+### A-59: Member 6 payment adapter is not yet implemented
+- **Sources:** `docs/contracts/booking-states.md`, Member 4 implementation plan
+- **Gap:** the draft payment contract defines `BookingPaymentAdapter`, but no code-level interface or payment adapter registration currently exists in `backend/src/payments/`.
+- **Working interpretation:** Member 4 will keep the payment integration behind a module-local adapter port and will not confirm bookings, create refunds, or fake payment callbacks. The integration step is blocked until Member 6 provides the agreed adapter contract and registration mechanism.
+- **Owner:** Member 6 with Member 4
+- **Status:** proposed; confirm before implementation
+
+### A-60: Extra-bag fees are charged once per booking
+- **Sources:** FLT-19, FLT-12, `backend/src/flight-bookings/rules.ts`
+- **Ambiguity:** FLT-19 requires baggage fees but does not explicitly say whether an extra bag on a round trip is charged once or once for each segment.
+- **Working interpretation:** an extra bag is charged once per booking. `calculateFlightPricing` computes fare per segment but calculates `baggageTotal` outside that segment loop, so the return segment does not duplicate the baggage charge. This interpretation needs confirmation for round trips.
+- **Owner:** Member 4 with Member 6
+- **Status:** proposed; confirm before implementation
+
+---
+
+## Updates needed in docs/team-work-plan.pdf
+
+Exact changes for the Team Leader to make to the work plan so it matches the Excel. Each item gives the section, what the PDF says now and what it should say.
+
+**Status: applied (2026-10-30).** Work plan v2 (`docs/team-work-plan.pdf`, commit 9de32e2) applies every item below. The table is kept as the record of what changed from v1.
+
+**Superseded (2026-11-03):** W-03 made the work plan say the seed adds "an IANA time zone per airport and city (the mock data has none; A-01, A-02)". Since the 2026-11-03 update, the official `Airports.csv` has a `time_zone` column: the seed takes airport zones from it and derives city zones from the airports (A-01, A-02, A-57). The work plan PDF isn't edited in the repo; read that phrase as "airport zones come from the official data".
+
+| # | Section | Current text in the PDF | Change to |
+|---|---|---|---|
+| W-01 | Member 1, "Endpoints you own" | Requirement column: "In-app notifications (GEN, see Excel)" (twice) | "GEN-01" for `GET /api/notifications` and `PATCH /api/notifications/:id/read` (the list also returns the unread count). |
+| W-02 | Member 1, "What you build" | No requirement IDs for the foundation items | Add: ACC-18 and GEN-12 (seed admins, reference data, supported currencies); GEN-02, GEN-05 and GEN-13 (global validation, error shape, page size 10); GEN-07 (AuditLogService); GEN-08 (upload validation); ITN-18 (ExchangeRatesService). |
+| W-03 | Member 1, item 6 "Seed script" | "Reference datasets with their original IDs" | Add: "plus an IANA time zone per airport and city (the mock data has none; A-01, A-02) and the supported currency list (A-07)". |
+| W-04 | Member 1, item 8 "Shared services" | "clear errors for an invalid currency, a missing rate, or the API being down" | "rates fetched at most once per day and cached in the DB; if the API is down, use the last cached rates (ITN-18); error only for an invalid currency, a missing rate, or the API down with no cache (A-28)". |
+| W-05 | Member 1 (new item) | (none) | Add read-only `GET /api/countries`, `GET /api/cities`, `GET /api/currencies`, `GET /api/attractions` (A-40, A-11), needed by ITN-01, ITN-05, ACC-09 and HTL-01. |
+| W-06 | Member 1, "Don't build" | "Cloud deployment and email notifications are bonuses" | "Cloud deployment and GEN-01-B (email notifications) are bonuses". |
+| W-07 | Member 2, endpoint table | `POST /api/auth/register`: "ACC-01, ACC-03" | "ACC-01" (ACC-03 isn't in the Excel). |
+| W-08 | Member 2, endpoint table | `GET /api/auth/me` and `GET /api/users/me`: "ACC-04, ACC-11" / "ACC-11" | `/auth/me` → "ACC-04, ACC-19"; `/users/me` → "ACC-09". ACC-11 (the ownership rule) is listed as a rule instead. |
+| W-09 | Member 2, endpoints | 15 endpoints; none for refresh or provider status | Add `POST /api/auth/refresh` (ACC-06, ACC-19; A-15) and `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate` (ACC-15; A-19). The endpoint count becomes 18. |
+| W-10 | Member 2, "Rules you must get right" | "Failed-login lockout and session expiry use the limits in the Excel" | "Lockout: 5 consecutive failures lock the account for 15 min (ACC-05). Session: expires after 30 min without an authenticated request; logout revokes the refresh token (ACC-06)." Also add: "ACC-07a and ACC-13 temporary passwords must be changed at the next login (A-17)". |
+| W-11 | Member 2, scope | ACC-10, ACC-18, ACC-19 not listed | Add ACC-10 (401 for guests on restricted actions), ACC-19 (httpOnly Secure SameSite access and refresh cookies) and ACC-11 (ownership guard helper). ACC-18 goes to Member 1's seed. |
+| W-12 | Member 2, "Don't build" | "ACC-02 email verification and ACC-07 email-based forgot/reset password" | Add "BON-01 admin analytics dashboard". |
+| W-13 | Member 3, scope | FLT-02, FLT-30, GEN-06 not listed | Add FLT-02 (airports list, read-only, IANA time zone), FLT-30 (Scheduled, Cancelled or Departed; only Scheduled is searchable, editable or bookable) and GEN-06 (local times in responses). |
+| W-14 | Member 3, endpoints | No logo upload | Add `POST /api/airlines/:id/logo` (FLT-01, GEN-08: 1 logo per airline). |
+| W-15 | Member 3 / Member 4 | FLT-12 only under Member 3 | FLT-12(a) search and (c) cabin filter → Member 3. FLT-12(a) round-trip booking as one booking and (b) passenger types (adult 12+, child 2-11, infant < 2 at 10% with no seat, ≥ 1 adult, infants ≤ adults) → Member 4. |
+| W-16 | Member 4, item 4 "States" | "held, pending payment, confirmed, expired, cancelled" | "Pending Payment, Confirmed, Completed, Expired, Cancelled (GEN-11). A hold is a Pending Payment booking with a 10-minute expiry; there is no separate 'held' state (A-05). Confirmed → Completed after the last segment arrives (A-08)." |
+| W-17 | Member 4, item 2 "Hold expiry" | "duration from the Excel" | "10 minutes (FLT-22)". |
+| W-18 | Member 4, item 5 | "E-ticket for confirmed bookings only." | "E-ticket as a downloadable PDF (FLT-23) for confirmed bookings only." |
+| W-19 | Member 4, "Don't build" | "FLT-27 change flight and FLT-28 seat selection." | No change. |
+| W-20 | Member 5, endpoint table | `GET /api/itineraries/:id/hotels`: "ITN-09" | "ITN-25". ITN-09 (day/city grouping) moves to Member 7 (A-04). |
+| W-21 | Member 5, endpoint table | `PUT /api/hotels/:id/policies`: "HTL-08, HTL-10" (PDF §8.5) | "HTL-09, HTL-10". HTL-09 (check-in and check-out times) is added to Member 5's scope. |
+| W-22 | Member 5, endpoints | No hotel photo upload | Add `POST /api/hotels/:id/images` and `DELETE /api/hotels/:id/images/:imageId` (HTL-01, GEN-08: ≤ 5 photos per hotel). |
+| W-23 | Member 5, item 3 | "open date ranges, blocked dates and price changes, per the Excel" | "bookable date ranges (HTL-04), blocked ranges (HTL-06) and room price edits (HTL-05); there is no per-date pricing (A-27)". |
+| W-24 | Member 5, rules | "Deleting or blocking a room that has future confirmed bookings must be refused (or handled exactly as the Excel says)" | "Blocking or deactivating is refused if it overlaps any Confirmed or Pending Payment reservation. Deleting is allowed only for rooms that have never been reserved (HTL-06, A-25)." |
+| W-25 | Member 5, rules | "rating within the allowed range" | "rating 1-5, optional review ≤ 1000 characters, one per Completed reservation (HTL-23)". |
+| W-26 | Member 5 (or 7), "Don't build" | "HTL-26 hotel moderator replies to reviews." | Add "BON-02 favourites (hotels and public itineraries)". |
+| W-27 | Member 6, scope | HTL-17, GEN-11, PAY-04 not listed | Add HTL-17 (confirm the reservation and all its rooms after payment, with reference and notification), GEN-11 (the booking lifecycle in the payment contract) and PAY-04 (single platform currency; A-06). |
+| W-28 | Member 6, item 6/7 | (no refund states; nothing on expiry) | Add "refund status Pending, Refunded or Failed (PAY-03); when a hold expires, cancel the PaymentIntent (PAY-01)". |
+| W-29 | Member 7, endpoint table | ITN-09 not listed | Add ITN-09 (every day needs a city; consecutive same-city days are grouped with a day count and budget subtotal) to `GET /api/itineraries/:id` and `budget-summary`. |
+| W-30 | Member 7, rules | "Currency errors are handled clearly: invalid currency code, no rate available, FXRatesAPI failing." | "…FXRatesAPI failing falls back to the last cached rates (ITN-18); error only when there is no cache (A-28)." Add: "max 60 days (ITN-05); title ≤ 100 characters (ITN-01)". |
+| W-31 | Member 8, endpoint table | `GET /api/posts`: "BLG-02, BLG-09, BLG-11"; `GET /api/tags/:tag/posts`: "BLG-08, BLG-11" | `GET /api/posts` → "BLG-02, BLG-09"; `GET /api/tags/:tag/posts` → "BLG-08". BLG-11 isn't in the Excel. `POST /api/reports` ("GEN-09 (path agreed with team)") can now state its path as final. |
+| W-32 | Member 8, item 6 | "posts, comments, and possibly reviews and public itineraries" | "posts, comments, reviews and itineraries (GEN-09)". |
+| W-33 | Member 8, endpoints | Only `DELETE /api/admin/content/:type/:id` | Add `PATCH /api/admin/content/:type/:id/hide` (GEN-10: "hide … any post, comment, review or itinerary directly"; A-32). |
+| W-34 | §3 "Agreements" | "Booking states + payment interface" | Add "booking states as defined by GEN-11 (A-05)". |
+| W-35 | Header note | "Requirement IDs here come from the project PDF" | "Requirement IDs follow the Excel. See docs/requirements/traceability.md for the full mapping and assumptions.md W-01 to W-35." |
+
+### A-400: Flight booking list response shape
+- **Sources:** FLT-25, GEN-05, A-36, `backend/src/flight-bookings/dto/flight-booking.dto.ts`
+- **Ambiguity:** the requirements specify Upcoming, Past and Cancelled groups but do not define whether the API returns separate arrays or the shared pagination envelope.
+- **Interpretation:** `GET /api/flight-bookings` returns the shared pagination envelope. Each item includes a computed `group` value (`UPCOMING`, `PAST` or `CANCELLED`); the optional `group` query filters the result. `status=EXPIRED` is the explicit exception for retrieving expired bookings.
+- **Owner:** Member 4
+- **Status:** proposed
+
+### A-401: Flight booking list pagination semantics
+- **Sources:** FLT-25, GEN-05, A-36, `backend/src/flight-bookings/flight-bookings.service.ts`
+- **Ambiguity:** it is not stated whether pagination applies globally or independently inside each booking group.
+- **Interpretation:** pagination is applied globally to the eligible owner bookings before computed group labels are returned. Groups are not independently paginated.
+- **Owner:** Member 4
+- **Status:** proposed
+
+### A-402: Flight booking detail projection
+- **Sources:** FLT-21, ACC-11, `backend/src/flight-bookings/flight-bookings.service.ts`
+- **Ambiguity:** FLT-21 requires a booking summary but does not define whether sensitive stored fields should be returned to the owner.
+- **Interpretation:** `GET /api/flight-bookings/:id` returns the owner-facing summary containing flight segments, passengers, baggage, pricing, status, reference and relevant dates. Passenger document numbers, policy snapshots, policy acceptance and payment internals are omitted.
+- **Owner:** Member 4
+- **Status:** proposed; confirm before implementation
+
+### A-200: Authentication implementation details
+- **Sources:** ACC-01, ACC-05, ACC-06, ACC-08, ACC-19; A-15 to A-18, A-51, A-53
+- **Interpretation:** access JWTs last 15 minutes; refresh cookies are browser-session cookies, rotated atomically and governed by the server-side sliding 30-minute idle expiry. Concurrent refreshes must be serialized by the client. Signing keys are separate and at least 32 bytes. Logout is idempotent and can revoke with a refresh cookie when the access cookie has expired. Password change/reset revokes all devices. A new password must differ from the old one, and password inputs are capped at 72 UTF-8 bytes because of bcrypt's input boundary. Lockout uses HTTP 423 and includes remaining seconds in its message.
+- **Owner:** Member 2 (Ziad Abdou)
+- **Status:** proposed working interpretation; implementation and tests on member-2, leader review pending
+
+### A-201: Administration and account-deactivation details
+- **Sources:** ACC-07a, ACC-12, ACC-14 to ACC-17, GEN-07; A-18, A-19, A-50
+- **Interpretation:** self-deactivation requires a true confirm boolean. Account suspend/reactivate/reset endpoints manage users/moderators, not seeded admins. ACC-17 from/to filter travel start (flight first departure or hotel check-in), inclusively; both types are combined before pagination. Admin status changes, session revocation, audit and relevant notifications use one transaction. The provider-owned setActive methods accept an optional transaction session without changing the existing two-argument contract. Existing string/ObjectId references are handled when checking bookings and deactivated itinerary authors, without changing Atlas data or moderation flags.
+- **Owner:** Member 2 (Ziad Abdou), with provider/content owners
+- **Status:** proposed working interpretation; Ziad authorized the integration fixes, owner/leader review pending
+
+### A-300: Airports lock only on active bookings
+- **Sources:** FLT-05, FLT-22, GEN-11
+- **Interpretation:** "Airports are locked once the flight has any booking" is applied to bookings that hold or own seats: PENDING_PAYMENT and CONFIRMED. EXPIRED and CANCELLED bookings released their seats and no passenger depends on the route, so they do not lock. Times can still be edited while locked, and a time change notifies passengers with CONFIRMED bookings only.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented in FlightsService.update with e2e tests, leader review pending
+
+### A-301: A cabin keeps at least one seat
+- **Sources:** FLT-04, FLT-05
+- **Interpretation:** FLT-04 requires a seat count above 0, so FLT-05 may lower seatsTotal only down to max(1, held + booked). Lowering to 0 is refused with 409 SEATS_BELOW_BOOKED. A cabin cannot be removed once added.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented in CabinInventoryService.changeCapacity with tests
+
+### A-302: Empty cancellation tier list means 0% refund
+- **Sources:** FLT-09, FLT-26
+- **Interpretation:** PUT /api/airlines/:id/cancellation-policy accepts an empty tiers list, which means no refund for user cancellations. Tiers are stored with the highest daysBefore first, and each daysBefore must be unique (400 DUPLICATE_TIER_THRESHOLD). A new PUT replaces the whole list.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+
+### A-303: Flight airline comes from the moderator assignment
+- **Sources:** FLT-01, FLT-03, ACC-13
+- **Interpretation:** POST /api/flights does not accept an airlineId. The flight is created for the airline the logged-in moderator is assigned to. A deactivated airline cannot create flights (409 AIRLINE_INACTIVE). Departure and arrival are entered as local airport times (YYYY-MM-DDTHH:mm), stored in UTC, and departureLocalDate is stored for search and the duplicate-flight rule.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+
+### A-304: Booking snapshots are not rewritten on a schedule change
+- **Sources:** FLT-05, FLT-23, FLT-25
+- **Interpretation:** Bookings copy departureAt and arrivalAt into their segments. When a moderator changes times, Member 3 notifies passengers but does not write to the flight_bookings collection. Member 4 decides whether e-tickets read the live flight or the snapshot.
+- **Owner:** Member 3 (Mohamed Sayed), with Member 4
+- **Status:** open question for Member 4
+### A-305: Flight details show every status, with a bookable flag
+- **Sources:** FLT-17, FLT-30, ACC-15
+- **Interpretation:** GET /api/flights/:id is public and also returns Cancelled and Departed flights, because existing bookings and e-tickets link to them. The response carries `bookable`, which is true only for a Scheduled flight of an active airline whose departure is in the future. Only seatsRemaining and seatsTotal are public; held and booked counters are not exposed. Search (FLT-11) still returns Scheduled flights of active airlines only.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+### A-306: A new airline logo replaces the old one
+- **Sources:** FLT-01, GEN-08
+- **Interpretation:** an airline has at most one logo. POST /api/airlines/:id/logo (field "image", JPG or PNG, max 5 MB) replaces the existing logo and deletes the old file from disk, instead of answering 409 IMAGE_LIMIT_REACHED. A rejected upload (wrong type, too large, missing) keeps the previous logo. Only the assigned airline moderator can upload.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+### A-307: Round-trip search returns two lists
+- **Sources:** FLT-11, FLT-12(a)
+- **Interpretation:** GET /api/flights/search with a returnDate answers with `tripType`, an `outbound` page and a `return` page (return flights run to-from on the return date). The traveler picks one flight and one cabin from each list, and Member 4 creates one booking with two segments. Dates are the local date at each leg's departure airport. A return date before the departure date is a 400. A leg with no flights is an empty list. The two lists are independent: with the same departure and return date, a listed return flight may leave before the outbound one lands, so the pair must be sensible when Member 4 books it.
+- **Owner:** Member 3 (Mohamed Sayed), with Member 4
+- **Status:** proposed working interpretation; implemented with e2e tests
+
+### A-308: Search pricing, seats and filters
+- **Sources:** FLT-11, FLT-12(b)(c), FLT-15, FLT-30
+- **Interpretation:** a flight qualifies when it is SCHEDULED, departs in the future, belongs to an active airline and has a cabin with seatsAvailable >= adults + children (infants take no seat). A cabin's total is (adults + children) x price + infants x roundMoney(10% of price), rounded again at the end (A-42: every percentage result is rounded first, exactly like Member 4's calculateFlightPricing). Example: fare 33.33, 2 adults, 2 infants gives 73.32. There is no maximum number of passengers. minPrice, maxPrice (inclusive, 400 if min > max) and the price sort use that whole-party total. Each flight is listed with its qualifying cabins, cheapest first, and `fromPrice` is the cheapest. Search uses the shared ListQueryDto (page, limit): sort is price, duration or departure with a - prefix for descending (default departure), and anything else is 400 INVALID_SORT. The list is sorted in memory because the price is computed.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; infant rounding now matches Member 4's booking total (leader review 2)
+
+### A-403: Flight hold request segments
+- **Sources:** FLT-12, FLT-22, `backend/src/flight-bookings/dto/flight-booking.dto.ts:57`, `backend/src/flight-bookings/flight-bookings.service.ts:41`
+- **Interpretation:** the hold request contains exactly one `OUTBOUND` segment for `ONE_WAY`, or exactly two segments in `[OUTBOUND, RETURN]` order for `ROUND_TRIP`. The service enforces the exact count and assigns the stored directions from that order.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-404: Preliminary price at hold time
+- **Sources:** A-20, A-42, `backend/src/flight-bookings/rules.ts:109`, `backend/src/flight-bookings/flight-bookings.service.ts:93`
+- **Interpretation:** because passenger details and baggage are supplied at `POST /api/flight-bookings` (FLT-19), the hold stores a preliminary USD price calculated from the passenger counts and zero extra bags. `baggageTotal: 0` is not final; the details step recomputes pricing from the real passengers and bags.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-405: Flight hold response
+- **Sources:** FLT-22, `backend/src/flight-bookings/dto/flight-booking.dto.ts:216`
+- **Interpretation:** `POST /api/flight-bookings/hold` returns the booking id, `PENDING_PAYMENT` status, trip type, segment snapshots, passenger counts, seat count, preliminary pricing and `expiresAt`. It does not return passenger details, policy acceptance or a payment intent.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-406: Airline validation errors during a hold
+- **Sources:** A-19, FLT-22, `backend/src/flights/flights.service.ts:36`, `backend/src/flight-bookings/flight-bookings.service.ts:58`
+- **Interpretation:** a missing airline returns `404 AIRLINE_NOT_FOUND`; an inactive airline returns `409 AIRLINE_INACTIVE`. Inventory failures continue to expose the exact `CabinInventoryService` status and code.
+- **Owner:** Member 4 (Mohamed Nasr), with Member 3
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-407: Winner-only hold expiry
+- **Sources:** FLT-22, GEN-11, `docs/contracts/cabin-inventory.md`, `backend/src/flight-bookings/flight-bookings.service.ts:154`
+- **Interpretation:** stale expiry uses one conditional update filtered by `PENDING_PAYMENT` and `expiresAt <= now`. Only the caller that changes the booking to `EXPIRED` releases its segments, and the state change plus releases run in one transaction. Concurrent requests and the scheduled job therefore cannot release the same hold twice.
+- **Owner:** Member 4 (Mohamed Nasr), with Member 3
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-408: Passenger-details replacement
+- **Sources:** FLT-19, FLT-21, A-20, `backend/src/flight-bookings/flight-bookings.controller.ts`
+- **Interpretation:** while a flight booking remains payable, `POST /api/flight-bookings` may be called again with the booking ID in the body. Each successful request replaces the stored passenger list and recalculates baggage and total from the immutable hold fare snapshot.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19 implementation
+
+### A-409: Round-trip baggage limits
+- **Sources:** FLT-08, FLT-19, A-60, `backend/src/flight-bookings/schemas/flight-booking.schema.ts`
+- **Interpretation:** for a round trip, every extra bag must be at or below every segment cabin's stored `maxBagKg`. The airline's stored `maxExtraBags` applies per passenger across the whole booking. Extra-bag charges are applied once per booking, not once per segment.
+- **Owner:** Member 4 (Mohamed Nasr), with Member 3
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19 implementation
+
+### A-410: Future passenger date of birth
+- **Sources:** FLT-19, FLT-12(b), A-21, `backend/src/flight-bookings/rules.ts`
+- **Interpretation:** a passenger date of birth is invalid when its UTC calendar date is after today's UTC calendar date. A date of birth equal to today is valid. Passenger type is still validated against the outbound local departure date under A-21.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19 implementation
+
+### A-411: Flight booking completion job timing
+- **Sources:** GEN-11, A-08, `backend/src/flight-bookings/flight-booking-completion.job.ts`
+- **Interpretation:** the completion job runs every 10 minutes and uses UTC `lastArrivalAt <= now`. It conditionally transitions only `CONFIRMED` bookings to `COMPLETED`, sets `completedAt`, and never mutates inventory.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for GEN-11 implementation
+
+### A-412: Round-trip segment sanity checks
+- **Sources:** FLT-12(a), FLT-22, `backend/src/flight-bookings/rules.ts`
+- **Interpretation:** before any seat hold, a round trip must use different flights, the return must depart at or after outbound arrival, and its route must reverse the outbound route. Violations return `400` with `RETURN_SAME_FLIGHT`, `RETURN_BEFORE_OUTBOUND`, or `RETURN_NOT_REVERSE_ROUTE`.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-22 implementation
+
+### A-413: Mixed-airline round-trip policy source
+- **Sources:** FLT-08, FLT-12(a), FLT-19, A-60, `backend/src/flight-bookings/flight-bookings.service.ts`
+- **Interpretation:** when round-trip segments use different airlines, the outbound airline supplies the extra-bag price, per-passenger maximum extra bags, and cancellation tiers. Each segment cabin's stored `maxBagKg` still applies to every extra bag.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-19/FLT-22 implementation
+
+### A-800: Who writes blog posts, and how images are attached
+- **Sources:** BLG-01 (actor "Registered User"), BLG-10, GEN-08, A-56
+- **Interpretation:** creating, editing and deleting posts and listing "my posts" is for accounts with role `USER`. Admins and moderators get `403 ROLE_NOT_ALLOWED`; admins act on posts only through the moderation endpoints (GEN-10). `POST /api/posts` takes JSON only; the optional images of BLG-01 are added afterwards with `POST /api/posts/:id/images` (BLG-10), because one request can't be both JSON with validation and a multipart upload.
+- **Owner:** Member 8
+- **Status:** proposed working interpretation
+
+### A-801: Post excerpt in lists and search
+- **Sources:** BLG-02, BLG-09 ("title, author, date and excerpt")
+- **Interpretation:** the excerpt is the first 200 characters of the body, cut back to the last space when that is past the middle, with "…" added when the body was shortened. Lists don't return the full body; the post page does.
+- **Owner:** Member 8
+- **Status:** proposed working interpretation
+
+### A-802: Publishing, unpublishing and the post date
+- **Sources:** BLG-01, BLG-02, BLG-03, BLG-04
+- **Interpretation:** the author can publish a draft and can also move a published post back to `DRAFT` (it then disappears from public lists and its page answers 404 to others). `publishedAt` is set the first time a post is published and kept on later republishing; it is the date shown on the post. Other users who can see a post but try to edit or delete it get `403 NOT_POST_AUTHOR`; for a post they can't see (a draft or hidden post), they get `404 POST_NOT_FOUND`, so drafts stay invisible (ACC-11).
+- **Owner:** Member 8
+- **Status:** proposed working interpretation
+
+### A-803: Comments, likes and their counters
+- **Sources:** BLG-05, BLG-06, BLG-07, BLG-09, GEN-10
+- **Interpretation:** commenting and liking are for role `USER` (as A-800). Both need a published, visible post: a post the user can't see is `404`, the author's own draft or hidden post is `409 POST_NOT_PUBLISHED`. A second like is `409 ALREADY_LIKED`; removing a like you don't have is `404 LIKE_NOT_FOUND`. A post's `commentCount` counts its visible comments, so hiding a comment lowers it and unhiding raises it again; `interactionScore` is always `likeCount + commentCount`. The post author can't edit or delete other people's comments on their post (BLG-07 says "their own"); admins remove comments through moderation (GEN-10).
+- **Owner:** Member 8
+- **Status:** proposed working interpretation
+
+### A-804: Keyword search
+- **Sources:** BLG-09, GEN-04
+- **Interpretation:** search is `GET /api/posts?q=<keyword>` (the endpoint list puts BLG-09 on `GET /api/posts`). The keyword is matched literally, case-insensitively and as part of a word in the title, any tag, or the author's name (active authors only). It can be combined with `tag`. Without an explicit `sort`, results are ordered by `interactionScore` (likes + comments) descending, then `publishedAt` descending. "No results" is a normal `200` page with `items: []` and `total: 0` (GEN-04); the client shows the message.
+- **Owner:** Member 8
+- **Status:** proposed working interpretation
+
+### A-805: Author page contents
+- **Sources:** BLG-12, ITN-20, A-50
+- **Interpretation:** `GET /api/authors/:id` exists for active and suspended travellers (role `USER`); deactivated accounts, admins and moderators get `404 AUTHOR_NOT_FOUND`. The join date is the account's `createdAt`. Published posts are paginated with `page` and `limit`; public itineraries (PUBLIC and not hidden, read-only from Member 7's collection) are listed newest first, at most 50.
+- **Owner:** Member 8
+- **Status:** proposed working interpretation
+
+### A-414: Flight booking local-time fallback
+- **Sources:** GEN-06, A-01, A-57, `backend/src/common/time.ts`, Member 4 decision on 2026-11-12
+- **Interpretation:** booking hold, detail and list responses retain UTC datetimes and add local wall-clock fields formatted as `YYYY-MM-DDTHH:mm`. The local field is `null` and a warning names the airport code when its read-only reference record is missing or has no valid IANA zone; the response does not fall back to UTC or fail as a whole.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for GEN-06 implementation
+
+### A-415: Airline moderator passenger data
+- **Sources:** FLT-29, `backend/src/flight-bookings/schemas/flight-booking.schema.ts`, Member 4 decision on 2026-11-12
+- **Interpretation:** FLT-29 moderator views and CSV export include passenger names, type, cabin, seat count and booking status, but never include `documentNumber`. Completed bookings are included with Confirmed and Cancelled bookings.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-29 implementation
+
+### A-416: Airline moderator flight-booking view scope and inventory display
+- **Sources:** FLT-29, `docs/contracts/auth.md`, `backend/src/flight-bookings/flight-bookings.service.ts`
+- **Interpretation:** FLT-29 views and CSV export are available only to the airline moderator assigned to the flight's airline; admins and all other roles receive 403 because admin access is explicit through the auth contract, not automatic. An unknown flight returns 404. Only CONFIRMED, CANCELLED and COMPLETED bookings are listed; PENDING_PAYMENT and EXPIRED bookings are excluded, and the CSV never includes date of birth. `seatsRemaining` per cabin is read-only from the flight's `seatsAvailable` values.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** proposed working interpretation; confirmed by Member 4 for FLT-29 implementation
+
+### A-806: Reports and moderation rules
+- **Sources:** GEN-09, GEN-10, GEN-07, A-32, A-33, docs/contracts/content-moderation.md
+- **Interpretation:**
+  - Reporting (`POST /api/reports`) is for role `USER`. You can report only content you can see (otherwise `404 CONTENT_NOT_FOUND`) and not your own (`400 CANNOT_REPORT_OWN_CONTENT`). A second report on the same item is `409 ALREADY_REPORTED`; the unique index makes this hold under concurrent requests.
+  - `GET /api/admin/reports` shows `OPEN` reports by default (the queue); `?status=` shows the others.
+  - A report can be resolved once (`409 REPORT_ALREADY_RESOLVED`). `DISMISS` closes that report only. `HIDE` and `DELETE` act on the content and close every open report about it, as do the direct hide and delete endpoints. Unhiding doesn't reopen reports.
+  - When an author deletes their own post or comment, open reports about it (and about a deleted post's comments) are closed as `CONTENT_DELETED` with no `resolvedBy`, so the queue never points at missing content.
+  - Every admin action writes one audit entry (A-33): `REPORT_DISMISSED`, `CONTENT_HIDDEN`, `CONTENT_UNHIDDEN` or `CONTENT_DELETED`, with the report id, note and number of reports closed. No notification is sent; A-34 doesn't list moderation events.
+  - Hiding or unhiding something already in that state (a repeat click, or two admins at the same moment) changes nothing and writes no audit entry, unless it still closed open reports. The response says so with `changed: false`. The flag is set with a conditional update, so of several simultaneous requests exactly one has `changed: true` (added after the PR #21 review).
+  - Until Members 5 and 7 register handlers for `REVIEW` and `ITINERARY` (contract §5), those types answer `501 CONTENT_TYPE_NOT_AVAILABLE`.
+- **Owner:** Member 8
+- **Status:** proposed working interpretation
+
+### A-417: Flight cancellation refund confirmation
+- **Sources:** FLT-26, FLT-09, PAY-03, `backend/src/flight-bookings/flight-bookings.controller.ts`
+- **Interpretation:** `POST /api/flight-bookings/:id/cancel` accepts `confirm: false` to return the current refund quote without changing the booking. To confirm, the client repeats the request with `confirm: true`, `expectedRefundAmount` and `expectedRefundPercent` from that quote. The server recalculates from the stored policy snapshot and current time; if either value changed, it returns `409 REFUND_QUOTE_CHANGED` with the current quote and makes no change. A matching quote is cancelled atomically with seat release and refund-record creation.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** confirmed by Member 4 for FLT-26 implementation
+
+### A-500: Hotel details for a deactivated hotel
+- **Sources:** HTL-02, ACC-15, A-19, docs/contracts/provider-status.md §3
+- **Ambiguity:** ACC-15 hides a deactivated hotel from search, but doesn't say whether its details page (`GET /api/hotels/:id`) is still public. The contract says admin views still list it.
+- **Interpretation:** for guests and users, a deactivated hotel answers `404 HOTEL_NOT_FOUND`, the same as a missing hotel. Admins and the moderator assigned to that hotel still get it, with `isActive: false`, so they can manage it. The details page lists only active rooms, except for admins and the hotel's moderator, who also see deactivated rooms (HTL-06).
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed
+
+### A-501: Who edits a hotel, and what a hotel is created with
+- **Sources:** HTL-01, HTL-09, HTL-10, ACC-13
+- **Ambiguity:** HTL-01 says an admin creates the profile and the hotel moderator edits it. It doesn't say whether admins can also edit, or which policies a new hotel has.
+- **Interpretation:**
+  - Only an admin creates a hotel (`POST /api/hotels`). Only the moderator assigned to that hotel edits its profile, photos, policies and rooms; admins get 403, like airlines (Member 3).
+  - A new hotel has check-in 14:00, check-out 12:00 and no refund tiers (no refund) until its moderator sets the policies with `PUT /api/hotels/:id/policies`.
+  - City and country must exist in the reference data, and the city must be in that country (400 `INVALID_LOCATION`).
+  - Amenities are free text, max 50, de-duplicated without regard to case.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed
+
+### A-502: Touching availability ranges are merged
+- **Sources:** HTL-04, HTL-11, HTL-16, A-24, docs/contracts/room-availability.md §1
+- **Ambiguity:** A-24 says a stay is bookable if every night is inside "one of" the room's ranges. Two ranges that touch, like [1 Mar, 10 Mar) and [10 Mar, 20 Mar), cover an 8-12 Mar stay together but not separately. Member 6's hold checks that one range covers the whole stay.
+- **Interpretation:** ranges are half-open (`startDate` = first night, `endDate` = day after the last night) and must not share a night (409 `RANGE_OVERLAP`). When a range is added or edited so that it touches another one, the two are saved as one range, which keeps the earlier range's id. So "every night is inside some range" and "one range covers the stay" always give the same answer, for search and for booking.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed
+
+### A-503: Editing availability, blocking, deactivating and the status view
+- **Sources:** HTL-05, HTL-06, HTL-08, A-25, A-45, A-48, docs/contracts/room-availability.md §3-4
+- **Ambiguity:** the requirements don't give the request shape for editing ranges and blocks, or limits for blocks and the status view.
+- **Interpretation:**
+  - `PATCH /api/hotels/:id/rooms/:roomId/availability` takes one `action`: `UPDATE_RANGE` (rangeId, startDate, endDate), `REMOVE_RANGE` (rangeId), `BLOCK` (startDate, endDate) or `UNBLOCK` (blockId, returned by `BLOCK`).
+  - Taking nights out of availability (shrinking or removing a range) is refused with 409 `RANGE_HAS_RESERVATIONS` if any of those nights is BOOKED (Confirmed or Completed) or HELD by an unexpired Pending Payment reservation. Expired holds don't count.
+  - A block is refused with 409 `DATES_NOT_FREE` if any night is booked, held by an unexpired hold, or already blocked. Expired holds on those nights are released first. A block can't start before today in the hotel's city time zone (400 `DATE_IN_PAST`) and covers at most 366 nights. A block may cover nights outside the availability ranges.
+  - Deactivating a room (`PATCH .../rooms/:roomId` with `isActive: false`) is refused with 409 `ROOM_HAS_RESERVATIONS` while it has a BOOKED or unexpired HELD night from today on. Past stays don't block it. `isActive: true` reactivates it.
+  - Deleting a room deletes its blocks too.
+  - The status view (`GET /api/hotels/:id/availability?from&to[&roomId]`) shows at most 62 nights per request. It includes deactivated rooms, with `isActive: false`.
+  - Deactivating and range edits save only if the room's version (`__v`) hasn't changed since their check, and bump it; otherwise they check again. Member 6's hold bumps the same version inside its transaction (PR #31), so a hold can't slip in between the check and the save. Blocks and holds can't race, because both claim `room_nights` and the unique index lets exactly one win.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed
+
+### A-504: Hotel search details
+- **Sources:** HTL-11, HTL-12, HTL-15, HTL-02, ITN-25, A-02, A-26
+- **Ambiguity:** HTL-12 filters on "the price of the cheapest qualifying room" without defining "qualifying". The requirements also don't say how "check-in not in the past" applies to a country with several time zones, how rooms relate to guests, or how to pick a city group for ITN-25.
+- **Interpretation:**
+  - **Qualifying room:** a free room qualifies if it can be one of the requested rooms in a combination that fits the guests: its max occupancy plus the largest (rooms − 1) other free rooms is at least the guest count. With rooms = 1, that is a free room big enough for all guests. The search result's `pricePerNight` is the cheapest qualifying room's price, and minPrice/maxPrice (inclusive) apply to it.
+  - **Rooms and guests:** each room needs at least one guest (as in Member 6's booking), so `guests` must be at least `rooms` (400 `TOO_FEW_GUESTS`). `rooms` defaults to 1.
+  - **Location:** search uses `cityId` or `countryCode`, not both (400 `ONE_LOCATION_ONLY`). Both must exist in the reference data (400 `INVALID_LOCATION`).
+  - **"Today":**
+    - For a city search, check-in before today in that city's time zone is 400 `CHECK_IN_IN_PAST`.
+    - For a country search, the 400 is returned only if check-in is past in every city of the country. Otherwise, cities where it is already past are left out of the results.
+  - **Sort:** `price` (default) or `rating`, with `-` for descending. Unrated hotels are always last when sorting by rating. Ties are broken by price, then id. Results are paginated (`page`, `limit`).
+  - **Available rooms:** `GET /api/hotels/:id/rooms/available` and the hotel page's `availableRooms` return every free room, cheapest first, as a plain list (a hotel's rooms are few, and all are needed to choose). `totalPrice` = price per night × nights, rounded to cents.
+  - **ITN-25:** the caller picks `group`, the 1-based position in the itinerary's `cityGroups` (as returned by `GET /api/itineraries/:id`). Check-in is the group's first date, and check-out is the day after its last date. Only the itinerary owner (role USER) can use it. Another user's itinerary is 404, like Member 7's endpoints.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed
+
+### A-505: Review details
+- **Sources:** HTL-23, HTL-24, HTL-02, GEN-10, ACC-12, A-32, A-49, docs/contracts/content-moderation.md
+- **Ambiguity:** the requirements don't say who may write or see reviews in edge cases, how the average is rounded, or how many reviews the hotel page shows.
+- **Interpretation:**
+  - **Who reviews:** only a USER who owns a reservation with status `COMPLETED` can review it. Member 6's job sets COMPLETED after the check-out date. A reservation in any other state is 409 `BOOKING_NOT_COMPLETED`. Another user's reservation is 404, so it stays invisible. Admins and moderators get 403; admins act through the moderation endpoints.
+  - **One review per reservation:** a unique index on `bookingId` enforces it (409 `REVIEW_ALREADY_EXISTS`). If the author deletes the review, the stay can be reviewed again.
+  - **Average:** `ratingAvg` is the mean of the visible reviews, rounded to 2 decimals, and `null` while there are none. It is recalculated in the same transaction as every create, edit, delete, hide and unhide. Each recalculation increments the hotel's version, so concurrent reviews of one hotel are serialized and the average is never computed from a stale set.
+  - **Visibility:** hidden reviews (GEN-10) are listed only for their author and for admins, with `isHidden: true`. They are always left out of the average (A-49), even after the author edits them.
+  - **Hotel page:** the page shows the 5 newest visible reviews. `GET /api/hotels/:id/reviews` lists all of them, newest first and paginated, with the average and count. A deactivated hotel's reviews are 404 for the public, like its page (A-500).
+  - **Deactivated authors:** a review whose author deactivated their account stays, shown with author "Deleted user" (ACC-12).
+  - **Reporting:** a review can be reported if it is not hidden, or if it is the reporter's own; Member 8 then refuses own content. The admin report list shows the rating and the first 100 characters of the text.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed
+
+### A-309: Flight cancellation runs in one transaction
+- **Sources:** FLT-06, FLT-22, FLT-26, GEN-11, A-09
+- **Interpretation:** POST /api/flights/:id/cancel sets the flight to CANCELLED (only if it is still SCHEDULED), then calls Member 4's cancelBookingsForFlight, writes the FLIGHT_CANCELLED notifications and the FLIGHT_CANCELLED audit entry, all in one MongoDB transaction. If any step fails, nothing is kept. A payment that confirms a booking while the transaction runs causes a write conflict, and the transaction is retried and then sees the booking as CONFIRMED, so it is cancelled and refunded. A payment that arrives after the commit finds an EXPIRED booking and is refunded by Member 6 (booking-states contract). The e2e test checks the result but cannot create this race.
+- **Owner:** Member 3 (Mohamed Sayed), with Member 4
+- **Status:** open question for Member 4 and Mazen: cancelBookingsForFlight reads PENDING_PAYMENT and CONFIRMED bookings in one query instead of two steps; I rely on the transaction retry instead of changing their code
+
+### A-310: Who is notified when a flight is cancelled
+- **Sources:** FLT-06, GEN-01
+- **Interpretation:** Every user with a Pending Payment or Confirmed booking on the flight gets one FLIGHT_CANCELLED notification, even if they hold several bookings. The text is the same for all of them (notifyMany sends one message), so it says that paid bookings are refunded in full and unpaid holds were released. The notification links to the FLIGHT, not to a single booking.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed working interpretation; implemented with e2e tests
+
+### A-311: A failed refund submission does not undo the cancellation
+- **Sources:** FLT-06, PAY-03
+- **Interpretation:** The refund records are created inside the transaction. Sending them to Stripe happens after the commit (processProviderCancellationRefunds). If that step fails, the error is logged, the flight and bookings stay cancelled, the endpoint still answers 200 and the refund stays PENDING. Only Scheduled flights can be cancelled (409 FLIGHT_NOT_CANCELLABLE otherwise), so a second request does not notify or audit again.
+- **Owner:** Member 3 (Mohamed Sayed), with Member 6
+- **Status:** open question for Member 6: how is a PENDING refund retried?
+
+### A-312: Itinerary flights, destination airports and dates
+- **Sources:** ITN-26, FLT-11, FLT-12, A-44, A-307, A-504
+- **Ambiguity:** "any airport in the first day's city" does not say how the airports are searched, what the default dates are, or what happens when the itinerary has no days, the city has no airport, or the origin is itself in that city.
+- **Interpretation:**
+  - **Destinations:** every airport whose city is the city of day 1 is searched with the same code as `GET /api/flights/search` (FLT-11, FLT-12, FLT-15). The answer has one entry per destination airport, ordered by IATA code. `page` and `limit` apply inside each entry, not across airports.
+  - **Dates:** the outbound date defaults to the itinerary start date. The return date defaults to the date of the last day, which is the start date plus (number of days - 1), worked out from the days like Member 7's `endDate` (A-44). Both can be overridden with `departureDate` and `returnDate`.
+  - **Origin:** an airport equal to `from` is skipped. If it is the only airport in the city, the answer is 400 `ORIGIN_IS_DESTINATION`.
+  - **Errors:** an itinerary with no days is 400 `ITINERARY_HAS_NO_DAYS`. A first-day city with no airport is 400 `NO_AIRPORT_IN_CITY`.
+  - **Access:** only the itinerary owner (role USER) can use it. Another user's itinerary is 404 `ITINERARY_NOT_FOUND`, like ITN-25 (A-504).
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed
+
+### A-313: Itinerary flights, one way or round trip
+- **Sources:** ITN-26, FLT-12 (a), A-307
+- **Ambiguity:** ITN-26 says "one-way or round-trip" but not which one is the default or how the caller chooses.
+- **Interpretation:**
+  - The default is `ONE_WAY`. The search is a round trip only if the caller sends `tripType=ROUND_TRIP` or a `returnDate`.
+  - `tripType=ONE_WAY` together with a `returnDate` is 400 `INVALID_TRIP_TYPE`.
+  - The return date defaults to the last day's date only for a round trip. For a one-day itinerary this equals the outbound date, so the lists are independent as in A-307.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed
+
+### A-314: Search infant fare uses the booking formula
+- **Sources:** FLT-12 (b), FLT-19, A-42, A-308
+- **Ambiguity:** The whole-party price in flight search and the total of a booking could round differently, so a user might see one price in search and a different one at booking.
+- **Interpretation:**
+  - Each infant pays 10% of the fare, rounded to cents. The party total is then summed and rounded once.
+  - This is the same rule as booking (A-42, Member 4's `calculateFlightPricing`). Search now uses the same formula (`fare * 0.1`) so both round the same way.
+  - Checked by reading Member 4's code only. Not tested with a fare that lands exactly on half a cent. If booking's formula changes, search must change too.
+  - This settles A-308. Booking code was not changed.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** proposed
+
+### A-600: Hotel cancellation shows the refund before confirming
+- **Sources:** HTL-21, HTL-10, PAY-03, A-417 (same pattern for flights)
+- **Ambiguity:** HTL-21 says the user cancels "after seeing the HTL-10 refund", but Milestone 1 has no UI and only one cancel endpoint is listed.
+- **Interpretation:** `POST /api/hotel-bookings/:id/cancel` takes `confirm: false` to return the current refund quote (days before check-in in hotel-local dates, refund percent, refund amount on the full total, USD) without changing anything. To cancel, the client sends `confirm: true` with `expectedRefundAmount` and `expectedRefundPercent` from that quote. The server recomputes the quote inside the cancellation transaction; if it no longer matches, it answers `409 REFUND_QUOTE_CHANGED` and changes nothing, so the user must preview again. A zero refund still needs confirmation and creates no Stripe refund.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** proposed; implemented with e2e tests
+
+### A-61: Itinerary id fields are stored as ObjectIds
+- **Sources:** ITN-01, ITN-21, ITN-25, ITN-26, A-44, A-47, A-504, A-312
+- **Ambiguity:** the itinerary schema declared `ownerId`, `clonedFrom.itineraryId`, `clonedFrom.authorId` and `transportCosts.dayId` with `type: Types.ObjectId`. With our Mongoose version that compiles to `Mixed`, so the API stored `ownerId` as the user's id string. Member 7's own queries also use the string, so they worked. Member 5's ITN-25 and Member 3's ITN-26 query `ownerId` as an ObjectId, so they answered 404 to the owner for every itinerary created through the API. Their tests did not catch it because they insert itineraries with an ObjectId directly.
+- **Interpretation:**
+  - The four fields use `SchemaTypes.ObjectId`. Mongoose now casts both writes and queries, so a string id and an ObjectId id find the same itinerary.
+  - Every comparison in the itineraries module already goes through `String()`, so nothing else changes.
+  - Itineraries saved on Atlas before this fix keep a string `ownerId`. The public search still finds them (it already matches both forms), but their owner can no longer open them as their own. Grading data is created fresh through the API, so no Atlas migration is run (CLAUDE.md: no writes to the shared Atlas).
+  - Other modules' schemas have the same `Mixed` declarations (Member 2's note in accounts.md), but they always write real ObjectIds, so their queries match. They are left unchanged on deadline day to avoid risk.
+  - Regression test: `test/e2e/itinerary-api-ids.e2e-spec.ts` creates an itinerary through the API and calls ITN-25 and ITN-26. Without the fix, 3 of its 5 tests fail.
+- **Owner:** Member 1 (Team Leader fix in Member 7's schema, deadline day), with Members 3, 5 and 7
+- **Status:** implemented with e2e tests
+
+### A-62: Reporting and moderating itineraries
+- **Sources:** GEN-09, GEN-10, ITN-20, ITN-21, A-32, A-50, content-moderation contract §3
+- **Ambiguity:** GEN-09 and GEN-10 cover itineraries, but no ITINERARY handler was registered, so every report or admin action on an itinerary answered 501. The contract does not say who may report a Private itinerary or what an admin delete does to clones.
+- **Interpretation:**
+  - Member 7's `backend/src/itineraries/itinerary-moderation.ts` (PR #46) implements the contract interface for ITINERARY. The Team Leader had merged an equivalent handler in #43 while #46 was being written. #46 replaced it, so the module owner's code ships.
+  - **Reportable:** the owner can always see it (Member 8 then refuses own content with 400). Anyone else can report it only if it is Public, not hidden and its author is not deactivated (A-50). Otherwise it is 404, as in the public detail endpoint.
+  - **Hide/unhide:** `ItinerariesService.setHidden` uses a conditional update on `{ _id, isHidden: !hidden }`, so exactly one of two concurrent admins gets `changed: true` and writes the audit entry. Hidden itineraries leave public search and detail but stay visible to their owner and admins (contract §1).
+  - **Delete:** `deleteByAdmin` removes the document and only the image files no clone still uses. Clones are independent copies and stay (ITN-21).
+  - **Admin preview:** the itinerary title.
+  - Member 8's two tests that expected 501 for itineraries now expect 404 for a missing itinerary.
+- **Owner:** Member 7, recorded by Member 1 (Team Leader)
+- **Status:** implemented with e2e tests (`test/e2e/itinerary-moderation.e2e-spec.ts`)
+
+### A-63: No new payment for a hold whose provider was deactivated
+- **Sources:** ACC-15, PAY-01, HTL-18, FLT-22, GEN-11
+- **Ambiguity:** ACC-15 says a deactivated hotel or airline "can't be booked" and that Confirmed bookings stay valid. Search and new holds already refuse an inactive provider, but a hold created just before the deactivation could still be paid.
+- **Interpretation:**
+  - `POST /api/payments` and `POST /api/payments/:id/retry` answer `409 PROVIDER_INACTIVE` when the booking's hotel, or any airline on its segments, has `isActive: false`. Nothing is sent to Stripe and no payment record is created.
+  - The hold is not released early. It expires at its normal time, and the expiry job releases its rooms or seats (HTL-18, FLT-22).
+  - A payment already sent to Stripe before the deactivation still confirms through the signed webhook. The user has already paid, and ACC-15 keeps bookings that become Confirmed valid.
+  - The check only refuses a provider that exists and is marked inactive. It does not refuse a missing one, because some test fixtures use placeholder airline ids.
+- **Owner:** Member 1 (Team Leader, in Member 6's payments module on deadline day), with Members 2 and 6
+- **Status:** implemented with e2e tests (`test/e2e/payments.e2e-spec.ts`, ACC-15 cases)

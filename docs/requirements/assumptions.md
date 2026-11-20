@@ -1031,3 +1031,14 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - Member 8's two tests that expected 501 for itineraries now expect 404 for a missing itinerary.
 - **Owner:** Member 1 (Team Leader, written in Member 7's module on deadline day), for Member 7
 - **Status:** implemented with e2e tests (`test/e2e/itinerary-moderation.e2e-spec.ts`)
+
+### A-63: No new payment for a hold whose provider was deactivated
+- **Sources:** ACC-15, PAY-01, HTL-18, FLT-22, GEN-11
+- **Ambiguity:** ACC-15 says a deactivated hotel or airline "can't be booked" and that Confirmed bookings stay valid. Search and new holds already refuse an inactive provider, but a hold created just before the deactivation could still be paid.
+- **Interpretation:**
+  - `POST /api/payments` and `POST /api/payments/:id/retry` answer `409 PROVIDER_INACTIVE` when the booking's hotel, or any airline on its segments, has `isActive: false`. Nothing is sent to Stripe and no payment record is created.
+  - The hold is not released early. It expires at its normal time, and the expiry job releases its rooms or seats (HTL-18, FLT-22).
+  - A payment already sent to Stripe before the deactivation still confirms through the signed webhook. The user has already paid, and ACC-15 keeps bookings that become Confirmed valid.
+  - The check only refuses a provider that exists and is marked inactive. It does not refuse a missing one, because some test fixtures use placeholder airline ids.
+- **Owner:** Member 1 (Team Leader, in Member 6's payments module on deadline day), with Members 2 and 6
+- **Status:** implemented with e2e tests (`test/e2e/payments.e2e-spec.ts`, ACC-15 cases)

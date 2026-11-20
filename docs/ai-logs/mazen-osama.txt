@@ -272,3 +272,30 @@ description. It did not touch Member 5's hotels module: Member 5 writes
 the audit calls. Typecheck, build and the full test suite were run before
 the PR.
 ================================================
+================================================
+Date: 2026-11-20
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-01, GEN-02, GEN-05, GEN-08, GEN-13, ACC-18 (release readiness)
+Prompt:
+Finish everything Member 1 can finish right now, so only the other
+members' work is left: merge PR #36, check my own requirement rows against
+the code and close them honestly, and prepare the release.
+How the output was used:
+Claude Code merged PR #36, then checked each Member 1 row against develop:
+every GEN-01 notification type is sent by its module; every list uses the
+shared envelope with page size 10 except HTL-15 available rooms (left to
+Member 5); all four image endpoints use UploadsService; register and
+moderator creation reject role ADMIN. It replaced the temporary
+notifications auth helper with Member 2's @CurrentUser() and @Roles(), and
+added notifications-auth.e2e-spec.ts (real guard, forged header gets 401).
+It added robustness.e2e-spec.ts, which sends malformed ids, queries and
+bodies to every Swagger route as every role (about 4,400 requests, no
+500s). It wrote docs/api/evaluation-demo.md after running the whole demo
+on the seeded data in memory with real logins, the README release
+section, scripts/combine_ai_logs.py (its --check flags the damaged entry
+in mohamed-sayed.txt) and foundation.md Phase 5. The demo run found two
+cross-module problems, reported separately: itinerary reports answer 501
+(Member 7) and ITN-25 returns 404 for itineraries created through the API
+(ObjectId fields compile to Mixed; fixed on its own branch).
+================================================

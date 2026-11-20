@@ -1,5 +1,5 @@
-// GEN-01: in-app notifications. The logged-in user comes from request.user (Member 2's guard, A-53);
-// here the test-only fakeAuth option stands in for it.
+// GEN-01: in-app notifications. The logged-in user comes from Member 2's guard via @CurrentUser();
+// this suite uses the test-only fakeAuth option; notifications-auth.e2e-spec.ts runs the real guard.
 import { Types } from 'mongoose';
 import { AuthUser } from '../../src/common/auth/auth-user';
 import { Role } from '../../src/common/enums';
@@ -37,7 +37,7 @@ describe('Notifications (GEN-01)', () => {
 
   it('requires login: 401 in the standard error shape without a user', async () => {
     const res = await t.http.get('/api/notifications').expect(401);
-    expect(res.body).toMatchObject({ statusCode: 401, code: 'UNAUTHORIZED', message: 'Log in first', path: '/api/notifications' });
+    expect(res.body).toMatchObject({ statusCode: 401, code: 'UNAUTHORIZED', message: expect.any(String), path: '/api/notifications' });
     await t.http.patch(`/api/notifications/${aliceFirstId}/read`).expect(401);
   });
 

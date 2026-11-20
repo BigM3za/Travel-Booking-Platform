@@ -117,7 +117,7 @@ Every owner updates their own rows when they open a PR.
 | ITN-20 | Mandatory | PATCH /api/itineraries/:id | Member 7 | Visibility Public or Private. Public itineraries appear in shared search and are read-only to others. Setting Private removes it immediately. | Done (auth wiring pending Member 2) |
 | ITN-21 | Mandatory | GET /api/itineraries/public/search, GET /api/itineraries/public/:id, POST /api/itineraries/:id/clone | Member 7 | Keyword search on title, country or city; filters by duration (min/max days) and country/city; read-only view with author, days, activities and budget. Clone: all days, activities and budgets, private, credits the author, independent of the original. | Done (auth wiring pending Member 2) |
 | ITN-25 | Mandatory | GET /api/itineraries/:id/hotels | Member 5 (confirmed) | For a chosen city group: hotels available from the group's first day to the day after its last, for the guest and room counts entered, reusing HTL-11. Owner-only. | Done (PR feature/HTL-11-hotel-search; e2e test/e2e/hotels-search.e2e-spec.ts; A-504) |
-| ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Member 3 | One-way or round-trip search from a chosen origin to any airport in the first day's city. Outbound defaults to the start date and return to the last day's date. Reuses FLT-11/12. Owner-only. | Not started |
+| ITN-26 | Mandatory | GET /api/itineraries/:id/flights | Member 3 | One-way or round-trip search from a chosen origin to any airport in the first day's city. Outbound defaults to the start date and return to the last day's date. Reuses FLT-11/12. Owner-only. | Done. GET /api/itineraries/:id/flights is in the flights module. e2e test/e2e/itinerary-flights.e2e-spec.ts. A-312, A-313, A-314. |
 
 ## Blog
 

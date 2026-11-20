@@ -63,3 +63,12 @@ If any step fails, everything is rolled back. After the commit, the refunds are 
 Likely question: what if someone pays during the cancellation? The booking write conflicts with the transaction, MongoDB retries it, and the retry sees the booking as Confirmed, so it is cancelled and refunded. A payment that arrives after the commit finds an expired booking and Member 6 refunds it (A-309).
 
 Why FlightCancellationService is a separate file: it needs Member 4's service, but FlightBookingsModule already imports FlightsModule. It looks the service up when needed (ModuleRef) so the two modules do not import each other.
+
+## Itinerary flights (ITN-26)
+`GET /api/itineraries/:id/flights` finds flights from an airport the traveller picks (`from`) to the city of day 1 of their itinerary. It does not repeat the search logic. It calls the same `FlightSearchService.search` as the public flight search, once for each airport in that city, and returns one result per airport.
+
+- **Dates:** the outbound date is the itinerary start date. For a round trip the return date is the date of the last day (start date + days - 1). The traveller can override both.
+- **One way or round trip:** the default is one way. `tripType=ROUND_TRIP` or a `returnDate` makes it a round trip (A-313).
+- **Access:** only the owner can use it. Someone else's itinerary is 404, like the hotel search for itineraries (ITN-25). Member 7's code is only read (the date helpers and the itinerary model), never changed.
+- **Edge cases:** no days, no airport in the city, or the origin being the only airport in the city give a clear 400 (A-312). An airport equal to the origin is skipped.
+- **Limit:** `page` and `limit` apply inside each airport's list, not across all airports.

@@ -4,6 +4,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuditModule } from '../audit/audit.module';
 import { FlightBooking, FlightBookingSchema } from '../flight-bookings/schemas/flight-booking.schema';
+import { Itinerary, ItinerarySchema } from '../itineraries/schemas/itinerary.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ReferenceDataModule } from '../reference-data/reference-data.module';
 import { UploadsModule } from '../uploads/uploads.module';
@@ -19,6 +20,8 @@ import { FlightSearchService } from './flight-search.service';
 import { FlightStatusJob } from './flight-status.job';
 import { FlightsController } from './flights.controller';
 import { FlightsService } from './flights.service';
+import { ItineraryFlightsController } from './itinerary-flights.controller';
+import { ItineraryFlightsService } from './itinerary-flights.service';
 import { Airline, AirlineSchema } from './schemas/airline.schema';
 import { Flight, FlightSchema } from './schemas/flight.schema';
 
@@ -33,9 +36,11 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
       { name: Flight.name, schema: FlightSchema },
       // Read-only here: used to check bookings of our own flights (FLT-05, FLT-06). Member 4 owns writes.
       { name: FlightBooking.name, schema: FlightBookingSchema },
+      // Read-only here: ITN-26 reads the itinerary's first city and dates. Member 7 owns writes.
+      { name: Itinerary.name, schema: ItinerarySchema },
     ]),
   ],
-  controllers: [AirlinesController, AirportsController, FlightsController],
+  controllers: [AirlinesController, AirportsController, FlightsController, ItineraryFlightsController],
   providers: [
     AirlinesService,
     AirlineLogoService,
@@ -45,6 +50,7 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
     FlightsService,
     FlightDetailsService,
     FlightSearchService,
+    ItineraryFlightsService,
     FlightStatusJob,
   ],
   exports: [MongooseModule, AirlinesService, CabinInventoryService, FlightsService, FlightSearchService],

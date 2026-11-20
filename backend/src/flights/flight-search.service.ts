@@ -114,10 +114,10 @@ export class FlightSearchService {
 
   /**
    * Whole-party fare, rounded exactly like the booking (A-42, Member 4's calculateFlightPricing):
-   * each infant's 10% fare is rounded first, then the sum is rounded.
+   * each infant's 10% fare is rounded first (same formula: fare * 0.1), then the sum is rounded.
    */
   private totalFare(price: number, q: FlightSearchQueryDto): number {
-    const infantFare = roundMoney((price * LIMITS.infantFarePercent) / 100);
+    const infantFare = roundMoney(price * (LIMITS.infantFarePercent / 100));
     return roundMoney(price * (q.adults + q.children) + q.infants * infantFare);
   }
 

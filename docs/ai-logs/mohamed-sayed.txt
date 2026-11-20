@@ -119,12 +119,27 @@ Student: Mohamed Sayed
 Tool: Claude (claude.ai chat)
 Related Requirement: FLT-06
 Prompt:
-Write POST /api/flights/:id/cancel using Member 4's cancelBookingsForFlight and processProviderCancellationRefires the Pending Payment bookings and releases their seats, then cancels the Confirmed bookings with a 100% refund, returns their seats, and creates the refund records through Member 6.
-3. Every affected passenger gets a FLIGHT_CANCELLED notification.
-4. A FLIGHT_CANCELLED audit entry is written.
-
-If any step fails, everything is rolled back. After the commit, the refunds are sent to Stripe. If Stripe fails, the cancellation stays and the refund stays PENDING.
-
-Likely question: what if someone pays during the cancellation? The booking write conflicts with the transaction, MongoDB retries it, and the retry sees the booking as Confirmed, so it is cancelled and refunded. A payment that arrives after the commit finds an expired booking and Member 6 refunds it (A-309).
-
-Why FlightCancellationService is a separate file: it needs Member 4's service, but FlightBookingsModule already imports FlightsModule. It looks the service up when needed (ModuleRef) so the two modules do not import each other.
+Write POST /api/flights/:id/cancel using Member 4's cancelBookingsForFlight and processProviderCancellationRefunds: cancel a Scheduled flight, release or refund its bookings, notify the passengers and write the audit entry in one transaction.
+How the output was used:
+(Entry repaired by the Team Leader, Mazen Osama, on 2026-11-20: the original text was damaged by a bad paste during the PR #33 merge. The prompt is completed from its surviving first line; this section is rebuilt from the PR #33 description and the merged code.) Claude drafted FlightCancellationService and the cancel route in the flights module. In one MongoDB transaction the flight becomes CANCELLED only if it is still SCHEDULED, Member 4's cancelBookingsForFlight expires Pending Payment bookings and cancels Confirmed ones with a 100% refund, FLIGHT_CANCELLED notifications are sent and the FLIGHT_CANCELLED audit entry is written; refunds are submitted to Stripe after the commit. PR #33 added test/e2e/flights-cancel.e2e-spec.ts (6 tests), assumptions A-309 to A-311, the traceability row and the explanation section; the Team Leader reviewed and merged it after the full suite passed. Member 4's code was only called, not changed.
+================================================
+================================================
+Date: 2026-11-18
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: ITN-26
+Prompt:
+Build GET /api/itineraries/:id/flights step by step: read the traceability row, assumptions, Member 7's itinerary helpers and Member 5's ITN-25 code, then write the code and the e2e test, the assumptions, traceability row and explanation.
+How the output was used:
+Added ItineraryFlightsController, ItineraryFlightsService and the query DTO in the flights module (reusing FlightSearchService and Member 7's date helpers read-only), registered the Itinerary model with forFeature, and added test/e2e/itinerary-flights.e2e-spec.ts. Recorded A-312 and A-313. One test failed because I used airport codes with digits, and I renamed them. I ran typecheck, build and the full e2e suite before committing.
+================================================
+================================================
+Date: 2026-11-19
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-12, ITN-26
+Prompt:
+Check whether the infant fare rounding in flight search matches the booking total (A-308) by reading Member 4's code only, and check that my flights code never writes to bookings (A-304).
+How the output was used:
+Claude compared Member 4's calculateFlightPricing (A-42) with my search code. Both round each infant fare first and then the total, so I did not need to ask Member 4. I changed totalFare in flight-search.service.ts to use the same formula as booking (fare * 0.1) and recorded A-314. A search for the word "booking" in my flights code showed only read-only lookups, so A-304 stays as written. Member 4's code was only read, not changed. I ran typecheck and the flight e2e tests. I did not test a fare that lands exactly on half a cent, so the formula change is a safety step and not a confirmed bug fix.
+================================================

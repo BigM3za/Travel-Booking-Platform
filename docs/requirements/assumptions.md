@@ -1006,3 +1006,15 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** `POST /api/hotel-bookings/:id/cancel` takes `confirm: false` to return the current refund quote (days before check-in in hotel-local dates, refund percent, refund amount on the full total, USD) without changing anything. To cancel, the client sends `confirm: true` with `expectedRefundAmount` and `expectedRefundPercent` from that quote. The server recomputes the quote inside the cancellation transaction; if it no longer matches, it answers `409 REFUND_QUOTE_CHANGED` and changes nothing, so the user must preview again. A zero refund still needs confirmation and creates no Stripe refund.
 - **Owner:** Member 6 (Mohamed Reyad Mohamed)
 - **Status:** proposed; implemented with e2e tests
+
+### A-61: Itinerary id fields are stored as ObjectIds
+- **Sources:** ITN-01, ITN-21, ITN-25, ITN-26, A-44, A-47, A-504, A-312
+- **Ambiguity:** the itinerary schema declared `ownerId`, `clonedFrom.itineraryId`, `clonedFrom.authorId` and `transportCosts.dayId` with `type: Types.ObjectId`. With our Mongoose version that compiles to `Mixed`, so the API stored `ownerId` as the user's id string. Member 7's own queries also use the string, so they worked. Member 5's ITN-25 and Member 3's ITN-26 query `ownerId` as an ObjectId, so they answered 404 to the owner for every itinerary created through the API. Their tests did not catch it because they insert itineraries with an ObjectId directly.
+- **Interpretation:**
+  - The four fields use `SchemaTypes.ObjectId`. Mongoose now casts both writes and queries, so a string id and an ObjectId id find the same itinerary.
+  - Every comparison in the itineraries module already goes through `String()`, so nothing else changes.
+  - Itineraries saved on Atlas before this fix keep a string `ownerId`. The public search still finds them (it already matches both forms), but their owner can no longer open them as their own. Grading data is created fresh through the API, so no Atlas migration is run (CLAUDE.md: no writes to the shared Atlas).
+  - Other modules' schemas have the same `Mixed` declarations (Member 2's note in accounts.md), but they always write real ObjectIds, so their queries match. They are left unchanged on deadline day to avoid risk.
+  - Regression test: `test/e2e/itinerary-api-ids.e2e-spec.ts` creates an itinerary through the API and calls ITN-25 and ITN-26. Without the fix, 3 of its 5 tests fail.
+- **Owner:** Member 1 (Team Leader fix in Member 7's schema, deadline day), with Members 3, 5 and 7
+- **Status:** implemented with e2e tests

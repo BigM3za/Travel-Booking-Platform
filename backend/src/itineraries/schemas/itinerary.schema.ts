@@ -9,7 +9,7 @@
 // Reordering is just moving an element of the array, so numbering and dates can never go stale.
 // City groups (ITN-09) are runs of consecutive days with the same cityId, also derived on read.
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 import { LIMITS, MAX_IMAGES_PER_ENTITY, SUPPORTED_CURRENCIES } from '../../common/constants';
 import { BudgetCategory, Visibility } from '../../common/enums';
 import { ImageRef, ImageRefSchema } from '../../common/schemas';
@@ -119,7 +119,7 @@ export class TransportCost {
   currency: string;
 
   /** The day it belongs to (ItineraryDay._id). Deleted with that day (A-47). */
-  @Prop({ type: Types.ObjectId, required: true })
+  @Prop({ type: SchemaTypes.ObjectId, required: true })
   dayId: Types.ObjectId;
 }
 export const TransportCostSchema = SchemaFactory.createForClass(TransportCost);
@@ -127,10 +127,10 @@ export const TransportCostSchema = SchemaFactory.createForClass(TransportCost);
 /** ITN-21, A-31: attribution survives even if the original is deleted later. */
 @Schema({ _id: false })
 export class ClonedFrom {
-  @Prop({ type: Types.ObjectId, required: true })
+  @Prop({ type: SchemaTypes.ObjectId, required: true })
   itineraryId: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   authorId: Types.ObjectId;
 
   @Prop({ type: String, required: true })
@@ -143,7 +143,7 @@ export const ClonedFromSchema = SchemaFactory.createForClass(ClonedFrom);
 
 @Schema({ collection: 'itineraries', timestamps: true })
 export class Itinerary {
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   ownerId: Types.ObjectId;
 
   /** Required, max 100 characters (ITN-01). */

@@ -27,7 +27,7 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
   - **Blocking (HTL-06)** writes one `BLOCKED` document per night into `room_nights`, the same collection Member 6 uses for held and booked nights. Unblocking deletes them by their `blockId`.
   - **The status view (HTL-08)** shows each night of each room as AVAILABLE, BOOKED (with the reservation reference, or the id of an unpaid hold) or BLOCKED (a moderator block, or `NOT_OPEN` outside every range) (A-48).
 - **Deactivating and deleting rooms** (`rooms.service.ts`, HTL-06):
-  - Deactivating is refused while the room has an upcoming Confirmed or Pending Payment night.
+  - Deactivating is refused while the room has an upcoming Confirmed or Pending Payment night. The save only goes through if the room's version (`__v`) is unchanged since that check; otherwise it checks again, so a hold that lands in between is caught (Q15).
   - Deleting is allowed only if the room was never part of any reservation (A-25); otherwise the moderator deactivates it.
 - **The shared availability function** (`availability.service.ts`, contract §2): `findFreeRooms(hotelId, checkIn, checkOut)`.
   - A room is free when the room and hotel are active, one availability range covers every night, and no night is booked, blocked or held by an unexpired hold.
@@ -69,7 +69,7 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
    - `room_nights` has a unique index on (roomId, date). A block inserts all its nights in one transaction.
    - If any night is already held, booked or blocked, the insert hits a duplicate key, the whole block rolls back and the answer is 409 `DATES_NOT_FREE`.
    - The same index decides races between a block and a guest's hold: tests send a block and two holds for the same night at once, and exactly one wins.
-7. **Range edits use an optimistic version check.** The new list of ranges is saved only if the room's version hasn't changed since it was read; otherwise it is re-checked against the new list. Three parallel overlapping ranges therefore end with exactly one saved.
+7. **Range edits use an optimistic version check.** The new list of ranges is saved only if the room's version hasn't changed since it was read; otherwise it is re-checked against the new list. Three parallel overlapping ranges therefore end with exactly one saved. Deactivating a room uses the same version check (Q15).
 8. **Expired holds don't count.** A HELD night whose `expiresAt` has passed is free for blocking, removing availability, deactivating and the status view, even before Member 6's expiry job deletes it.
 9. **Search is computed, not stored.** Availability changes every time someone books or blocks, so search works it out per request: one query for the hotels, one for their rooms, and one `distinct` on `room_nights` for the taken rooms. Price and rating sorting and pagination then happen in memory, because the price depends on the guests and dates.
 10. **One rule for search and booking.** Search uses the same free-room rule as `findFreeRooms`. Because touching ranges are merged (A-502), "one range covers the stay" means the same thing here and in Member 6's hold. A hotel that search shows can therefore be booked.
@@ -119,3 +119,6 @@ It is never adjusted by adding or subtracting. Every create, edit, delete, hide 
 
 **Q14. What happens when an admin hides a review?**
 Member 8's endpoint calls my handler. It flips `isHidden` with a conditional update, so of two admins acting at once exactly one "changes" it, and it recalculates the rating in the same transaction. The review disappears from the public list and the average. Its author and admins still see it, marked `isHidden: true`.
+
+**Q15. What if a guest holds a room at the same moment the moderator deactivates it?**
+Deactivating first checks that no upcoming night is held or booked, then saves `isActive: false`. A hold could slip in between those two steps, so the save is conditional: it only matches if the room's version (`__v`) is still the one read before the check, and it bumps the version. Member 6's hold bumps the same version inside its transaction. If the hold lands first, my save matches nothing, so I check again, find the hold and answer 409 `ROOM_HAS_RESERVATIONS`. If my save lands first, the hold's conditional write fails because the room is no longer active. A test forces a hold into that gap and expects the 409; a second one changes only the version and expects the deactivation to retry and succeed.

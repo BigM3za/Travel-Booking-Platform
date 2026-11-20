@@ -66,8 +66,32 @@ export class RoomsService {
     const hotel = await this.hotels.findById(hotelId).lean();
     if (!hotel) throw hotelNotFound();
     const filter = { _id: new Types.ObjectId(roomId), hotelId: hotel._id };
-    if (dto.isActive === false) {
-      const today = dateOnlyToUtc(todayIn((await this.cities.findById(hotel.cityId).lean())?.timezone ?? 'UTC'));
+    if (dto.isActive === false) return this.deactivate(hotel.cityId, filter, changes);
+    const room = await this.rooms.findOneAndUpdate(
+      filter,
+      { $set: changes },
+      { returnDocument: 'after', runValidators: true, lean: true },
+    );
+    if (!room) throw roomNotFound();
+    return toRoomView(room);
+  }
+
+  /**
+   * HTL-06: deactivating is a check (no upcoming reservation) and then a write, so the write only goes through if the
+   * room's version (__v) is still the one read before the check. A hold bumps __v when it claims the room (Member 6,
+   * inside its transaction). If a hold lands between our check and our write, the write matches nothing and we check
+   * again, which now finds the hold (409). If our write lands first, the hold's own conditional write fails because
+   * the room is no longer active. Either way, a deactivated room never keeps an upcoming reservation.
+   */
+  private async deactivate(
+    cityId: string,
+    filter: { _id: Types.ObjectId; hotelId: Types.ObjectId },
+    changes: Partial<Room>,
+  ) {
+    const today = dateOnlyToUtc(todayIn((await this.cities.findById(cityId).lean())?.timezone ?? 'UTC'));
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const current = await this.rooms.findOne(filter).select('__v').lean<{ __v: number }>();
+      if (!current) throw roomNotFound();
       const taken = await this.nights
         .findOne({ roomId: filter._id, date: { $gte: today }, ...activeClaimFilter(new Date()) })
         .sort({ date: 1 })
@@ -78,14 +102,17 @@ export class RoomsService {
           message: `The room can't be deactivated: it has a Confirmed or Pending Payment reservation on ${toDateOnly(taken.date)}`,
         });
       }
+      const room = await this.rooms.findOneAndUpdate(
+        { ...filter, __v: current.__v },
+        { $set: changes, $inc: { __v: 1 } },
+        { returnDocument: 'after', runValidators: true, lean: true },
+      );
+      if (room) return toRoomView(room);
     }
-    const room = await this.rooms.findOneAndUpdate(
-      filter,
-      { $set: changes },
-      { returnDocument: 'after', runValidators: true, lean: true },
-    );
-    if (!room) throw roomNotFound();
-    return toRoomView(room);
+    throw new ConflictException({
+      code: 'CONCURRENT_UPDATE',
+      message: 'The room was changed at the same time. Try again.',
+    });
   }
 
   /**

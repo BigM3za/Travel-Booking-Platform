@@ -914,7 +914,7 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - Deactivating a room (`PATCH .../rooms/:roomId` with `isActive: false`) is refused with 409 `ROOM_HAS_RESERVATIONS` while it has a BOOKED or unexpired HELD night from today on. Past stays don't block it. `isActive: true` reactivates it.
   - Deleting a room deletes its blocks too.
   - The status view (`GET /api/hotels/:id/availability?from&to[&roomId]`) shows at most 62 nights per request. It includes deactivated rooms, with `isActive: false`.
-  - These checks can't fully close a race with Member 6's hold, which reads the room's ranges and `isActive` before its transaction. Blocks and holds can't race, because both claim `room_nights` and the unique index lets exactly one win.
+  - Deactivating and range edits save only if the room's version (`__v`) hasn't changed since their check, and bump it; otherwise they check again. Member 6's hold bumps the same version inside its transaction (PR #31), so a hold can't slip in between the check and the save. Blocks and holds can't race, because both claim `room_nights` and the unique index lets exactly one win.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** proposed
 

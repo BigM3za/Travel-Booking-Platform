@@ -88,3 +88,6 @@ If the itinerary does not exist or belongs to another user, we return HTTP 404 `
 
 ### Q8: "How does the itinerary moderation handler avoid changing another module's data?"
 **Answer:** The handler implements `ModeratableContentService` inside `backend/src/itineraries/`. It reads and changes only itinerary documents, delegates hidden-state changes and deletion cleanup to `ItinerariesService`, and lets the moderation module close reports and write the shared audit entry.
+
+### Q9: "Why is `ownerId` declared with `SchemaTypes.ObjectId`?"
+**Answer:** `type: Types.ObjectId` compiles to `Mixed` in our Mongoose version, so the API used to store the owner id as a string. Our own queries matched, but Member 5's ITN-25 and Member 3's ITN-26 query by ObjectId and returned 404 to the owner. `SchemaTypes.ObjectId` makes Mongoose cast both writes and queries (A-61, regression test `itinerary-api-ids.e2e-spec.ts`).

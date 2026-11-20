@@ -11,7 +11,7 @@ This is the live checklist of every requirement ID in the official Excel (`Final
 - Phase 2 (2026-10-30): the NestJS skeleton, shared conventions ([api-conventions.md](../contracts/api-conventions.md)), seed and test setup exist. GEN-12 is done; GEN-02, GEN-05, GEN-13, ACC-18 and FLT-02 are in progress.
 - Official update (2026-11-03, applied 2026-11-06): the instructors updated the PDF, the Excel and the reference datasets (assumptions.md A-57). The seed now uses the official airport time zones and the Frankfurt rows. The same 115 IDs, with no status changes.
 - Phase 3 (2026-10-30): the shared services exist ([shared-services.md](../contracts/shared-services.md)). GEN-01, GEN-07, GEN-08 and ITN-18 are in progress, waiting on their owners' endpoints.
-- Release (2026-11-20): every mandatory row is Done, except the 6 UI-only IDs that are Milestone 2 (frontend). On deadline day the Team Leader landed ITN-26 (#41), fixed the itinerary id types that broke ITN-25 and ITN-26 for API-created itineraries (#42, A-61), registered itinerary moderation (#43, then replaced by Member 7's own handler from #46, A-62) and closed ACC-15 at payment (#44, A-63). Full suite: 47 suites, 600 tests.
+- Release (2026-11-20): every mandatory row is Done, except the 6 UI-only IDs that are Milestone 2 (frontend). On deadline day the Team Leader landed ITN-26 (#41), fixed the itinerary id types that broke ITN-25 and ITN-26 for API-created itineraries (#42, A-61), registered itinerary moderation (#43, then replaced by Member 7's own handler from #46, A-62) and closed ACC-15 at payment (#44, A-63). Full suite: 48 suites, 604 tests.
 
 **Status values:**
 - `Not started`, `In progress`, `Done`: backend work for Milestone 1.

@@ -1,5 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsMongoId, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsBoolean, IsEnum, IsInt, IsMongoId, IsNumber, Matches, Max, Min, ValidateIf } from 'class-validator';
 import { BookingType, CancelledBy, PaymentStatus, RefundStatus } from '../../common/enums';
 
 export class CreatePaymentDto {
@@ -14,6 +15,27 @@ export class RetryPaymentDto {
 
 export class PaymentIdParamDto {
   @ApiProperty({ example: '665f1c2a8b7e4f0012345678' }) @IsMongoId() id: string;
+}
+
+export class CancelHotelBookingDto {
+  @ApiProperty({ description: 'Send false to preview the refund; send true to confirm using the exact preview values.', example: false })
+  @IsBoolean()
+  confirm: boolean;
+
+  @ApiPropertyOptional({ minimum: 0, example: 100, description: 'Required when confirming; must match the current preview amount.' })
+  @ValidateIf((dto: CancelHotelBookingDto) => dto.confirm)
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  expectedRefundAmount?: number;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: 100, example: 50, description: 'Required when confirming; must match the current preview percent.' })
+  @ValidateIf((dto: CancelHotelBookingDto) => dto.confirm)
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  expectedRefundPercent?: number;
 }
 
 export class PaymentAttemptResponseDto {
@@ -74,8 +96,17 @@ export class RefundResponseDto {
   @ApiProperty({ required: false }) failureMessage?: string;
 }
 
+export class HotelCancellationQuoteDto {
+  @ApiProperty() daysBefore: number;
+  @ApiProperty() refundPercent: number;
+  @ApiProperty() refundAmount: number;
+  @ApiPropertyOptional() refundId?: string;
+}
+
 export class HotelCancellationResponseDto {
   @ApiProperty() _id: string;
-  @ApiProperty({ enum: ['CANCELLED'] }) status: string;
-  @ApiProperty({ type: Object }) cancellation: { daysBefore: number; refundPercent: number; refundAmount: number; refundId?: string };
+  @ApiProperty({ enum: ['CONFIRMED', 'CANCELLED'] }) status: string;
+  @ApiProperty() confirmationRequired: boolean;
+  @ApiProperty() currency: string;
+  @ApiProperty({ type: HotelCancellationQuoteDto }) cancellation: HotelCancellationQuoteDto;
 }

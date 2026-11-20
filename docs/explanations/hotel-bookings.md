@@ -23,8 +23,10 @@ The pending booking expires after the shared ten-minute hold period. A scheduled
 3. **Why copy prices and policies into the booking?** The reservation must preserve what the guest agreed to even if the hotel later edits its prices or cancellation policy.
 4. **When does a hold expire?** Ten minutes after creation. The scheduled expiry job and owner reads transition it to Expired and release its held room-nights.
 5. **Does each room need an adult?** No. The reservation needs at least one adult overall and each room needs at least one guest; the room's maximum occupancy still applies.
-6. **What does the hotel moderator reservation endpoint protect?** The role guard limits it to hotel moderators, and the moderator can access only the hotel assigned to their account.
+6. **What does the hotel moderator reservation endpoint protect?** The role guard limits it to hotel moderators, and the moderator can access only the hotel assigned to their account. A moderator of another hotel, or an airline moderator, gets 403.
+7. **How is the total calculated?** Each room's subtotal is nights × that room's price at hold time; the total is the sum. Later room price edits do not change it.
+8. **How does a user cancel and see the refund first?** `POST /api/hotel-bookings/:id/cancel` with `confirm: false` returns the refund quote; the same call with `confirm: true` and the quoted amount and percent cancels (see payments.md and A-600).
 
 ## Verification status
 
-The Member 6 hotel-booking e2e tests cover atomic multi-room holds, rollback on conflicts, concurrent holds and range removal, owner access, moderator access, occupancy rules, and expiry with inventory release. The backend typecheck and build pass; the full suite had one transient Accounts Swagger `ECONNRESET` (39/40 suites, 549/550 tests), and the isolated Accounts suite passed 26/26.
+`test/e2e/hotel-bookings.e2e-spec.ts` (22 tests) covers atomic multi-room holds and rollback, concurrent holds and range removal, the 10-minute hold length, overlap with Confirmed nights and with another unexpired hold, replacing an elapsed hold before the job runs, invalid and out-of-range dates, occupancy above the room maximum, child ages outside 0-17, duplicate and foreign rooms, totals from booking-time prices, owner access, grouping (Upcoming / Past / Cancelled, Expired hidden by default) and 10-per-page pagination, moderator scoping and pagination, expiry with inventory release, and the Confirmed to Completed transition after checkout. Typecheck passes and the suite passes 22/22.

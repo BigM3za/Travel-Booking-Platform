@@ -70,3 +70,24 @@ Apply Member 1's requested changes to PR #31: fix the `__v` type error, preserve
 How the output was used:
 Used the room version from the active-room snapshot read in the transaction and restored `isActive: true` to the room lookup. Added a five-round e2e race check between a hotel hold and range removal. Updated the hotel-booking explanation, traceability and this AI log. Typecheck and build passed. The full backend run passed 39/40 suites (549/550 tests); its only failure was an Accounts Swagger request with ECONNRESET. The Accounts suite passed 26/26 on isolated rerun, and the hotel-booking suite passed 11/11. OpenAI Codex generated the edits, which were reviewed and tested before pushing.
 ================================================
+================================================
+Date: 2026-11-20
+Student: Mohamed Reyad Mohamed
+Tool: OpenAI Codex
+Related Requirement: HTL-21, PAY-02, PAY-03, PAY-04
+Prompt:
+Implement the team leader's Member 6 follow-up: add a refund preview before hotel cancellation, add Member 6's remaining listed tests, and update requirement statuses honestly. Preserve the Stripe API parameter change already made by the student.
+
+How the output was used:
+Added a two-step hotel cancellation flow that previews the policy refund and requires confirmation with the same amount and percent; a changed quote is rejected before cancellation. Added e2e cases for zero-refund cancellation, quote changes, flight policy acceptance and USD/non-USD flight payments, and updated the existing Stripe request assertion to match the student's automatic payment methods parameters. Updated the payments explanation, Member 6 README, and relevant traceability rows. The new e2e cases were not run in this change, so the touched rows remain In progress pending execution and any fixes.
+================================================
+================================================
+Date: 2026-11-20
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-16, HTL-17, HTL-18, HTL-20, HTL-21, HTL-22, HTL-23, PAY-01, PAY-02, PAY-03, PAY-04, GEN-11, A-600
+Prompt:
+Finish the work Codex left unfinished for the team leader's Member 6 follow-up: a refund preview before hotel cancellation (HTL-21, like flights), my own listed missing tests, and set my rows to Done honestly. The Stripe automatic_payment_methods change was already made by me.
+How the output was used:
+Moved the uncommitted Codex work onto feature/HTL-21-refund-preview from the latest develop and ran it: the two-step hotel cancellation and Codex's new tests passed. Added payment e2e tests for webhook amount/currency mismatch and a late success after hold expiry. Added hotel-booking e2e tests for booking-time pricing, occupancy/child-age/duplicate/foreign-room rejection, the 10-minute hold, overlap with Confirmed nights and live holds, elapsed-hold replacement, invalid and out-of-range dates, the Completed transition, grouping and filters, and pagination for the owner and moderator lists. Recorded A-600, updated traceability rows to Done (noting the live Stripe test-mode run is still to be done), the explanations, the READMEs and this log. Typecheck and build pass; payments 22/22 and hotel-bookings 22/22. Full parallel runs pass 571-574/576. The failures are read ECONNRESET on Swagger/robustness requests in several members' suites, and each passes when rerun alone. Reviewed and tested by the student at the checkpoint.
+================================================

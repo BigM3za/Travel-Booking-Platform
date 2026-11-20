@@ -8,7 +8,7 @@ import type { AuthUser } from '../common/auth/auth-user';
 import { Role } from '../common/enums';
 import { AcceptPoliciesDto, BookingTypeIdParamDto } from './dto/booking-policy.dto';
 import {
-  CreatePaymentDto, HotelCancellationResponseDto, PaymentAttemptResponseDto, PaymentDetailsResponseDto,
+  CancelHotelBookingDto, CreatePaymentDto, HotelCancellationResponseDto, PaymentAttemptResponseDto, PaymentDetailsResponseDto,
   PaymentIdParamDto, PoliciesResponseDto, PolicyAcceptanceResponseDto, RefundResponseDto,
   RetryPaymentDto, WebhookReceiptResponseDto,
 } from './dto/payment.dto';
@@ -92,11 +92,11 @@ export class HotelCancellationController {
 
   @Post(':id/cancel')
   @Roles(Role.USER)
-  @ApiOperation({ summary: 'HTL-21: Cancel my hotel reservation', description: 'Cancels the whole Confirmed reservation before check-in, releases all rooms and refunds the policy amount.' })
-  @ApiCreatedResponse({ type: HotelCancellationResponseDto, description: 'The cancelled reservation and any associated refund.' })
+  @ApiOperation({ summary: 'HTL-21: Preview or confirm my hotel cancellation', description: 'First send confirm=false to preview the whole-reservation refund. Then send confirm=true with the exact amount and percent from the preview. Confirmation cancels the reservation, releases its rooms and submits any positive refund.' })
+  @ApiCreatedResponse({ type: HotelCancellationResponseDto, description: 'The refund preview or the cancelled reservation.' })
   @ApiStandardErrors(400, 401, 404, 409, 503)
-  cancel(@CurrentUser() user: AuthUser, @Param() params: PaymentIdParamDto) {
-    return this.payments.cancelHotel(user.id, params.id);
+  cancel(@CurrentUser() user: AuthUser, @Param() params: PaymentIdParamDto, @Body() dto: CancelHotelBookingDto) {
+    return this.payments.cancelHotel(user.id, params.id, dto);
   }
 }
 

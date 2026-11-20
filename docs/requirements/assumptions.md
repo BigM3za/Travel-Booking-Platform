@@ -999,3 +999,10 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - This settles A-308. Booking code was not changed.
 - **Owner:** Member 3 (Mohamed Sayed)
 - **Status:** proposed
+
+### A-600: Hotel cancellation shows the refund before confirming
+- **Sources:** HTL-21, HTL-10, PAY-03, A-417 (same pattern for flights)
+- **Ambiguity:** HTL-21 says the user cancels "after seeing the HTL-10 refund", but Milestone 1 has no UI and only one cancel endpoint is listed.
+- **Interpretation:** `POST /api/hotel-bookings/:id/cancel` takes `confirm: false` to return the current refund quote (days before check-in in hotel-local dates, refund percent, refund amount on the full total, USD) without changing anything. To cancel, the client sends `confirm: true` with `expectedRefundAmount` and `expectedRefundPercent` from that quote. The server recomputes the quote inside the cancellation transaction; if it no longer matches, it answers `409 REFUND_QUOTE_CHANGED` and changes nothing, so the user must preview again. A zero refund still needs confirmation and creates no Stripe refund.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** proposed; implemented with e2e tests

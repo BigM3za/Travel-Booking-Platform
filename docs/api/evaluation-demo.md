@@ -59,7 +59,7 @@ Logged in as `user1`.
    ```
    201, `PENDING_PAYMENT` for 10 minutes, all rooms in one transaction (HTL-16, HTL-18).
 4. `GET /api/bookings/HOTEL/{id}/policies`, `POST /api/bookings/HOTEL/{id}/accept-policies` `{ "accepted": true }`, then `POST /api/payments` with `"bookingType": "HOTEL"` as in step 3.7 (HTL-17).
-5. `POST /api/hotel-bookings/{id}/cancel`: the whole reservation is cancelled with the HTL-10 refund (HTL-21).
+5. `POST /api/hotel-bookings/{id}/cancel` `{ "confirm": false }`: the refund preview from the HTL-10 tiers. Then `{ "confirm": true, "expectedRefundAmount": <amount>, "expectedRefundPercent": <percent> }`: the whole reservation is `CANCELLED`, its rooms are released and the refund is created (HTL-21, A-600). A stale quote gives **409 `REFUND_QUOTE_CHANGED`**.
 6. Reviews (HTL-23, HTL-24) need a Completed stay (after check-out). Show `GET /api/hotels/{hotelId}/reviews`, and the 409 when reviewing a stay that isn't Completed: `POST /api/hotel-bookings/{id}/review` `{ "rating": 5, "text": "Lovely staff." }`.
 
 ## 5. Itineraries (ITN-01 to ITN-26)
@@ -70,6 +70,7 @@ Logged in as `user1`.
 4. `GET /api/itineraries/{id}/budget-summary`: totals converted to the user's preferred currency (EGP for user1) with the rate date (ITN-18).
 5. `GET /api/itineraries/{id}/hotels?group=1&guests=2&rooms=1` (ITN-25) and `GET /api/itineraries/{id}/flights?from=LHR` (ITN-26).
 6. `PATCH /api/itineraries/{id}` `{ "visibility": "PUBLIC" }`, then as a guest `GET /api/itineraries/public/search?q=Cairo`. As `user2`: `POST /api/itineraries/{id}/clone` gives a private, independent copy (ITN-21).
+7. As `user2`: `POST /api/reports` `{ "targetType": "ITINERARY", "targetId": "{id}", "reason": "Spam" }`. As `admin1`: `PATCH /api/admin/content/itinerary/{id}/hide` `{ "hidden": true }`. The guest search no longer lists it, while its owner and admins still see it (GEN-09, GEN-10, A-62).
 
 ## 6. Moderators (FLT-01 to FLT-30, HTL-01 to HTL-08)
 1. As `mod.spx`: `GET /api/flights/{flightId}/bookings` (bookings and seats remaining per cabin) and `GET /api/flights/{flightId}/passengers/export` (CSV) (FLT-29).

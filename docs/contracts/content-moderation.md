@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft by Member 1 (2026-10-30). Implemented by **Member 8 (owner)** on 2026-11-12 (§2, §3 and POST/COMMENT). **Members 5 and 7** still need to confirm and register their handlers (§5). |
+| **Status** | Draft by Member 1 (2026-10-30). Implemented by **Member 8 (owner)** on 2026-11-12 (§2, §3 and POST/COMMENT); **Member 5** registered REVIEW in PR #30; **Member 7** registered ITINERARY in this change. |
 | **Requirements** | GEN-09, GEN-10, GEN-07, ACC-12, HTL-24, ITN-21, BLG-02, BLG-09, A-32, A-33, A-49, A-50 |
 
 ## 1. Content types and fields
@@ -67,8 +67,8 @@ In every case, also close the item's open reports.
 
 ## 4. To confirm
 - [x] Member 8: endpoint payloads, report statuses and the interface (implemented 2026-11-12; A-806)
-- [ ] Member 5: the `ModeratableContentService` for REVIEW, and leaving hidden reviews out of the rating
-- [ ] Member 7: the `ModeratableContentService` for ITINERARY, and hiding from public search
+- [x] Member 5: the `ModeratableContentService` for REVIEW, and leaving hidden reviews out of the rating (PR #30)
+- [x] Member 7: the `ModeratableContentService` for ITINERARY, and hiding from public search (GEN-09/GEN-10)
 
 ## 5. How Members 5 and 7 plug in (about 30 lines each)
 
@@ -94,4 +94,4 @@ In every case, also close the item's open reports.
    ```
 2. In your module: `imports: [..., ModerationModule]` and `providers: [..., ReviewModeration]`.
 3. Closing the item's reports and writing the audit entries is done by Member 8's `ReportsService`; your handler only acts on your own collection.
-4. Check: `POST /api/reports` with `targetType: "REVIEW"` stops answering 501. The POST and COMMENT handlers in `backend/src/blog/blog-moderation.ts` are complete examples.
+4. Check: `POST /api/reports` with `targetType: "REVIEW"` or `"ITINERARY"` uses its registered handler; a missing target answers 404. The POST and COMMENT handlers in `backend/src/blog/blog-moderation.ts` are complete examples.

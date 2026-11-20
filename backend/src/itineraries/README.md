@@ -2,7 +2,7 @@
 
 **Owner: Member 7.** Only the owner changes this folder; anyone else asks the owner or the Team Leader (CLAUDE.md).
 
-**Requirements:** ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, A-29 to A-31, A-44, A-47 (full rows in [traceability.md](../../../docs/requirements/traceability.md)).
+**Requirements:** ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, GEN-09, GEN-10, A-29 to A-31, A-32, A-44, A-47, A-50 (full rows in [traceability.md](../../../docs/requirements/traceability.md)).
 
 ## Endpoints
 
@@ -30,6 +30,10 @@
 - `GET /api/itineraries/public/search`
 - `GET /api/itineraries/public/:id`
 - `POST /api/itineraries/:id/clone`
+- `POST /api/reports` with `targetType: "ITINERARY"`
+- `PATCH /api/admin/reports/:id` to dismiss, hide or delete a reported itinerary
+- `PATCH /api/admin/content/itinerary/:id/hide` to hide or unhide directly
+- `DELETE /api/admin/content/itinerary/:id` to delete directly
 
 ## Schemas
 
@@ -43,7 +47,7 @@ Field-by-field design and indexes: [docs/data-model.md](../../../docs/data-model
 
 ## Status
 
-Schema registered. Itinerary and day endpoints with reorder first (due Sun 8 Nov).
+Schema registered. Itinerary reports and admin moderation are registered through `ModerationRegistry`; reports require public visibility, and hidden itineraries are excluded from public search/detail. Admin deletion preserves independent clones and cleans up unreferenced activity images.
 
 ## Notes
 

@@ -2,7 +2,7 @@
 
 **Owner: Member 7 (Eyad)**
 **Module:** `backend/src/itineraries/`
-**Requirements:** ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, GEN-08, GEN-10
+**Requirements:** ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, GEN-08, GEN-09, GEN-10
 **Assumptions:** A-28, A-29, A-30, A-31, A-44, A-47, A-50
 
 ---
@@ -84,4 +84,7 @@ If the itinerary does not exist or belongs to another user, we return HTTP 404 `
 **Answer:** This strictly follows the endpoint contract specified in PDF §8.8 and `team-work-plan.pdf`. Creating a day, activity, or budget requires the parent context (`POST /api/itineraries/:id/days/:dayId/activities`), but modifying or deleting individual items uses top-level REST resource identifiers (`PATCH /api/activities/:id`). We resolve the parent itinerary using multikey indexes on the embedded `_id` fields.
 
 ### Q7: "How is content moderation handled for itineraries?"
-**Answer:** Itineraries include an `isHidden` boolean flag. In public searches and detail views, `isHidden: true` items are excluded. Admins can moderate content using `setHidden()` and `deleteByAdmin()`, satisfying `docs/contracts/content-moderation.md` and GEN-10.
+**Answer:** `ItineraryModeration` registers with `ModerationRegistry` from the itineraries module. A user can report an itinerary only if it is public and visible to them, and the shared report index prevents a duplicate report by that user. Admin hide/unhide uses a conditional update, so only a real state change produces an audit entry. Hidden itineraries disappear from public search and detail but remain visible to their owner and admins. Admin deletion removes the itinerary and cleans up activity images no longer referenced by a clone; other users' clones remain independent.
+
+### Q8: "How does the itinerary moderation handler avoid changing another module's data?"
+**Answer:** The handler implements `ModeratableContentService` inside `backend/src/itineraries/`. It reads and changes only itinerary documents, delegates hidden-state changes and deletion cleanup to `ItinerariesService`, and lets the moderation module close reports and write the shared audit entry.

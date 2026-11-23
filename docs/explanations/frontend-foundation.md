@@ -2,7 +2,7 @@
 
 The Next.js app in `frontend/` that every member's pages sit on. It is built in five phases, each merged as its own PR:
 
-1. **Scaffold** (this document so far)
+1. Scaffold
 2. Data and auth helpers
 3. Layout and UI kit
 4. Notifications
@@ -61,3 +61,93 @@ Each phase adds its section below.
    `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`. A publishable key is meant to be public; secret keys stay in `backend/.env`.
 6. **What happens if the backend is down?**
    The proxied request fails, and the page shows an error state instead of crashing (the placeholder home page already shows this; Phase 3 adds the shared error states).
+
+---
+
+## Phase 2: Data and auth
+
+### How it works
+**Calling the backend: three helpers, one error type**
+
+| Helper | Where | Cookies | Cache | Use it for |
+|---|---|---|---|---|
+| `serverFetch` (`lib/api/server-fetch.ts`) | server components, server actions | forwards `access_token` and `refresh_token` from the incoming request | never (`no-store`), so the page is SSR | anything about the logged-in user: bookings, dashboards, notifications |
+| `publicFetch` (`lib/api/public-fetch.ts`) | server components | none | `revalidate: n` gives ISR; without it, uncached | public data on Static and ISR pages: posts, public itineraries, authors |
+| `apiClient` (`lib/api/api-client.ts`) | client components | the browser attaches them (same origin, `credentials: 'include'`) | never | forms, buttons, anything interactive |
+
+All three helpers:
+- take paths as in Swagger without the prefix (`'/notifications'`) and always call `/api/...`. Absolute URLs are refused, so nobody calls the backend URL directly;
+- turn every `_id` into `id` at any depth (`normalizeIds`, audit F6), so pages only ever use `id`;
+- throw `ApiError { status, code, message, fieldErrors }` built from the backend's error envelope. `fieldErrors` maps dotted paths such as `passengers.0.fullName` to their messages (GEN-02), ready for the form helpers in Phase 3. A request that got no answer is status 0 with `NETWORK_ERROR`.
+
+**Expired logins in the browser (`apiClient`)**
+
+The access cookie lives 15 minutes, and refresh rotates the refresh cookie.
+- When a request gets 401 (other than `SESSION_EXPIRED`), apiClient calls `POST /api/auth/refresh` **once** and retries the request **once**.
+- Any other request that hits a 401 meanwhile waits for **the same** refresh. A single shared promise does this, because two refreshes with the same old cookie can't both succeed.
+- If the session is really over, apiClient:
+  - calls `/auth/logout` to clear the stale cookies (a revoked session's cookie would otherwise make even public GETs answer 401);
+  - emits `session-expired`;
+  - retries once as a guest, so public data still loads.
+- `403 PASSWORD_CHANGE_REQUIRED` emits `password-change-required`.
+
+**Expired logins on the server (`proxy.ts`, Next 16's name for middleware)**
+
+Server components can't set cookies, so the proxy does the server-side refresh before the page renders. On every page request it:
+- sends a guest who opens a private page to `/login?returnTo=<page>` (ACC-10). The list of private pages, from the work plan, is in `lib/auth/routes.ts`;
+- when only the refresh cookie is left, refreshes server to server, forwards the new cookies to the page being rendered, and sends them to the browser with the response. Link prefetches never refresh, so two rotations can't race;
+- adds `x-current-path` so server code knows the page for `returnTo` links.
+
+It only checks whether cookies are **present**; it never decodes a token.
+
+**Who is logged in**
+- **Server:** `lib/auth/current-user.ts`
+  - `getCurrentUser()` calls `GET /api/auth/me` once per request (React `cache`) and returns null for guests.
+  - `requireUser()` redirects guests to login, and an account with a temporary password to `/account/password`.
+  - `requireRole(...)` redirects other roles to `/forbidden`.
+  - `requireModerator('AIRLINE' | 'HOTEL')` also returns the id of the moderator's one provider.
+- **Client:** `AuthProvider` (mounted by the root layout through `app/providers.tsx`) loads `/api/auth/me` once.
+  - `useAuth()` gives `{ status, user, signedIn, refresh, logout }`.
+  - On `session-expired` it becomes a guest and leaves a private page for `/login?returnTo=...`.
+- **Role layouts:** `app/admin/layout.tsx`, `app/airline/layout.tsx` and `app/hotel/layout.tsx` call `requireRole`, so every page members add below them is guarded. Members only add `page.tsx` files there.
+- **Role homes** (`ROLE_HOME`): user `/`, admin `/admin`, airline moderator `/airline`, hotel moderator `/hotel`.
+  - `homeAfterLogin(account, returnTo)` and `safeReturnTo` are ready for Member 2's login page.
+  - `safeReturnTo` only accepts a path on this site, so there's no open redirect.
+- **`lib/api/pagination.ts`:** `readListParams(searchParams)` reads `page`, `limit` and `sort` from the URL for SSR lists (GEN-05).
+
+**Not working yet: Member 2's cookie path**
+
+The backend still sets the cookies with `Path=/api`, so the browser doesn't send them with page requests. Until Member 2's `Path=/` change is merged, the proxy treats a logged-in user on a private page as a guest, and server-rendered private pages can't see the session. Client-side `/api` calls already work.
+
+The manual check simulated the change by sending the cookies on page requests:
+- a user sees their own SSR page;
+- a user on `/admin` goes to `/forbidden`, and an admin sees the page;
+- an airline moderator on `/hotel` goes to `/forbidden`;
+- with only the refresh cookie left, the proxy refreshed and the page rendered for the user (both new cookies came back);
+- a reused or fake refresh cookie leads to `/login?returnTo=...`.
+
+### Key decisions and why
+| Decision | Why |
+|---|---|
+| Separate `serverFetch` and `publicFetch` | Reading cookies makes a page dynamic. Pages meant to be ISR/Static (blog posts, public itineraries) must use `publicFetch` without cookies, or they silently become SSR. |
+| Refresh in the proxy, not in `serverFetch` | Server components can't set cookies, so a refresh there would rotate the refresh cookie without the browser ever receiving the new one, which would end the session. The proxy runs before rendering and can set cookies on the response. |
+| A single shared refresh in `apiClient` | The backend rotates the refresh token. Two parallel refreshes with the same old cookie can't both succeed, so concurrent 401s must wait for one refresh. |
+| Role checks in layouts and `/forbidden` (A-65) | One guard covers every page a member adds to `/admin`, `/airline` or `/hotel`. A clear "no access" page is better feedback than a silent redirect (GEN-16). |
+| The proxy only checks that cookies are present | ACC-19: our code never reads or decodes tokens. The backend validates them on every call. |
+| `normalizeIds` in every helper | The backend mixes `_id` and `id` (audit F6). Changing the backend now would break Swagger demos, so the frontend absorbs the difference in one place. |
+
+### Likely TA questions
+1. **How does a server-rendered page know who is logged in, if tokens are httpOnly?**
+   The browser sends the cookies with the page request. `serverFetch` forwards those two cookies to `GET /api/auth/me`, and the backend says who it is. Our code never reads the token itself.
+2. **What happens when the 15-minute access token expires?**
+   In the browser, `apiClient` gets a 401, refreshes once (shared by all waiting requests) and retries. For a page load, `proxy.ts` refreshes before rendering and passes the new cookies both to the page and back to the browser.
+3. **Why can't two refreshes run at the same time?**
+   Each refresh rotates the refresh token. The second refresh with the old token is rejected, and that request would fail. So `apiClient` keeps one shared refresh promise, and the proxy skips refreshes for link prefetches.
+4. **Isn't redirecting in the proxy enough for security?**
+   No. It's only convenience: anyone can call the API directly. The backend checks the cookie, role and owner on every request (ACC-11, GEN-13). The proxy, `requireRole` and the role layouts just give users the right page.
+5. **How do you stop `returnTo` from sending users to another site?**
+   `safeReturnTo` only accepts paths on this site, starting with a single `/`. It rejects `//host`, backslashes, schemes and control characters, and never returns to the login page itself.
+6. **How do forms get the backend's field errors?**
+   `ApiError.fieldErrors` maps each `details[].field` (a dotted path such as `passengers.0.fullName`) to its messages. Phase 3's form helpers put them next to the matching fields.
+7. **Why do some API objects have `_id` and others `id`, and what does the frontend see?**
+   Plain Mongo documents use `_id`; the account and booking views use `id`. Every frontend helper normalises to `id`, so page code never has to care.

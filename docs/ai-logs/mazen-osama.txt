@@ -431,3 +431,34 @@ frontend section, the frontend rules in CLAUDE.md, A-64 and
 docs/explanations/frontend-foundation.md. Lint, typecheck, build and unit
 tests pass.
 ================================================
+
+================================================
+Date: 2026-11-23
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: ACC-10, ACC-19, ACC-06, ACC-07a, ACC-08, GEN-02, GEN-05 (frontend foundation, Phase 2: data and auth)
+Prompt:
+continue
+(Phase 2 of my plan: serverFetch (server components, forwards the request's
+cookies), apiClient (client components; credentials included; only one
+refresh at a time; retry once after 401), a typed ApiError that maps the
+backend error envelope to field errors, _id to id normalisation, pagination
+types. Current user: getCurrentUser() on the server, an AuthProvider on the
+client, requireUser() and requireRole(), middleware that sends guests on
+protected routes to /login?returnTo=... (ACC-10), and the role home map.)
+How the output was used:
+Claude Code wrote lib/api (serverFetch, publicFetch for ISR/static pages
+without cookies, apiClient, ApiError, normalizeIds, query building,
+pagination helpers) and lib/auth (routes and role homes, safeReturnTo,
+getCurrentUser/requireUser/requireRole/requireModerator, AuthProvider with
+useAuth), plus proxy.ts (Next 16's middleware) that redirects guests and
+refreshes an expired access cookie before server rendering, role layouts
+for /admin, /airline, /hotel and a /forbidden page (A-65). 33 unit tests
+cover the single-flight refresh with concurrent 401s, the session-over
+path, field-error mapping, id normalisation, the route list and returnTo
+safety. It checked by hand against the in-memory seeded backend (never
+Atlas): guests are redirected with returnTo, and, simulating Member 2's
+Path=/ cookie change, SSR sees the user, wrong roles get /forbidden and a
+refresh-only request is refreshed by the proxy. Today the cookies are
+still Path=/api, so SSR private pages wait for Member 2's fix.
+================================================

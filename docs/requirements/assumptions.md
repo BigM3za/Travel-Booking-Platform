@@ -1056,3 +1056,15 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - The `next build` route table (○ Static, ƒ Dynamic, ISR with its revalidate time) is the evidence for docs/frontend/rendering.md.
 - **Owner:** Member 1 (frontend foundation)
 - **Status:** implemented (Milestone 2, Phase 1 of the foundation)
+
+### A-65: What the frontend does with guests, wrong roles and temporary passwords
+- **Sources:** ACC-10, ACC-07a, ACC-08, ACC-11, GEN-13, GEN-16, Milestone 2 work plan (Member 1 auth helpers, Member 2 role-based redirect)
+- **Ambiguity:** ACC-10 says guests are asked to log in and then return to what they were doing. It doesn't say what a logged-in user of the wrong role sees on another role's page, or what an account with a temporary password sees on the frontend.
+- **Interpretation:**
+  - **Guest on a private page** (the list in `frontend/lib/auth/routes.ts`, taken from the work plan's route tables): redirected to `/login?returnTo=<path and query>`. `returnTo` is accepted only as a path on this site (`safeReturnTo`), so it can't be used as an open redirect.
+  - **Wrong role** (e.g. a traveller opening `/admin`): redirected to a static `/forbidden` page ("You don't have access to this page") with a link to their own home. A moderator of the other provider type is treated the same way.
+  - **Temporary password** (`mustChangePassword`, ACC-07a): sent to `/account/password` (Member 2's page) from any other page. The backend already answers 403 `PASSWORD_CHANGE_REQUIRED` everywhere else.
+  - **Session ended** (`SESSION_EXPIRED`, or a refresh that fails): the stale cookies are cleared with `/auth/logout`. On a private page the user goes to `/login?returnTo=...`; on a public page they continue as a guest.
+  - All of this is convenience. The backend still decides every role and owner (GEN-13, ACC-11).
+- **Owner:** Member 1 (frontend foundation), with Member 2 (login and change-password pages)
+- **Status:** implemented (Milestone 2, Phase 2 of the foundation); unit-tested in `frontend/tests/unit/`

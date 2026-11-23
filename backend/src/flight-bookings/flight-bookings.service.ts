@@ -13,6 +13,7 @@ import { HOLD_MINUTES, DEFAULT_PAGE_SIZE } from '../common/constants';
 import { Paginated } from '../common/dto/paginated.dto';
 import {
   BookingStatus,
+  BookingType,
   CancelledBy,
   ExpiryReason,
   FlightStatus,
@@ -55,6 +56,7 @@ import {
   calculateRefund,
 } from './rules';
 import { FlightBooking, FlightBookingDocument, SegmentDirection } from './schemas/flight-booking.schema';
+import { Refund } from '../payments/schemas/refund.schema';
 import { createFlightTicketPdf } from './flight-ticket-pdf';
 
 type BookingRead = FlightBooking & { _id: Types.ObjectId };
@@ -79,6 +81,7 @@ export class FlightBookingsService {
     @InjectModel(Flight.name) private readonly flightModel: Model<Flight>,
     @InjectModel(Airline.name) private readonly airlineModel: Model<Airline>,
     @InjectModel(Airport.name) private readonly airportModel: Model<Airport>,
+    @InjectModel(Refund.name) private readonly refundModel: Model<Refund>,
     private readonly inventory: CabinInventoryService,
     @Inject(forwardRef(() => PaymentsService)) private readonly payments: PaymentsService,
   ) {}
@@ -400,6 +403,17 @@ export class FlightBookingsService {
 
     const group = this.resolveGroup(booking, undefined, undefined, new Date()) ?? 'EXPIRED';
     const timezones = await this.getAirportTimezones(booking.segments);
+    const refund = booking.cancellation?.refundId
+      ? await this.refundModel
+          .findOne({
+            _id: booking.cancellation.refundId,
+            bookingType: BookingType.FLIGHT,
+            bookingId: booking._id,
+            userId: new Types.ObjectId(userId),
+          })
+          .select('_id status amount currency')
+          .lean()
+      : null;
     return {
       ...this.toListItem(booking, group, timezones),
       passengerCounts: booking.passengerCounts,
@@ -413,6 +427,9 @@ export class FlightBookingsService {
       confirmedAt: booking.confirmedAt,
       completedAt: booking.completedAt,
       pricing: booking.pricing,
+      refund: refund
+        ? { id: refund._id.toString(), status: refund.status, amount: refund.amount, currency: refund.currency }
+        : null,
     };
   }
 

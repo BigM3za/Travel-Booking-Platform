@@ -182,7 +182,6 @@ export class PaymentsService {
     session: ClientSession,
   ): Promise<string | undefined> {
     const amount = roundMoney(input.refundAmount);
-    if (amount <= 0) return undefined;
     if (!Types.ObjectId.isValid(input.bookingId) || !Types.ObjectId.isValid(input.userId)) {
       throw new BadRequestException({ code: 'INVALID_ID', message: 'Flight booking or owner id is invalid.' });
     }
@@ -190,6 +189,19 @@ export class PaymentsService {
     const userId = new Types.ObjectId(input.userId);
     const booking = await this.flightBookings.findOne({ _id: bookingId, userId, status: BookingStatus.CANCELLED }).session(session).lean();
     if (!booking) throw new ConflictException({ code: 'FLIGHT_BOOKING_NOT_CANCELLED', message: 'Cancel the flight booking before requesting its refund.' });
+    if (input.cancelledBy === CancelledBy.USER) {
+      const refundMessage = amount > 0
+        ? `Your flight booking has been cancelled. A $${amount.toFixed(2)} USD refund was requested.`
+        : 'Your flight booking has been cancelled. No refund is available under the cancellation policy.';
+      await this.notifications.notify({
+        userId,
+        type: NotificationType.BOOKING_CANCELLED,
+        title: 'Flight booking cancelled',
+        message: refundMessage,
+        link: { resourceType: 'FLIGHT_BOOKING', resourceId: bookingId.toString() },
+      }, session);
+    }
+    if (amount <= 0) return undefined;
     const payment = await this.findRefundablePayment(BookingType.FLIGHT, bookingId, amount, session);
     if (!payment) throw new ConflictException({ code: 'SUCCESSFUL_PAYMENT_NOT_FOUND', message: 'The successful payment for this flight booking could not be found.' });
     const [refund] = await this.refunds.create([{

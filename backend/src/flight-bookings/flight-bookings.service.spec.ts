@@ -63,6 +63,7 @@ describe('FlightBookingsService completion', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     await expect(service.completeFinishedBookings(now)).resolves.toBe(1);
@@ -113,6 +114,7 @@ describe('FlightBookingsService local booking times (GEN-06)', () => {
 function makeService(): FlightBookingsService {
   return new FlightBookingsService(
     {} as Model<FlightBookingDocument>,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,

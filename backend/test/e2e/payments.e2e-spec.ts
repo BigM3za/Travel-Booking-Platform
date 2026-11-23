@@ -125,6 +125,13 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
     stripeFetch.mockResolvedValueOnce(stripeResponse({ id: 're_member6_primary_cancel', status: 'succeeded' }));
     const { cancellation } = await previewAndConfirmHotelCancellation(bookingId);
     expect(await refunds.findById(cancellation.body.cancellation.refundId).lean()).toMatchObject({ paymentId: new Types.ObjectId(primary.body.id), status: RefundStatus.REFUNDED, amount: 100 });
+    const bookingDetail = await t.http.get(`/api/hotel-bookings/${bookingId}`).set(...asUser(user)).expect(200);
+    expect(bookingDetail.body.refund).toMatchObject({
+      id: cancellation.body.cancellation.refundId,
+      status: RefundStatus.REFUNDED,
+      amount: 100,
+      currency: 'USD',
+    });
   });
 
   it('rejects illegal payment and cancellation transitions', async () => {

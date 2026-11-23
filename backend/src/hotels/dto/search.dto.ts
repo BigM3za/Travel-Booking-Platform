@@ -95,7 +95,7 @@ export class HotelSearchQueryDto extends HotelSearchFiltersDto {
 }
 
 /** HTL-15, HTL-02: the dates of a stay. */
-export class StayDatesQueryDto {
+export class StayDatesQueryDto extends ListQueryDto {
   @ApiProperty({ example: exampleDate(10), description: 'Check-in date (YYYY-MM-DD).' })
   @Matches(DATE_ONLY, { message: 'checkIn must be a date in YYYY-MM-DD format' })
   checkIn: string;
@@ -106,7 +106,7 @@ export class StayDatesQueryDto {
 }
 
 /** HTL-02: dates are optional on the hotel page; with both, the page also lists the free rooms. */
-export class HotelDetailsQueryDto {
+export class HotelDetailsQueryDto extends ListQueryDto {
   @ApiPropertyOptional({
     example: exampleDate(10),
     description: 'With checkOut: also list the rooms free for these dates.',
@@ -151,7 +151,12 @@ export class AvailableRoomsDto {
   @ApiProperty({ example: '2026-12-23' }) checkOut: string;
   @ApiProperty({ example: 3 }) nights: number;
   @ApiProperty({ example: 'USD' }) currency: string;
-  @ApiProperty({ type: [AvailableRoomDto], description: 'Every free room, cheapest first.' }) rooms: AvailableRoomDto[];
+  @ApiProperty({ type: [AvailableRoomDto], description: 'Free rooms on this page, cheapest first.' })
+  items: AvailableRoomDto[];
+  @ApiProperty({ example: 1 }) page: number;
+  @ApiProperty({ example: 10 }) limit: number;
+  @ApiProperty({ example: 28 }) total: number;
+  @ApiProperty({ example: 3 }) totalPages: number;
 }
 
 export class HotelSearchResultDto {

@@ -62,3 +62,12 @@ I am Eyad, Member 7. Review the project history, moderation contract and related
 How the output was used:
 Added ItineraryModeration and registered it with ModerationRegistry from ItinerariesModule. Reports now check itinerary visibility; admin hide/unhide uses a conditional update and logs only actual changes through the existing moderation service; admin deletion uses the itinerary cleanup path and leaves independent clones intact. Added four itinerary moderation e2e tests and updated the shared moderation test's missing-itinerary expectations from 501 to 404. Updated the itineraries README, content moderation contract, itineraries explanation and GEN-09/GEN-10 traceability rows. Targeted moderation tests passed (2 suites, 24 tests); the full backend suite passed (47 suites, 598 tests), and typecheck and build passed. Pushed the feature branch and opened PR #46 to develop. (Moved here from eyad-alsayed.txt by the Team Leader: the entry was saved in Member 5's log by mistake.)
 ================================================
+Date: 2026-11-23
+Student: Eyad
+Tool: Codex (GPT-6)
+Related Requirement: PAY-03, GEN-01, GEN-05
+Prompt:
+Fix the remaining backend discrepancies from the Milestone 1 audit: expose refund status on hotel and flight booking details, notify the owner for a zero-refund flight cancellation, and paginate the available-hotel-rooms list. Add regression tests, update traceability, verify the backend, and open a PR for Mazen Osama.
+How the output was used:
+Added owner-scoped refund summaries (status, amount and currency) to flight and hotel booking details, sent BOOKING_CANCELLED for user flight cancellations even when policy refund is zero, and added page/limit pagination and metadata to available hotel rooms and the same collection in dated hotel details. Added e2e coverage for both booking detail responses, zero-refund notifications and room pagination; updated the three traceability rows. Four focused suites passed (73 tests); the full backend suite passed (48 suites, 607 tests), and typecheck, build and git diff --check passed. Opened PR for Mazen Osama.
+================================================

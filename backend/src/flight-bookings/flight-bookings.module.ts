@@ -10,13 +10,17 @@ import { FlightBookingExpiryJob } from './flight-booking-expiry.job';
 import { FlightBookingsController, FlightReservationsController } from './flight-bookings.controller';
 import { FlightBookingsService } from './flight-bookings.service';
 import { FlightBooking, FlightBookingSchema } from './schemas/flight-booking.schema';
+import { Refund, RefundSchema } from '../payments/schemas/refund.schema';
 
 @Module({
   imports: [
     FlightsModule,
     ReferenceDataModule,
     forwardRef(() => PaymentsModule),
-    MongooseModule.forFeature([{ name: FlightBooking.name, schema: FlightBookingSchema }]),
+    MongooseModule.forFeature([
+      { name: FlightBooking.name, schema: FlightBookingSchema },
+      { name: Refund.name, schema: RefundSchema },
+    ]),
   ],
   controllers: [FlightBookingsController, FlightReservationsController],
   providers: [FlightBookingsService, FlightBookingExpiryJob, FlightBookingCompletionJob],

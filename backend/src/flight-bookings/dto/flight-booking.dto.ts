@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BookingRefundDto } from '../../common/dto/booking-refund.dto';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
@@ -388,4 +389,7 @@ export class FlightBookingDetailDto extends FlightBookingListItemDto {
 
   @ApiProperty()
   pricing: FlightPricingResponseDto;
+
+  @ApiProperty({ type: BookingRefundDto, nullable: true, description: 'Owner-visible refund state for a cancelled booking.' })
+  refund: BookingRefundDto | null;
 }

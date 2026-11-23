@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { HOLD_MINUTES, PLATFORM_CURRENCY } from '../common/constants';
-import { BookingStatus, RoomNightKind } from '../common/enums';
+import { BookingStatus, BookingType, RoomNightKind } from '../common/enums';
 import { dateOnlyToUtc, todayIn } from '../common/time';
 import { AvailabilityService } from '../hotels/availability.service';
 import { Hotel } from '../hotels/schemas/hotel.schema';
@@ -12,6 +12,7 @@ import { City } from '../reference-data/schemas/city.schema';
 import { CreateHotelBookingDto } from './dto/create-hotel-booking.dto';
 import { HotelBookingListQueryDto } from './dto/hotel-booking-query.dto';
 import { HotelBooking } from './schemas/hotel-booking.schema';
+import { Refund } from '../payments/schemas/refund.schema';
 
 type RoomWithVersion = Room & { _id: Types.ObjectId; __v: number };
 
@@ -23,6 +24,7 @@ export class HotelBookingsService {
     @InjectModel(Room.name) private readonly rooms: Model<Room>,
     @InjectModel(RoomNight.name) private readonly nights: Model<RoomNight>,
     @InjectModel(City.name) private readonly cities: Model<City>,
+    @InjectModel(Refund.name) private readonly refunds: Model<Refund>,
     private readonly availability: AvailabilityService,
   ) {}
 
@@ -151,7 +153,25 @@ export class HotelBookingsService {
     }
     if (!booking) throw new NotFoundException({ code: 'HOTEL_BOOKING_NOT_FOUND', message: 'Hotel booking not found.' });
     await this.completeBookingIfPast(booking);
-    return this.bookings.findOne(filter).lean();
+    booking = await this.bookings.findOne(filter).lean();
+    if (!booking) throw new NotFoundException({ code: 'HOTEL_BOOKING_NOT_FOUND', message: 'Hotel booking not found.' });
+    const refund = booking.cancellation?.refundId
+      ? await this.refunds
+          .findOne({
+            _id: booking.cancellation.refundId,
+            bookingType: BookingType.HOTEL,
+            bookingId: booking._id,
+            userId: new Types.ObjectId(userId),
+          })
+          .select('_id status amount currency')
+          .lean()
+      : null;
+    return {
+      ...booking,
+      refund: refund
+        ? { id: refund._id.toString(), status: refund.status, amount: refund.amount, currency: refund.currency }
+        : null,
+    };
   }
 
   async expireExpiredHolds(): Promise<number> {

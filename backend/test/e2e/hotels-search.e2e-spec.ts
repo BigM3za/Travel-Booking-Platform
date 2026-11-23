@@ -298,7 +298,7 @@ describe('Hotels: search, available rooms and itinerary hotels (HTL-11, HTL-12, 
   });
 
   describe('GET /api/hotels/:id/rooms/available (HTL-15) and GET /api/hotels/:id with dates (HTL-02)', () => {
-    it('lists every free room, cheapest first, with the total stay price', async () => {
+    it('returns a page of free rooms, cheapest first, with the total stay price', async () => {
       const city = await makeCity();
       const { hotelId, roomIds } = await makeHotel(city, [
         { occ: 4, price: 200.5, name: 'Suite' },
@@ -314,8 +314,12 @@ describe('Hotels: search, available rooms and itinerary hotels (HTL-11, HTL-12, 
         checkOut: '2030-03-13',
         nights: 3,
         currency: 'USD',
+        page: 1,
+        limit: 10,
+        total: 2,
+        totalPages: 1,
       });
-      expect(res.body.rooms).toEqual([
+      expect(res.body.items).toEqual([
         {
           _id: roomIds[1],
           name: 'Double',
@@ -337,6 +341,20 @@ describe('Hotels: search, available rooms and itinerary hotels (HTL-11, HTL-12, 
       ]);
     });
 
+    it('limits results to the requested page and reports total matches', async () => {
+      const city = await makeCity();
+      const specs = Array.from({ length: 12 }, (_, i) => ({ occ: 2, price: 50 + i, name: `Room ${i + 1}` }));
+      const { hotelId } = await makeHotel(city, specs);
+      const first = await t.http.get(`/api/hotels/${hotelId}/rooms/available?${stay}`).expect(200);
+      expect(first.body).toMatchObject({ page: 1, limit: 10, total: 12, totalPages: 2 });
+      expect(first.body.items).toHaveLength(10);
+
+      const second = await t.http.get(`/api/hotels/${hotelId}/rooms/available?${stay}&page=2&limit=5`).expect(200);
+      expect(second.body).toMatchObject({ page: 2, limit: 5, total: 12, totalPages: 3 });
+      expect(second.body.items).toHaveLength(5);
+      expect(second.body.items[0].pricePerNight).toBe(55);
+    });
+
     it('validates dates and hides deactivated hotels (404 for the public)', async () => {
       const city = await makeCity();
       const { hotelId } = await makeHotel(city, [{ occ: 2, price: 100 }]);
@@ -355,7 +373,7 @@ describe('Hotels: search, available rooms and itinerary hotels (HTL-11, HTL-12, 
         .get(url(stay))
         .set(...asUser(admin))
         .expect(200);
-      expect(asAdmin.body.rooms).toEqual([]);
+      expect(asAdmin.body.items).toEqual([]);
     });
 
     it('the hotel page lists availableRooms only when both dates are given', async () => {
@@ -369,7 +387,12 @@ describe('Hotels: search, available rooms and itinerary hotels (HTL-11, HTL-12, 
       expect(plain.body.availableRooms).toBeUndefined();
       expect(plain.body.rooms).toHaveLength(2);
       const dated = await t.http.get(`/api/hotels/${hotelId}?${stay}`).expect(200);
-      expect(dated.body.availableRooms).toEqual([expect.objectContaining({ _id: roomIds[1], totalPrice: 240 })]);
+      expect(dated.body.availableRooms).toMatchObject({
+        page: 1,
+        limit: 10,
+        total: 1,
+        items: [expect.objectContaining({ _id: roomIds[1], totalPrice: 240 })],
+      });
       await t.http.get(`/api/hotels/${hotelId}?checkIn=2030-03-10`).expect(400);
     });
 

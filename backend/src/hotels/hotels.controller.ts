@@ -28,7 +28,6 @@ import { HotelIdParamDto, HotelImageParamsDto } from './dto/params.dto';
 import { HotelReviewsDto, ReviewDto, ReviewListQueryDto } from './dto/review.dto';
 import { RoomDto } from './dto/room.dto';
 import {
-  AvailableRoomDto,
   AvailableRoomsDto,
   HotelDetailsQueryDto,
   HotelSearchQueryDto,
@@ -51,11 +50,11 @@ class HotelDetailsDto extends HotelDto {
   rooms: RoomDto[];
 
   @ApiProperty({
-    type: [AvailableRoomDto],
+    type: AvailableRoomsDto,
     required: false,
-    description: 'Only when checkIn and checkOut are given: the rooms free for those dates, with the total stay price.',
+    description: 'Only when checkIn and checkOut are given: a paginated list of the rooms free for those dates.',
   })
-  availableRooms?: AvailableRoomDto[];
+  availableRooms?: AvailableRoomsDto;
 
   @ApiProperty({
     type: [ReviewDto],
@@ -124,8 +123,8 @@ export class HotelsController {
     const latest = await this.reviews.listForHotel(id, { page: 1, limit: HOTEL_PAGE_REVIEWS }, user);
     const page = { ...details, reviews: latest.items };
     if (query.checkIn === undefined || query.checkOut === undefined) return page;
-    const available = await this.search.availableRooms(id, query.checkIn, query.checkOut, user);
-    return { ...page, availableRooms: available.rooms };
+    const available = await this.search.availableRooms(id, query.checkIn, query.checkOut, query, user);
+    return { ...page, availableRooms: available };
   }
 
   @Get(':id/rooms/available')
@@ -133,12 +132,12 @@ export class HotelsController {
   @ApiOperation({
     summary: 'HTL-15: Rooms free for my dates',
     description:
-      'Every room free for the whole stay, cheapest first, with type, beds, max occupancy, price per night and the total stay price. Pick one or more roomIds for POST /api/hotel-bookings.',
+      'Paginated list (page, limit; default page size 10) of rooms free for the whole stay, cheapest first, with type, beds, max occupancy, price per night and the total stay price. Pick one or more roomIds for POST /api/hotel-bookings.',
   })
   @ApiOkResponse({ type: AvailableRoomsDto })
   @ApiStandardErrors(400, 404)
   availableRooms(@Param() { id }: HotelIdParamDto, @Query() query: StayDatesQueryDto, @CurrentUser() user?: AuthUser) {
-    return this.search.availableRooms(id, query.checkIn, query.checkOut, user);
+    return this.search.availableRooms(id, query.checkIn, query.checkOut, query, user);
   }
 
   @Patch(':id')

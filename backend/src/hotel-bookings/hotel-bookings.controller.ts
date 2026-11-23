@@ -35,8 +35,8 @@ export class HotelBookingsController {
 
   @Get(':id')
   @Roles(Role.USER)
-  @ApiOperation({ summary: 'HTL-17: Get my hotel reservation', description: 'Returns full details for the owner; another user receives the same 404 as a missing reservation.' })
-  @ApiOkResponse({ description: 'The hotel reservation, including its snapshots and status.' })
+  @ApiOperation({ summary: 'HTL-17: Get my hotel reservation', description: 'Returns full details and the current refund status for the owner; another user receives the same 404 as a missing reservation.' })
+  @ApiOkResponse({ description: 'The hotel reservation, including its snapshots, status and owner-visible refund summary.' })
   @ApiStandardErrors(400, 401, 404)
   get(@CurrentUser() user: AuthUser, @Param() params: HotelBookingIdParamDto) {
     return this.hotelBookings.getForUser(user.id, params.id);

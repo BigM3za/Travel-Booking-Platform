@@ -22,6 +22,7 @@ import {
 } from '../../src/flight-bookings/schemas/flight-booking.schema';
 import { Payment } from '../../src/payments/schemas/payment.schema';
 import { Refund } from '../../src/payments/schemas/refund.schema';
+import { Notification, NotificationType } from '../../src/notifications/schemas/notification.schema';
 import { AuthUser } from '../../src/common/auth/auth-user';
 import {
   FlightBookingsService,
@@ -34,6 +35,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
   let flights: Model<FlightDocument>;
   let payments: Model<Payment>;
   let refunds: Model<Refund>;
+  let notifications: Model<Notification>;
   const alice: AuthUser = { id: new Types.ObjectId().toString(), email: 'alice@travel.test', role: Role.USER };
   const bob: AuthUser = { id: new Types.ObjectId().toString(), email: 'bob@travel.test', role: Role.USER };
   const moderator: AuthUser = {
@@ -49,6 +51,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
     flights = t.app.get(getModelToken(Flight.name));
     payments = t.app.get(getModelToken(Payment.name));
     refunds = t.app.get(getModelToken(Refund.name));
+    notifications = t.app.get(getModelToken(Notification.name));
   });
 
   afterAll(async () => {
@@ -140,8 +143,34 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
     const saved = await bookings.findById(confirmed.booking._id).lean();
     expect(saved?.cancellation).toMatchObject({ refundPercent: 50, refundAmount: 100 });
     expect(saved?.cancellation?.refundId?.toString()).toBe(cancelled.body.refundId);
+    const detail = await t.http.get(`/api/flight-bookings/${confirmed.booking._id}`).set(...asUser(alice)).expect(200);
+    expect(detail.body.refund).toMatchObject({ id: cancelled.body.refundId, status: RefundStatus.FAILED, amount: 100, currency: 'USD' });
     const flight = await flights.findById(confirmed.flight._id).lean();
     expect(flight?.cabins[0]).toMatchObject({ seatsAvailable: 1, seatsBooked: 0, seatsHeld: 0, seatsTotal: 1 });
+  });
+
+  it('notifies the owner when a flight booking is cancelled with no refundable amount', async () => {
+    const confirmed = await createBooking(alice.id, BookingStatus.CONFIRMED);
+    await bookings.updateOne({ _id: confirmed.booking._id }, { $set: { 'policySnapshot.cancellationTiers': [] } });
+
+    const cancelled = await t.http
+      .post(`/api/flight-bookings/${confirmed.booking._id}/cancel`)
+      .set(...asUser(alice))
+      .send({ confirm: true, expectedRefundPercent: 0, expectedRefundAmount: 0 })
+      .expect(200);
+
+    expect(cancelled.body).toMatchObject({ status: BookingStatus.CANCELLED, refundPercent: 0, refundAmount: 0 });
+    expect(cancelled.body.refundId).toBeUndefined();
+    const notice = await notifications.findOne({
+      userId: new Types.ObjectId(alice.id),
+      type: NotificationType.BOOKING_CANCELLED,
+      'link.resourceId': confirmed.booking._id.toString(),
+    }).lean();
+    expect(notice).toMatchObject({
+      title: 'Flight booking cancelled',
+      message: expect.stringContaining('No refund is available'),
+      link: { resourceType: 'FLIGHT_BOOKING', resourceId: confirmed.booking._id.toString() },
+    });
   });
 
   it('returns 404 when another user tries to cancel a booking', async () => {

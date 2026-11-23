@@ -9,6 +9,7 @@ import { HotelBookingsController } from './hotel-bookings.controller';
 import { HotelReservationsController } from './hotel-bookings.controller';
 import { HotelBookingsService } from './hotel-bookings.service';
 import { HotelBooking, HotelBookingSchema } from './schemas/hotel-booking.schema';
+import { Refund, RefundSchema } from '../payments/schemas/refund.schema';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { HotelBooking, HotelBookingSchema } from './schemas/hotel-booking.schema
     ReferenceDataModule,
     MongooseModule.forFeature([
       { name: HotelBooking.name, schema: HotelBookingSchema },
+      { name: Refund.name, schema: RefundSchema },
     ]),
   ],
   controllers: [HotelBookingsController, HotelReservationsController],

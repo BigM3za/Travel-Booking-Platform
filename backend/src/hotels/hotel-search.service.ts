@@ -4,7 +4,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import type { AuthUser } from '../common/auth/auth-user';
-import { PLATFORM_CURRENCY } from '../common/constants';
+import { DEFAULT_PAGE_SIZE, PLATFORM_CURRENCY } from '../common/constants';
+import { ListQueryDto } from '../common/dto/list-query.dto';
 import { Paginated } from '../common/dto/paginated.dto';
 import { roundMoney } from '../common/money';
 import { parseSort } from '../common/pagination';
@@ -117,30 +118,50 @@ export class HotelSearchService {
    * HTL-15 (and HTL-02 with dates): every free room of the hotel for the stay, cheapest first, with the total price.
    * `asManager` lets admins and the hotel moderator use it on a deactivated hotel (no room is free there).
    */
-  async availableRooms(hotelId: string, checkIn: string, checkOut: string, viewer?: AuthUser) {
+  async availableRooms(
+    hotelId: string,
+    checkIn: string,
+    checkOut: string,
+    query: ListQueryDto = new ListQueryDto(),
+    viewer?: AuthUser,
+  ) {
     const { start, end, nights } = parseRange(checkIn, checkOut, ['checkIn', 'checkOut']);
     const hotel = await this.hotels.findById(hotelId).lean();
     if (!hotel || (!hotel.isActive && !canManageHotel(viewer, hotelId))) throw hotelNotFound();
     const city = await this.cities.findById(hotel.cityId).lean();
     this.assertNotPast(start, city);
     const free = await this.availability.findFreeRooms(hotel._id, start, end);
+    const sort = parseSort(query.sort, { allowedSort: ['pricePerNight', 'name'], defaultSort: 'pricePerNight' });
+    const rooms = free
+      .map((room) => ({
+        _id: String(room._id),
+        name: room.name,
+        type: room.type,
+        beds: room.beds,
+        maxOccupancy: room.maxOccupancy,
+        pricePerNight: room.pricePerNight,
+        totalPrice: roundMoney(room.pricePerNight * nights),
+      }))
+      .sort((a, b) => {
+        const order = sort.pricePerNight
+          ? a.pricePerNight - b.pricePerNight || a.name.localeCompare(b.name)
+          : a.name.localeCompare(b.name) || a.pricePerNight - b.pricePerNight;
+        return sort.pricePerNight === -1 || sort.name === -1 ? -order : order;
+      });
+    const page = query.page ?? 1;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
+    const total = rooms.length;
     return {
       hotelId,
       checkIn,
       checkOut,
       nights,
       currency: PLATFORM_CURRENCY,
-      rooms: free
-        .sort((a, b) => a.pricePerNight - b.pricePerNight || a.name.localeCompare(b.name))
-        .map((room) => ({
-          _id: String(room._id),
-          name: room.name,
-          type: room.type,
-          beds: room.beds,
-          maxOccupancy: room.maxOccupancy,
-          pricePerNight: room.pricePerNight,
-          totalPrice: roundMoney(room.pricePerNight * nights),
-        })),
+      items: rooms.slice((page - 1) * limit, page * limit),
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
     };
   }
 

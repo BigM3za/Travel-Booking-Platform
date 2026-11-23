@@ -393,3 +393,41 @@ command in .env.example and the demo guide. The full suite passed
 (48 suites, 605 tests), and on seeded data the pre-filled flight and hotel
 searches return results.
 ================================================
+
+================================================
+Date: 2026-11-23
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-14 (frontend foundation, Phase 1: scaffold)
+Prompt:
+New task: my Milestone 2 work as Member 1 (Team Leader): the Next.js frontend
+foundation, in five phases (scaffold; data and auth; layout and UI kit;
+notifications; tests and docs), one PR per phase, stopping after each.
+Phase 1: Scaffold. frontend/ app, port 3001, /api and /uploads forwarding,
+frontend/.env.example (BACKEND_URL for server code,
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY), README section, and frontend rules added
+to CLAUDE.md (folder ownership per the work plan, no new packages without
+the leader, conventions doc to follow). Check the latest stable Next.js with
+npm view and make sure it runs on our Node version. Never run the seed on
+Atlas, never connect to Atlas, never read backend/.env or frontend/.env.local.
+(On review of the plan I added: manual checks must never use backend/.env or
+Atlas, not even to log in; use an in-memory backend with the seed.)
+How the output was used:
+Claude Code planned all five phases first (approved with the change above).
+For Phase 1 it checked npm (next 16.4.6, needs Node >= 20.9; we use Node 26)
+and scaffolded frontend/ with create-next-app, then pinned every version
+(TypeScript kept at 6.0 like the backend). It turned off the default
+cacheComponents so routes keep the Static/SSR/ISR strategies of the work
+plan (A-64). next.config.ts rewrites /api and /uploads to BACKEND_URL
+(server-only); the rewrite logic is a small unit-tested function run by
+`npm test` on the Playwright runner (no new package). It wrote
+e2e/support/start-backend.mjs (`npm run backend:memory`): the real compiled
+backend on an in-memory replica set with the seed, NODE_ENV=test so
+backend/.env is ignored, refusing any non-local URI. It checked through
+localhost:3001: countries load, login sets the httpOnly cookies (still
+Path=/api until Member 2's fix), /auth/me answers 200, a foreign Origin gets
+403, /uploads is forwarded. It added frontend/.env.example, the README
+frontend section, the frontend rules in CLAUDE.md, A-64 and
+docs/explanations/frontend-foundation.md. Lint, typecheck, build and unit
+tests pass.
+================================================

@@ -1042,3 +1042,17 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - The check only refuses a provider that exists and is marked inactive. It does not refuse a missing one, because some test fixtures use placeholder airline ids.
 - **Owner:** Member 1 (Team Leader, in Member 6's payments module on deadline day), with Members 2 and 6
 - **Status:** implemented with e2e tests (`test/e2e/payments.e2e-spec.ts`, ACC-15 cases)
+
+### A-64: The frontend uses Next.js's classic rendering model (Cache Components off)
+- **Sources:** PDF rendering strategies (Static, SSR, ISR, Client), Milestone 2 work plan section 2 ("Rendering") and every member's route table, GEN-14
+- **Ambiguity:** Next.js 16's `create-next-app` turns on `cacheComponents` (Partial Prerendering with `"use cache"`) by default. In that model, `export const revalidate` and `export const dynamic` are not available. A page's strategy comes from where cached and uncached work sits, so it doesn't map one-to-one onto the Static / SSR / ISR / Client labels that the work plan assigns and each member must justify.
+- **Interpretation:**
+  - `frontend/next.config.ts` leaves `cacheComponents` (and `partialPrefetching`) off. Each route picks its strategy with the standard tools:
+    - Static: no request data.
+    - SSR: reads cookies or uses `cache: 'no-store'`, as `serverFetch` does.
+    - ISR: `export const revalidate = <seconds>` with `publicFetch`.
+    - Client: `'use client'` components with `apiClient`.
+  - The root layout never reads cookies or headers, so it doesn't force every route to be dynamic.
+  - The `next build` route table (○ Static, ƒ Dynamic, ISR with its revalidate time) is the evidence for docs/frontend/rendering.md.
+- **Owner:** Member 1 (frontend foundation)
+- **Status:** implemented (Milestone 2, Phase 1 of the foundation)

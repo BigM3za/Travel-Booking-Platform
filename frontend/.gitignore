@@ -1,0 +1,26 @@
+# Owner: Member 1. The repo root .gitignore also applies.
+
+# dependencies
+/node_modules
+
+# next.js (dev build, and the separate e2e build of npm run e2e)
+/.next/
+/.next-e2e/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# env files: only the example with variable NAMES is committed
+.env*
+!.env.example
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*

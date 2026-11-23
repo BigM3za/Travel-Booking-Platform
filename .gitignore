@@ -152,3 +152,7 @@ vite.config.ts.timestamp-*
 # Uploaded images are stored on the server's disk, never in Git (GEN-08, A-13).
 backend/uploads/
 backend/coverage/
+
+# Python bytecode (docs/requirements/scripts)
+__pycache__/
+*.pyc

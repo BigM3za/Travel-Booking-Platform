@@ -69,8 +69,8 @@ The Itineraries module allows registered travelers to plan trips day by day, org
 ### Q2: "What happens to transport costs and activities when an itinerary day is deleted?"
 **Answer:** Activities and daily budget entries are embedded directly in the `ItineraryDay` subdocument, so deleting the day removes them automatically. Transport costs reference the day via `dayId`. When `removeDay()` is called, we filter out any transport costs where `cost.dayId === dayId` (Assumption A-47). In addition, uploaded image files are cleaned up only if no other cloned itinerary references them (reference counting via `countDocuments`), ensuring clones never end up with broken image URLs.
 
-### Q3: "How do you enforce access control so Bob cannot modify or view Alice's private itinerary?"
-**Answer:** Every private endpoint calls `findOwned(itineraryId, user)` which executes:
+### Q3: "How do you enforce access control so only travellers can use itinerary routes, and Bob cannot modify or view Alice's private itinerary?"
+**Answer:** The private itinerary, activity, budget and transport-cost routes declare `@Roles(Role.USER)`. The global authentication guard returns 401 for guests, and the role guard returns 403 for admins and moderators before DTO validation. Each handler passes the authenticated user to the service, where `findOwned(itineraryId, user)` executes:
 `this.itineraryModel.findOne({ _id: itineraryId, ownerId: user.id })`.
 If the itinerary does not exist or belongs to another user, we return HTTP 404 `ITINERARY_NOT_FOUND` (in accordance with ACC-11, preventing information disclosure about whether another user's resource exists).
 

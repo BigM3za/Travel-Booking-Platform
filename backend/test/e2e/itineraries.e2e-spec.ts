@@ -10,6 +10,16 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
   const alice: AuthUser = { id: new Types.ObjectId().toString(), email: 'alice@travel.test', role: Role.USER };
   const bob: AuthUser = { id: new Types.ObjectId().toString(), email: 'bob@travel.test', role: Role.USER };
   const admin: AuthUser = { id: new Types.ObjectId().toString(), email: 'admin@travel.test', role: Role.ADMIN };
+  const airlineModerator: AuthUser = {
+    id: new Types.ObjectId().toString(),
+    email: 'airline@travel.test',
+    role: Role.AIRLINE_MODERATOR,
+  };
+  const hotelModerator: AuthUser = {
+    id: new Types.ObjectId().toString(),
+    email: 'hotel@travel.test',
+    role: Role.HOTEL_MODERATOR,
+  };
 
   beforeAll(async () => {
     t = await createTestApp({ fakeAuth: true });
@@ -29,13 +39,50 @@ describe('Itineraries and Days (ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, 
       expect(res.body.code).toBe('UNAUTHORIZED');
     });
 
-    it('rejects creation by non-travellers (403 for ADMIN)', async () => {
+    it('rejects creation by non-travellers in the role guard (403 for ADMIN)', async () => {
       const res = await t.http
         .post('/api/itineraries')
         .set(...asUser(admin))
-        .send({ title: 'Admin Trip', countries: ['EG'], startDate: '2026-12-01' })
+        .send({})
         .expect(403);
-      expect(res.body.code).toBe('TRAVELLERS_ONLY');
+      expect(res.body.code).toBe('ROLE_NOT_ALLOWED');
+    });
+
+    it('applies @Roles(Role.USER) before validation on every private itinerary endpoint', async () => {
+      const protectedRoutes: Array<{ method: 'get' | 'post' | 'patch' | 'delete'; path: string }> = [
+        { method: 'post', path: '/api/itineraries' },
+        { method: 'get', path: '/api/itineraries?page=0' },
+        { method: 'get', path: '/api/itineraries/not-an-id/budget-summary?currency=bad' },
+        { method: 'post', path: '/api/itineraries/not-an-id/clone' },
+        { method: 'get', path: '/api/itineraries/not-an-id' },
+        { method: 'patch', path: '/api/itineraries/not-an-id' },
+        { method: 'delete', path: '/api/itineraries/not-an-id' },
+        { method: 'post', path: '/api/itineraries/not-an-id/days' },
+        { method: 'patch', path: '/api/itineraries/not-an-id/days/reorder' },
+        { method: 'patch', path: '/api/itineraries/not-an-id/days/not-a-day' },
+        { method: 'delete', path: '/api/itineraries/not-an-id/days/not-a-day' },
+        { method: 'post', path: '/api/itineraries/not-an-id/days/not-a-day/activities' },
+        { method: 'post', path: '/api/itineraries/not-an-id/days/not-a-day/budgets' },
+        { method: 'post', path: '/api/itineraries/not-an-id/transport-costs' },
+        { method: 'patch', path: '/api/activities/not-an-id' },
+        { method: 'delete', path: '/api/activities/not-an-id' },
+        { method: 'post', path: '/api/activities/not-an-id/images' },
+        { method: 'delete', path: '/api/activities/not-an-id/images/not-an-id' },
+        { method: 'patch', path: '/api/budgets/not-an-id' },
+        { method: 'delete', path: '/api/budgets/not-an-id' },
+        { method: 'patch', path: '/api/transport-costs/not-an-id' },
+        { method: 'delete', path: '/api/transport-costs/not-an-id' },
+      ];
+      const nonTravellers = [admin, airlineModerator, hotelModerator];
+
+      for (const actor of nonTravellers) {
+        for (const { method, path } of protectedRoutes) {
+          const request = t.http[method](path).set(...asUser(actor));
+          if (method === 'post' || method === 'patch') request.send({});
+          const res = await request.expect(403);
+          expect(res.body.code).toBe('ROLE_NOT_ALLOWED');
+        }
+      }
     });
 
     it('creates an itinerary (private by default, start date stored)', async () => {

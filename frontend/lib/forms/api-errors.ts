@@ -44,5 +44,6 @@ export function planApiErrors(error: unknown, values: unknown, fieldMap: Record<
   }
 
   if (fields.length > 0 && unplaced.length === 0) return { fields };
-  return { fields, root: [error.message, ...unplaced].filter(Boolean).join(' ') };
+  if (unplaced.length === 0) return { fields, root: error.message };
+  return { fields, root: error.message ? `${error.message}: ${unplaced.join('; ')}` : unplaced.join('; ') };
 }

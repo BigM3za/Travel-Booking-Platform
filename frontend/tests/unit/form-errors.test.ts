@@ -35,7 +35,7 @@ test('shows errors for fields the form does not have at the top, so nothing is h
   });
   expect(planApiErrors(error, values)).toEqual({
     fields: [{ name: 'email', message: 'email must be an email' }],
-    root: 'Validation failed phone must be a valid phone number',
+    root: 'Validation failed: phone must be a valid phone number',
   });
 });
 

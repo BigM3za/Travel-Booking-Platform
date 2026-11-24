@@ -27,6 +27,8 @@ export interface ConfirmOptions {
   description?: ReactNode;
   /** The confirm button's text: say what happens ("Delete room"), not "OK". */
   confirmLabel?: string;
+  /** The button that closes the dialog without acting. Default "Go back" (not "Cancel", which is confusing
+   *  next to "Cancel booking"). */
   cancelLabel?: string;
   /** danger (red) for destructive actions, primary otherwise. */
   tone?: 'danger' | 'primary';
@@ -44,7 +46,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  cancelLabel = 'Go back',
   tone = 'danger',
   onConfirm,
   successMessage,

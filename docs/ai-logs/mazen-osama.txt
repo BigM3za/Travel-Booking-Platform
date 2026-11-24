@@ -462,3 +462,36 @@ Path=/ cookie change, SSR sees the user, wrong roles get /forbidden and a
 refresh-only request is refreshed by the proxy. Today the cookies are
 still Path=/api, so SSR private pages wait for Member 2's fix.
 ================================================
+================================================
+Date: 2026-11-24
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-02, GEN-03, GEN-04, GEN-05, GEN-06, GEN-08, GEN-12, GEN-14, GEN-15, GEN-16, GEN-17, FLT-02, A-66 (frontend foundation, Phase 3: layout and UI kit)
+Prompt:
+--continue
+(Phase 3 of my approved plan: the app shell with navigation for each role,
+the components/ui kit (buttons, inputs, form helpers that put backend field
+errors on the fields, confirm dialog, modal, toast, card, badge, tabs, URL
+pagination, empty/loading/error states, image upload, country/city/airport/
+currency pickers, Money and LocalTime), the global loading/error/not-found
+pages, the home page with flight and hotel search, and a dev-only /ui page.)
+How the output was used:
+Claude Code wrote the shell (header with a phone menu and an account menu,
+footer, PageContainer/PageHeader); lib/navigation.ts links only to
+work-plan routes, with travellers' own pages in the account menu and each
+staff role's screens in a second row. It wrote the UI kit with no new
+package (native <dialog> and <select>), useApiForm/applyApiErrors (backend
+details[].field paths go under the matching field, everything else to the
+top of the form), the formatters in lib/format, and the home page (Static +
+Client) whose search opens /flights and /hotels with the backend's own query
+names (A-66, coordinated with Members 3 and 5). Unit tests grew from 33 to
+65 (formatters, form-error mapping, pagination, upload checks, reference
+loader, navigation, search checks). Lint, typecheck, build and tests pass;
+the build shows / as static. It checked by hand in Chrome against the
+in-memory seeded backend (never Atlas): guest, traveller and admin
+navigation, the phone menu, search validation and the result URLs, backend
+field errors on /ui, the confirm dialog keeping a failed action's error,
+and no horizontal scrolling on a Pixel 7 viewport. From the screenshots it
+changed the form's top message to "Validation failed: ..." and the dialog's
+dismiss button to "Go back".
+================================================

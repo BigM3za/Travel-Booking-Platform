@@ -73,3 +73,46 @@ export interface ApiErrorBody {
   path: string;
   timestamp: string;
 }
+
+// Reference data (GEN-12, FLT-02): seeded with the official identifiers, read-only. The pickers in
+// components/ui/pickers.tsx load them; ids are the original codes (country "EG", airport "CAI").
+
+/** GET /api/countries. */
+export interface Country {
+  id: string;
+  /** ISO code, e.g. "EG". */
+  code: string;
+  name: string;
+  /** The country's currency code, e.g. "EGP". */
+  currency: string;
+}
+
+/** GET /api/cities?countryCode=. */
+export interface City {
+  id: string;
+  cityId: string;
+  name: string;
+  countryCode: string;
+  /** IANA zone, e.g. "Africa/Cairo". */
+  timezone: string;
+}
+
+/** GET /api/airports?countryCode=&cityId= (FLT-02). */
+export interface Airport {
+  id: string;
+  /** e.g. "CAI": the value flight search and flight creation use. */
+  iataCode: string;
+  name: string;
+  cityId: string;
+  countryCode: string;
+  /** IANA zone used for every local flight time (GEN-06). */
+  timezone: string;
+}
+
+/** GET /api/currencies (ACC-09, ITN-14). */
+export interface Currency {
+  id: string;
+  /** ISO 4217 code, e.g. "USD". */
+  code: string;
+  countryCodes: string[];
+}

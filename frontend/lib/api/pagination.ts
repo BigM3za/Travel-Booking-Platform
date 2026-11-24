@@ -23,3 +23,42 @@ export function readListParams(searchParams: SearchParams): { page: number; limi
     sort: sort ? sort : undefined,
   };
 }
+
+/**
+ * The link for another page of the same list: keeps every other query parameter (filters, sort) and drops
+ * `page` for page 1, so /flights?from=CAI&page=1 and /flights?from=CAI are the same URL.
+ */
+export function pageHref(pathname: string, searchParams: SearchParams | URLSearchParams, page: number): string {
+  const params = new URLSearchParams();
+  const entries: [string, string][] =
+    searchParams instanceof URLSearchParams
+      ? [...searchParams.entries()]
+      : Object.entries(searchParams).flatMap(([key, value]) =>
+          (Array.isArray(value) ? value : value === undefined ? [] : [value]).map((v): [string, string] => [key, v]),
+        );
+  for (const [key, value] of entries) if (key !== 'page') params.append(key, value);
+  if (page > 1) params.set('page', String(page));
+  const query = params.toString();
+  return query ? `${pathname}?${query}` : pathname;
+}
+
+/**
+ * Which page numbers to show: the first, the last, the current one and its neighbours, with 'gap' for the
+ * pages left out. A gap of a single page shows that page instead. pageWindow(5, 10) gives
+ * [1, 'gap', 4, 5, 6, 'gap', 10].
+ */
+export function pageWindow(page: number, totalPages: number, siblings = 1): (number | 'gap')[] {
+  if (totalPages < 1) return [];
+  const current = Math.min(Math.max(1, page), totalPages);
+  const wanted = new Set([1, totalPages]);
+  for (let p = current - siblings; p <= current + siblings; p++) if (p >= 1 && p <= totalPages) wanted.add(p);
+  const sorted = [...wanted].sort((a, b) => a - b);
+  const result: (number | 'gap')[] = [];
+  sorted.forEach((p, index) => {
+    const previous = sorted[index - 1];
+    if (previous !== undefined && p - previous === 2) result.push(p - 1);
+    else if (previous !== undefined && p - previous > 2) result.push('gap');
+    result.push(p);
+  });
+  return result;
+}

@@ -60,7 +60,7 @@ Each phase adds its section below.
 5. **What is the only frontend setting the browser can see?**
    `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`. A publishable key is meant to be public; secret keys stay in `backend/.env`.
 6. **What happens if the backend is down?**
-   The proxied request fails, and the page shows an error state instead of crashing (the placeholder home page already shows this; Phase 3 adds the shared error states).
+   The proxied request fails, and the page shows an error state instead of crashing (`ErrorState`, `error.tsx` and the pickers' "Try again", added in Phase 3).
 
 ---
 
@@ -148,6 +148,85 @@ The manual check simulated the change by sending the cookies on page requests:
 5. **How do you stop `returnTo` from sending users to another site?**
    `safeReturnTo` only accepts paths on this site, starting with a single `/`. It rejects `//host`, backslashes, schemes and control characters, and never returns to the login page itself.
 6. **How do forms get the backend's field errors?**
-   `ApiError.fieldErrors` maps each `details[].field` (a dotted path such as `passengers.0.fullName`) to its messages. Phase 3's form helpers put them next to the matching fields.
+   `ApiError.fieldErrors` maps each `details[].field` (a dotted path such as `passengers.0.fullName`) to its messages. Phase 3's form helpers (`useApiForm`, `applyApiErrors`) put them next to the matching fields.
 7. **Why do some API objects have `_id` and others `id`, and what does the frontend see?**
    Plain Mongo documents use `_id`; the account and booking views use `id`. Every frontend helper normalises to `id`, so page code never has to care.
+
+---
+
+## Phase 3: Layout and UI kit
+
+### How it works
+
+**The shell (GEN-14 to GEN-17).** `app/layout.tsx` puts a header, the page (inside `<main id="main">`) and a footer on every route, plus a "Skip to content" link.
+- The header is a client component. It asks `useAuth()` who is logged in, so the root layout still never reads cookies and every page keeps its own rendering strategy.
+- What each role sees comes from `lib/navigation.ts`:
+  - **Guests and travellers:** Flights, Hotels, Explore itineraries, Blog. Guests get Log in (with `returnTo` set to the current page) and Register.
+  - **Travellers' own pages** (My itineraries, Flight bookings, Hotel bookings, My posts, Write a post) and everyone's My profile and Change password sit in the account menu.
+  - **Admins, airline moderators and hotel moderators** get their own area's screens in a second header row (for example Dashboard, Accounts, New moderator, Providers, Airlines, Hotels, Bookings, Reports and Audit log for an admin).
+- On a phone, a menu button opens all of these. Following a link closes it.
+- While `/auth/me` is still loading, the account area shows a grey placeholder, and the staff areas show no links instead of briefly showing the public ones.
+- Pages start with `PageContainer` (the same width and spacing everywhere) and `PageHeader` (title, description, buttons).
+
+**The UI kit (`components/ui/`).** Members build pages only from these, so everything looks and behaves the same:
+
+| Need | Component |
+|---|---|
+| Buttons and links that look like buttons | `Button` (variants, `loading`), `ButtonLink` |
+| Form controls | `Input`, `Select`, `Textarea`, `Checkbox` |
+| Forms with backend field errors (GEN-02) | `useApiForm`, `FormField`, `FormError`, `SubmitButton`, `errorAt`, `applyApiErrors` |
+| Ask before delete or cancel (GEN-03) | `ConfirmButton`, `ConfirmDialog` |
+| Dialogs and feedback | `Modal` (native `<dialog>`), `useToast()`, `Alert` |
+| Loading, empty and error states (GEN-04, GEN-16) | `LoadingState`, `Skeleton`, `EmptyState`, `ErrorState` (with "Try again") |
+| Lists (GEN-05) | `Pagination` (links that keep the filters), `TabLinks` (tabs that are URLs), `Tabs` |
+| Images (GEN-08) | `ImageUpload` |
+| Reference data (GEN-12, FLT-02) | `CountryPicker`, `CityPicker`, `AirportPicker`, `CurrencyPicker` |
+| Prices and times (GEN-06) | `Money`, `LocalTime`, `DateOnly` |
+| Panels and labels | `Card`, `Badge` |
+
+**Forms and backend errors (GEN-02).**
+- `useApiForm` is React Hook Form with the Zod schema, plus error handling.
+- When the submit throws an `ApiError`, each `details[].field` path that matches a form field (even `passengers.0.fullName`) is shown under that field, and the first one gets the focus.
+- Errors about fields the form doesn't have, or errors that aren't about a field (such as 409 "only 2 seats left"), go to `FormError` at the top. No backend error is ever lost.
+
+**Global pages (GEN-16).**
+- `loading.tsx` shows a spinner while a page loads.
+- `error.tsx` shows an error with "Try again", which calls Next 16's `retry()`.
+- `global-error.tsx` replaces the whole document if the root layout itself breaks.
+- `not-found.tsx` is the 404 page, with links to the public pages.
+
+**Home page `/` (GEN-15), Static + Client.**
+- The page is built once at build time. Only the search card runs in the browser: Flights and Hotels tabs, checked with Zod.
+- A valid search opens `/flights?from=CAI&to=DXB&departureDate=…` or `/hotels?cityId=cairo&checkIn=…`, using the backend's own query names (A-66), so Members 3 and 5 can pass the URL straight to the search endpoints.
+- Links to `/explore`, `/blog` and `/itineraries/new`.
+
+**`/ui`.** A development-only page showing every component, including a form where you can watch a backend validation error land on its field. It is a 404 in production.
+
+### Key decisions and why
+- **The header is a client component.** If the root layout read the login cookie, every page would become dynamic, including the home page, the blog's ISR pages and the static pages. Reading the user in the browser keeps every page's strategy as the work plan says.
+- **Travellers' own pages are in the account menu, and staff screens are in a second row.** Seven traveller links, or nine admin links, don't fit next to the logo on a laptop. The public links stay one click away for everyone, and the footer repeats them.
+- **Navigation links only to work-plan routes, checked by a unit test.** This means no dead links appear as pages land, and a renamed route fails the test.
+- **No UI library.** The stack rules allow no new packages. Native `<dialog>` already gives the modal its focus trap, Escape and inert background. Native `<select>`s give pickers that are accessible and work well on phones. Tabs, toasts and the menu are small components of our own.
+- **Errors at a field the form doesn't have go to the top.** That way a mismatch between a form and its DTO can never hide a backend error (GEN-02, "never hide a backend error").
+- **Pagination is plain links.** They work in server components, keep each list server-rendered and shareable, and need no JavaScript.
+- **Pickers load each list once per tab.** The lists are tiny and never change at runtime. They are read 50 at a time until the last page, so nothing is cut off if the seed grows. A failed load is forgotten, so "Try again" really refetches.
+- **Times use the airport's zone and a fixed locale.** `LocalTime` takes the UTC instant and the airport's IANA zone (A-01). Because the locale is fixed, the server and the browser render the same text.
+- **The home page doesn't know today's date until it runs in the browser.** A static page is built on another day, so `useToday()` is empty during prerendering, and the form checks dates against today only when it validates.
+
+### Likely TA questions
+1. **How does the header know who is logged in without making every page dynamic?**
+   It is a client component using `AuthProvider`, which calls `GET /api/auth/me` from the browser. The root layout never reads cookies, so static and ISR pages stay static.
+2. **How does a backend validation error reach the right input?**
+   The backend's error has `details: [{ field: 'passengers.0.fullName', messages: [...] }]`. `ApiError.fieldErrors` keeps that map. `applyApiErrors` checks each path against the form's values and calls React Hook Form's `setError` for it, focusing the first one. Anything that doesn't match a field goes to the form's top message.
+3. **Where is the "Are you sure?" for deletes and cancellations?**
+   `ConfirmButton` opens a dialog that names the action ("Cancel booking"). While the request runs, the dialog can't be closed. If the request fails, the dialog stays open and shows the backend's message.
+4. **How is pagination kept in the URL?**
+   `Pagination` builds links with `pageHref`, which keeps every other query parameter and drops `page=1`. The server page reads `?page=` with `readListParams`, so the list is server-rendered, bookmarkable and works without JavaScript.
+5. **How is a flight time shown in the airport's time zone?**
+   `<LocalTime value={departure.at} timeZone={departure.airport.timezone} />` formats the UTC instant with `Intl.DateTimeFormat` in that IANA zone and adds the zone's abbreviation at that date, so daylight saving time is handled. The viewer's own zone is never used.
+6. **What stops a 10 MB GIF from being uploaded?**
+   `ImageUpload` refuses anything that isn't JPG or PNG, or is larger than 5 MB, before sending it. The backend checks again from the file's first bytes (GEN-08), and its message is shown if the browser check is bypassed.
+7. **Is the navigation a security control?**
+   No. Hiding links and the proxy redirect are convenience only. `requireRole` in the role layouts and, above all, the backend's guards and ownership checks decide access (GEN-13, ACC-11).
+8. **Is the home page responsive?**
+   Yes. Every layout uses mobile-first Tailwind classes, tap targets are at least 44 px, the header collapses into a menu below 768 px, and a check on a Pixel 7 viewport found no horizontal scrolling.

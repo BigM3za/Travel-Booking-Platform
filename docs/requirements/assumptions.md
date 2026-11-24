@@ -1068,3 +1068,14 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - All of this is convenience. The backend still decides every role and owner (GEN-13, ACC-11).
 - **Owner:** Member 1 (frontend foundation), with Member 2 (login and change-password pages)
 - **Status:** implemented (Milestone 2, Phase 2 of the foundation); unit-tested in `frontend/tests/unit/`
+
+### A-66: The home page's search opens the results pages with the backend's query names
+- **Sources:** GEN-14, GEN-15, FLT-11, FLT-12, HTL-11, Milestone 2 work plan (Member 1 home page "flight and hotel search entry"; Members 3 and 5 "search state lives in the URL")
+- **Ambiguity:** The work plan gives `/` a flight and hotel search entry that leads to Member 3's `/flights` and Member 5's `/hotels`, and says their search state lives in the URL, but it doesn't name the query parameters, what the home forms check, or how a hotel destination is sent.
+- **Interpretation:**
+  - **Names:** the URLs use exactly the backend's query names, so the results pages can pass `searchParams` straight to the search endpoints: `/flights?from=&to=&departureDate=&returnDate=&adults=&children=&infants=&cabinClass=` (`GET /api/flights/search`) and `/hotels?cityId=|countryCode=&checkIn=&checkOut=&guests=&rooms=` (`GET /api/hotels/search`). Zero children or infants, "any cabin" and a one-way trip's return date are left out.
+  - **Hotel destination:** optional. A chosen city sends `cityId`; otherwise a chosen country sends `countryCode`; never both (the backend refuses both with `ONE_LOCATION_ONLY`). No destination searches everywhere, which the backend allows.
+  - **Checks in the browser** only mirror rules the backend already enforces: different airports, at least one adult, no more infants than adults, a return date on or after the departure date, check-out after check-in, no more rooms than guests, and no date before today. "Today" is the browser's date; the backend checks dates again against the airport's or hotel's own time zone, and its message is shown by the results page.
+  - The home page reads no cookies and needs no login, so it stays Static + Client.
+- **Owner:** Member 1 (home page), with Members 3 and 5 (the results pages read these names)
+- **Status:** implemented (Milestone 2, Phase 3 of the foundation); unit-tested in `frontend/tests/unit/search.test.ts`

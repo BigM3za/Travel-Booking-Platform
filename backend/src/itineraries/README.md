@@ -57,3 +57,7 @@ Schema registered. Itinerary reports and admin moderation are registered through
 ## Conventions
 
 Follow [docs/contracts/api-conventions.md](../../../docs/contracts/api-conventions.md): `@ApiTags`, `@ApiOperation({ summary: 'REQ-ID: ...' })`, DTO validation, `ListQueryDto` + `paginate()` for lists, the shared error shape, and an e2e test copied from `test/e2e/reference-data.e2e-spec.ts`.
+
+## Access control
+
+Every private itinerary, activity, budget and transport-cost route declares `@Roles(Role.USER)`. The global authentication guard runs first (401 for guests), then the role guard returns 403 for admins and moderators before parameter or body validation. The handlers still use `requireUser()` to pass the authenticated owner to the service; service queries enforce ownership and return 404 for another traveller's resource. Public itinerary search and detail remain guest-accessible, while cloning is restricted to travellers.

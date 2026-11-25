@@ -930,7 +930,7 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
     - For a city search, check-in before today in that city's time zone is 400 `CHECK_IN_IN_PAST`.
     - For a country search, the 400 is returned only if check-in is past in every city of the country. Otherwise, cities where it is already past are left out of the results.
   - **Sort:** `price` (default) or `rating`, with `-` for descending. Unrated hotels are always last when sorting by rating. Ties are broken by price, then id. Results are paginated (`page`, `limit`).
-  - **Available rooms:** `GET /api/hotels/:id/rooms/available` and the hotel page's `availableRooms` return every free room, cheapest first, as a plain list (a hotel's rooms are few, and all are needed to choose). `totalPrice` = price per night × nights, rounded to cents.
+  - **Available rooms:** `GET /api/hotels/:id/rooms/available` returns the free rooms in the shared page envelope (GEN-05): the stay fields (`hotelId`, dates, `nights`, `currency`) on top, then `items`, `page`, `limit`, `total`, `totalPages`. `sort` is `pricePerNight` (default, cheapest first) or `-pricePerNight`; equal prices are ordered by room name. The hotel page's `availableRooms` still lists every free room, cheapest first, like its newest reviews (a hotel's rooms are few, and the page needs them all to choose). `totalPrice` = price per night × nights, rounded to cents.
   - **ITN-25:** the caller picks `group`, the 1-based position in the itinerary's `cityGroups` (as returned by `GET /api/itineraries/:id`). Check-in is the group's first date, and check-out is the day after its last date. Only the itinerary owner (role USER) can use it. Another user's itinerary is 404, like Member 7's endpoints.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** proposed
@@ -1079,3 +1079,14 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - The home page reads no cookies and needs no login, so it stays Static + Client.
 - **Owner:** Member 1 (home page), with Members 3 and 5 (the results pages read these names)
 - **Status:** implemented (Milestone 2, Phase 3 of the foundation); unit-tested in `frontend/tests/unit/search.test.ts`
+
+### A-506: The hotel list (GET /api/hotels)
+- **Sources:** HTL-01, ACC-13, ACC-15, GEN-05, docs/milestone-2/m1-audit.md (F2), docs/team-work-plan-m2.pdf (Member 5 carry-over)
+- **Ambiguity:** the requirements have hotel search (with dates) and the hotel page, but no list of hotels. The admin needs one to create a moderator for a hotel (ACC-13), to deactivate a hotel (ACC-15) and for the `/admin/hotels` page. They don't say who may see deactivated hotels in it.
+- **Interpretation:**
+  - **Who sees what:** the list is public. Admins see every hotel and can filter by `isActive` (true, false, or omitted for both). Everyone else, including hotel moderators, sees active hotels only, so `isActive=false` gives them an empty list.
+  - **Filters:** `search` matches part of the name, case-insensitive and literally (regex characters have no special meaning). `cityId` and `countryCode` (case-insensitive) narrow it to one place. No dates are needed, unlike `GET /api/hotels/search`.
+  - **Sort and pages:** `name` (default), `starClass`, `ratingAvg` or `createdAt`, with `-` for descending; anything else is 400 `INVALID_SORT`. Paginated with the shared `ListQueryDto` and envelope (page size 10, at most 50).
+  - **Row:** `_id`, `name`, `address`, `cityId`, `countryCode`, `starClass`, `imageUrl` (first photo or null), `ratingAvg`, `ratingCount`, `isActive` and `createdAt`. The full profile stays on `GET /api/hotels/:id`.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed

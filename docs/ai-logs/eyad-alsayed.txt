@@ -109,3 +109,13 @@ The leader asked Member 5 to call AuditLogService in backend/src/hotels for HOTE
 How the output was used:
 Claude wrote the change as a patch: the controllers pass the logged-in user, and each action writes its audit entry with AuditLogService in the same transaction as the change (deactivate/reactivate only when the state really changes; a refused request writes nothing; a failed audit write rolls the action back). It also wrote test/e2e/hotels-audit.e2e-spec.ts (5 tests), Q16 in hotels.md and the HTL-01, HTL-06 and GEN-07 traceability notes. I applied the patch in my Codespace (checksum and git status checked), ran typecheck, the three hotel suites (66 passed), the full suite (44 suites, 566 tests passed) and the build.
 ================================================
+================================================
+Date: 2026-11-25
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-01, HTL-15, GEN-05, A-504, A-506
+Prompt:
+My Milestone 2 carry-over (team-work-plan-m2, Member 5; M1 audit F2 and F7): add GET /api/hotels (admins also see inactive hotels) and paginate GET /api/hotels/:id/rooms/available with the shared envelope. Guide me through it in my Codespace.
+How the output was used:
+Claude wrote the change as a patch: GET /api/hotels (public, paginated with Member 1's paginate(); filters search, cityId, countryCode; admins also see deactivated hotels and can filter by isActive, everyone else only active ones; sort name, starClass, ratingAvg, createdAt) and the available-rooms endpoint in the shared envelope (stay fields on top, items/page/limit/total/totalPages, sort pricePerNight or -pricePerNight). It also wrote 3 new e2e tests, updated 2 existing ones, A-506, the A-504 update, Q17 in hotels.md and the HTL-01, HTL-15 and GEN-05 traceability notes. I applied the patch in my Codespace (checksum and git status checked), ran typecheck, hotels-search and swagger-entry (29 passed), the full suite (48 suites, 608 tests passed) and the build.
+================================================

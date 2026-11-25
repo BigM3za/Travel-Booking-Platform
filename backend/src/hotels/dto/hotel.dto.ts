@@ -4,6 +4,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -15,9 +16,12 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { ListQueryDto } from '../../common/dto/list-query.dto';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const trimUpper = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value);
+/** Query strings arrive as text: "true" / "false" become booleans, anything else is left for @IsBoolean to reject. */
+const queryBoolean = ({ value }: { value: unknown }) => (value === 'true' ? true : value === 'false' ? false : value);
 const trimEach = ({ value }: { value: unknown }) =>
   Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value;
 
@@ -193,4 +197,54 @@ export class HotelDto {
 
   @ApiProperty()
   updatedAt: Date;
+}
+
+/** HTL-01 (admin hotel list, M1 audit F2): filters for GET /api/hotels. */
+export class HotelListQueryDto extends ListQueryDto {
+  @ApiPropertyOptional({ example: 'nile', description: 'Part of the hotel name, case-insensitive.' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @ApiPropertyOptional({ example: 'cairo', description: 'Only hotels in this city (GET /api/cities).' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  cityId?: string;
+
+  @ApiPropertyOptional({ example: 'EG', description: 'Only hotels in this country (GET /api/countries).' })
+  @IsOptional()
+  @Transform(trimUpper)
+  @IsString()
+  @IsNotEmpty()
+  countryCode?: string;
+
+  @ApiPropertyOptional({
+    example: false,
+    description:
+      'Admins only: true = active hotels, false = deactivated ones (ACC-15), omitted = both. Everyone else always sees active hotels only, so false gives them an empty list.',
+  })
+  @IsOptional()
+  @Transform(queryBoolean)
+  @IsBoolean()
+  isActive?: boolean;
+}
+
+/** One row of GET /api/hotels. */
+export class HotelListItemDto {
+  @ApiProperty({ example: '6720f1c2a1b2c3d4e5f60718' }) _id: string;
+  @ApiProperty({ example: 'Nile Garden Hotel' }) name: string;
+  @ApiProperty({ example: '12 River Walk, Cairo' }) address: string;
+  @ApiProperty({ example: 'cairo' }) cityId: string;
+  @ApiProperty({ example: 'EG' }) countryCode: string;
+  @ApiProperty({ example: 4 }) starClass: number;
+  @ApiProperty({ example: '/uploads/abc.jpg', nullable: true, description: 'First photo, or null.' }) imageUrl:
+    string | null;
+  @ApiProperty({ example: 4.5, nullable: true }) ratingAvg: number | null;
+  @ApiProperty({ example: 12 }) ratingCount: number;
+  @ApiProperty({ example: true, description: 'false = deactivated (only admins see these).' }) isActive: boolean;
+  @ApiProperty() createdAt: Date;
 }

@@ -65,7 +65,7 @@ describe('FlightBookingsService completion', () => {
       {} as never,
       {} as never,
       {} as never,
-      {} as never,
+      { notify: jest.fn() } as never,
     );
 
     await expect(service.completeFinishedBookings(now)).resolves.toBe(1);
@@ -101,6 +101,36 @@ describe('FlightBookingsService payment and refund details (PAY-03)', () => {
     const refund = { _id: new Types.ObjectId(), status: 'FAILED', amount: 180, refundPercent: 50, failureMessage: 'Refund failed.' };
     const result = await getBookingDetails(null, refund);
     expect(result.refund).toMatchObject({ id: refund._id.toString(), status: 'FAILED', amount: 180, refundPercent: 50, failureMessage: 'Refund failed.' });
+  });
+});
+
+describe('FlightBookingsService zero-refund cancellation notification (GEN-01)', () => {
+  it('notifies the user after a confirmed cancellation with a 0% refund', async () => {
+    const service = makeService();
+    const result = {
+      bookingId: '665f1c2a8b7e4f0012345678',
+      status: BookingStatus.CANCELLED,
+      confirmationRequired: false,
+      refundPercent: 0,
+      refundAmount: 0,
+      currency: 'USD',
+      daysBefore: 0,
+    };
+    (service as unknown as { withTransaction: jest.Mock }).withTransaction = jest.fn().mockResolvedValue(result);
+    const notify = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(service, 'notifications', { value: { notify }, configurable: true });
+
+    await service.cancelForUser('665f1c2a8b7e4f0012345679', result.bookingId, {
+      confirm: true,
+      expectedRefundAmount: 0,
+      expectedRefundPercent: 0,
+    });
+
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({
+      userId: '665f1c2a8b7e4f0012345679',
+      type: 'BOOKING_CANCELLED',
+      link: { resourceType: 'FLIGHT_BOOKING', resourceId: result.bookingId },
+    }));
   });
 });
 
@@ -151,7 +181,7 @@ function makeService(): FlightBookingsService {
     {} as never,
     {} as never,
     {} as never,
-    {} as never,
+    { notify: jest.fn() } as never,
   );
 }
 

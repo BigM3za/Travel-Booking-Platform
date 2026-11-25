@@ -31,6 +31,8 @@ import { Flight } from '../flights/schemas/flight.schema';
 import { PaymentsService } from '../payments/payments.service';
 import { Payment } from '../payments/schemas/payment.schema';
 import { Refund } from '../payments/schemas/refund.schema';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '../notifications/schemas/notification.schema';
 import { Airport } from '../reference-data/schemas/airport.schema';
 import {
   FlightBookingDetailDto,
@@ -86,6 +88,7 @@ export class FlightBookingsService {
     @InjectModel(Airport.name) private readonly airportModel: Model<Airport>,
     private readonly inventory: CabinInventoryService,
     @Inject(forwardRef(() => PaymentsService)) private readonly payments: PaymentsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async hold(userId: string, dto: HoldFlightBookingDto): Promise<FlightBookingHoldResponseDto> {
@@ -644,6 +647,15 @@ export class FlightBookingsService {
     });
 
     if (result.refundId) await this.payments.processCancellationRefund(result.refundId);
+    if (result.status === BookingStatus.CANCELLED && result.refundPercent === 0) {
+      await this.notifications.notify({
+        userId,
+        type: NotificationType.BOOKING_CANCELLED,
+        title: 'Flight booking cancelled without a refund',
+        message: 'Your flight booking was cancelled. This cancellation is not eligible for a refund.',
+        link: { resourceType: 'FLIGHT_BOOKING', resourceId: bookingId },
+      });
+    }
     return result;
   }
 

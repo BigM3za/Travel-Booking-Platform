@@ -285,6 +285,12 @@ and dates. It omits passenger document numbers, policy snapshots, policy accepta
 internals because they are sensitive implementation or payment data rather than booking-summary
 data required by FLT-21.
 
+The detail response also includes `payment` and `refund`, each `null` when no record
+exists. `payment` summarizes the latest attempt (id, status, amount, currency and
+success time). `refund` summarizes the latest refund (id, status, amount, policy
+percent and optional failure message). Stripe identifiers and client secrets are
+never returned. These fields are detail-only; the booking list response is unchanged.
+
 ### How are prices rounded? Give the 2-adult, 2-infant example.
 
 Each infant fare is rounded per segment with `roundMoney`, then the fare and total are rounded
@@ -297,6 +303,12 @@ The first call uses `confirm: false` and returns the refund percent and amount w
 The second call includes both values. The service recomputes from the stored cancellation tiers
 and current time; a changed quote returns 409 with the updated amount and leaves the booking and
 inventory untouched.
+
+### Where does a traveller see their refund status?
+
+In the `refund` object on their owner-scoped `GET /api/flight-bookings/:id`
+response. It includes the latest refund status, amount and policy percentage; it
+is `null` when no refund exists.
 
 ### Why does the flight booking service call Member 6's payment service?
 

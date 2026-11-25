@@ -19,6 +19,7 @@
 - `POST /api/hotels/:id/rooms/:roomId/availability`
 - `PATCH /api/hotels/:id/rooms/:roomId/availability`
 - `GET /api/hotels/:id/availability`
+- `GET /api/hotels` (hotel list, paginated; admins also see deactivated hotels)
 - `GET /api/hotels/:id/rooms/available`
 - `GET /api/itineraries/:id/hotels`
 - `POST /api/hotel-bookings/:id/review`

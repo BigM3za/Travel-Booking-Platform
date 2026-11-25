@@ -1,4 +1,5 @@
-// Owner: Member 5. HTL-11, HTL-12, HTL-15, HTL-02 (available rooms), ITN-25, A-02, A-24, A-26, A-502, A-504.
+// Owner: Member 5. HTL-11, HTL-12, HTL-15, HTL-02 (available rooms), ITN-25, HTL-01 (hotel list), GEN-05, A-02, A-24,
+// A-26, A-502, A-504, A-506.
 import { getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import type { AuthUser } from '../../src/common/auth/auth-user';
@@ -297,6 +298,67 @@ describe('Hotels: search, available rooms and itinerary hotels (HTL-11, HTL-12, 
     });
   });
 
+  describe('GET /api/hotels (HTL-01 hotel list, A-506)', () => {
+    const list = (q: string, who?: AuthUser) => {
+      const req = t.http.get(`/api/hotels?${q}`);
+      return who ? req.set(...asUser(who)) : req;
+    };
+    const names = (body: { items: { name: string }[] }) => body.items.map((h) => h.name);
+
+    it('shows active hotels to everyone, and deactivated ones too to admins (isActive filter)', async () => {
+      const city = await makeCity();
+      const { hotelId } = await makeHotel(city, [], { name: 'Alpha', starClass: 4 });
+      await makeHotel(city, [], { name: 'Bravo', isActive: false });
+      await makeHotel(city, [], { name: 'Charlie' });
+
+      const open = await list(`cityId=${city}`).expect(200);
+      expect(names(open.body)).toEqual(['Alpha', 'Charlie']);
+      expect(open.body).toMatchObject({ page: 1, limit: 10, total: 2, totalPages: 1 });
+      expect(open.body.items[0]).toEqual({
+        _id: hotelId,
+        name: 'Alpha',
+        address: '1 St',
+        cityId: city,
+        countryCode: 'EG',
+        starClass: 4,
+        imageUrl: null,
+        ratingAvg: null,
+        ratingCount: 0,
+        isActive: true,
+        createdAt: expect.any(String),
+      });
+      expect(names((await list(`cityId=${city}`, alice).expect(200)).body)).toEqual(['Alpha', 'Charlie']);
+      expect((await list(`cityId=${city}&isActive=false`).expect(200)).body).toMatchObject({ items: [], total: 0 });
+
+      expect(names((await list(`cityId=${city}`, admin).expect(200)).body)).toEqual(['Alpha', 'Bravo', 'Charlie']);
+      expect(names((await list(`cityId=${city}&isActive=false`, admin).expect(200)).body)).toEqual(['Bravo']);
+      expect(names((await list(`cityId=${city}&isActive=true`, admin).expect(200)).body)).toEqual(['Alpha', 'Charlie']);
+      await list('isActive=maybe', admin).expect(400);
+    });
+
+    it('filters by name (case-insensitive, matched literally), city and country, and sorts and pages', async () => {
+      const city = await makeCity();
+      await makeHotel(city, [], { name: 'Nile View', starClass: 5 });
+      await makeHotel(city, [], { name: 'Nile Garden', starClass: 3 });
+      await makeHotel(city, [], { name: 'Desert Inn', starClass: 4 });
+      const paris = await makeCity('Europe/Paris', 'FR');
+      await makeHotel(paris, [], { name: 'Nile on the Seine' }, 'FR');
+
+      expect(names((await list(`cityId=${city}&search=nile`).expect(200)).body)).toEqual(['Nile Garden', 'Nile View']);
+      expect((await list(`cityId=${city}&search=${encodeURIComponent('.*')}`).expect(200)).body.total).toBe(0);
+      expect(names((await list('countryCode=fr&search=nile').expect(200)).body)).toEqual(['Nile on the Seine']);
+
+      const byStars = await list(`cityId=${city}&sort=-starClass`).expect(200);
+      expect(names(byStars.body)).toEqual(['Nile View', 'Desert Inn', 'Nile Garden']);
+      const second = await list(`cityId=${city}&limit=2&page=2`).expect(200);
+      expect(second.body).toMatchObject({ page: 2, limit: 2, total: 3, totalPages: 2 });
+      expect(names(second.body)).toEqual(['Nile View']);
+
+      expect((await list('sort=address').expect(400)).body.code).toBe('INVALID_SORT');
+      await list('limit=51').expect(400);
+    });
+  });
+
   describe('GET /api/hotels/:id/rooms/available (HTL-15) and GET /api/hotels/:id with dates (HTL-02)', () => {
     it('lists every free room, cheapest first, with the total stay price', async () => {
       const city = await makeCity();
@@ -314,8 +376,12 @@ describe('Hotels: search, available rooms and itinerary hotels (HTL-11, HTL-12, 
         checkOut: '2030-03-13',
         nights: 3,
         currency: 'USD',
+        page: 1,
+        limit: 10,
+        total: 2,
+        totalPages: 1,
       });
-      expect(res.body.rooms).toEqual([
+      expect(res.body.items).toEqual([
         {
           _id: roomIds[1],
           name: 'Double',
@@ -355,7 +421,30 @@ describe('Hotels: search, available rooms and itinerary hotels (HTL-11, HTL-12, 
         .get(url(stay))
         .set(...asUser(admin))
         .expect(200);
-      expect(asAdmin.body.rooms).toEqual([]);
+      expect(asAdmin.body).toMatchObject({ items: [], total: 0, totalPages: 0 });
+    });
+
+    it('pages the free rooms in the shared envelope and sorts them by price (GEN-05)', async () => {
+      const city = await makeCity();
+      const { hotelId } = await makeHotel(city, [
+        { occ: 2, price: 120, name: 'A' },
+        { occ: 2, price: 80, name: 'B' },
+        { occ: 2, price: 100, name: 'C' },
+      ]);
+      const url = (q: string) => `/api/hotels/${hotelId}/rooms/available?${stay}&${q}`;
+      const prices = (body: { items: { pricePerNight: number }[] }) => body.items.map((r) => r.pricePerNight);
+
+      const first = await t.http.get(url('limit=2')).expect(200);
+      expect(prices(first.body)).toEqual([80, 100]);
+      expect(first.body).toMatchObject({ page: 1, limit: 2, total: 3, totalPages: 2, nights: 3 });
+      const second = await t.http.get(url('limit=2&page=2')).expect(200);
+      expect(prices(second.body)).toEqual([120]);
+      const dearest = await t.http.get(url('limit=2&sort=-pricePerNight')).expect(200);
+      expect(prices(dearest.body)).toEqual([120, 100]);
+
+      expect((await t.http.get(url('sort=name')).expect(400)).body.code).toBe('INVALID_SORT');
+      await t.http.get(url('limit=51')).expect(400);
+      await t.http.get(url('page=0')).expect(400);
     });
 
     it('the hotel page lists availableRooms only when both dates are given', async () => {

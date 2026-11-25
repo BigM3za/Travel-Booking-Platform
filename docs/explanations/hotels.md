@@ -39,7 +39,8 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
   4. Keep a hotel if its N largest free rooms together fit the guests (A-26).
   5. Its price is the cheapest "qualifying" room (A-504).
   6. Apply the price and rating filters, sort by price or rating, and paginate.
-- **Available rooms** (`GET /api/hotels/:id/rooms/available`, HTL-15, and `GET /api/hotels/:id?checkIn&checkOut`, HTL-02): every free room, cheapest first, with the total for the stay. These are the `roomId`s the guest sends to Member 6's `POST /api/hotel-bookings`.
+- **Available rooms** (`GET /api/hotels/:id/rooms/available`, HTL-15, and `GET /api/hotels/:id?checkIn&checkOut`, HTL-02): the free rooms, cheapest first, with the total for the stay. The endpoint is paginated in the shared envelope (GEN-05) with the stay fields on top; the hotel page still lists every free room (A-504). These are the `roomId`s the guest sends to Member 6's `POST /api/hotel-bookings`.
+- **Hotel list** (`GET /api/hotels`, HTL-01, A-506): every hotel without dates, for the admin screens (pick a hotel for a new moderator, deactivate one) and for browsing. Admins also see deactivated hotels and can filter by `isActive`; everyone else sees active ones only. Filters: `search` (name), `cityId`, `countryCode`; sorted by name by default; paginated with Member 1's `paginate()`.
 - **Itinerary hotels** (`GET /api/itineraries/:id/hotels?group=N`, ITN-25):
   - The owner picks a city group of their itinerary. Groups come from Member 7's `buildCityGroups`, so they are exactly the groups the itinerary page shows.
   - Check-in is the group's first day and check-out the day after its last day. The same search then runs for that city.
@@ -126,3 +127,6 @@ Deactivating first checks that no upcoming night is held or booked, then saves `
 
 **Q16. Which hotel actions are in the audit log, and what if writing the entry fails?**
 Six actions, with the names from A-33: `HOTEL_CREATED` (by the admin, target `HOTEL`, the name in `details`), and, by the hotel moderator, `ROOM_DEACTIVATED`, `ROOM_REACTIVATED`, `ROOM_DELETED`, `ROOM_DATES_BLOCKED` and `ROOM_DATES_UNBLOCKED` (target `ROOM`, with the `hotelId`, and for blocks the `blockId`, dates and number of nights in `details`). Each entry is written with Member 1's `AuditLogService` in the same transaction as the action, like Member 3's flight cancellation. So if the audit write fails, the whole action is rolled back and the API answers 500; nothing changes without a record. Deactivating a room that is already inactive, or reactivating one that is already active, changes nothing, so it writes no entry. A test checks each entry, that refused requests write none, and that a failing audit write rolls the action back.
+
+**Q17. How is `GET /api/hotels` different from hotel search, and who sees deactivated hotels?**
+Search (`/api/hotels/search`) needs dates and guests and only lists hotels with free rooms, so it can't serve the admin screens. `GET /api/hotels` lists hotels without dates, filtered by name, city or country, sorted and paginated with the shared helper. Admins see every hotel and can filter by `isActive`, because they deactivate hotels and assign moderators to them. Everyone else only ever gets active hotels (ACC-15), so `isActive=false` gives them an empty list instead of the hidden hotels (A-506).

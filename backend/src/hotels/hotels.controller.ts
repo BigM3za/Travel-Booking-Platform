@@ -23,17 +23,24 @@ import { ProviderType, Role } from '../common/enums';
 import { ApiPaginatedResponse, ApiStandardErrors } from '../common/swagger/decorators';
 import { ApiImageUpload, ImageUploadInterceptor } from '../uploads/image-upload';
 import { HotelStatusViewDto, RoomStatusQueryDto } from './dto/availability.dto';
-import { CreateHotelDto, HotelDto, SetHotelPoliciesDto, UpdateHotelDto } from './dto/hotel.dto';
+import {
+  CreateHotelDto,
+  HotelDto,
+  HotelListItemDto,
+  HotelListQueryDto,
+  SetHotelPoliciesDto,
+  UpdateHotelDto,
+} from './dto/hotel.dto';
 import { HotelIdParamDto, HotelImageParamsDto } from './dto/params.dto';
 import { HotelReviewsDto, ReviewDto, ReviewListQueryDto } from './dto/review.dto';
 import { RoomDto } from './dto/room.dto';
 import {
   AvailableRoomDto,
-  AvailableRoomsDto,
+  AvailableRoomsPageDto,
+  AvailableRoomsQueryDto,
   HotelDetailsQueryDto,
   HotelSearchQueryDto,
   HotelSearchResultDto,
-  StayDatesQueryDto,
 } from './dto/search.dto';
 import { HotelSearchService } from './hotel-search.service';
 import { HotelsService } from './hotels.service';
@@ -88,6 +95,22 @@ export class HotelsController {
     return this.hotels.create(dto, user);
   }
 
+  @Get()
+  @Public()
+  @ApiOperation({
+    summary: 'HTL-01: List hotels (no dates)',
+    description: [
+      'Every hotel, without dates, for the admin screens (pick a hotel for a new moderator, deactivate one) and for browsing. To find rooms for dates, use GET /api/hotels/search.',
+      'Admins see deactivated hotels too and can filter them with isActive. Everyone else sees active hotels only (ACC-15).',
+      'Filters: search (part of the name, case-insensitive), cityId, countryCode. sort: name (default), starClass, ratingAvg or createdAt, with "-" for descending. Paginated (page, limit).',
+    ].join('\n\n'),
+  })
+  @ApiPaginatedResponse(HotelListItemDto)
+  @ApiStandardErrors(400)
+  list(@Query() query: HotelListQueryDto, @CurrentUser() user?: AuthUser) {
+    return this.hotels.list(query, user);
+  }
+
   // Declared before GET :id so "search" is never read as a hotel id.
   @Get('search')
   @Public()
@@ -132,13 +155,19 @@ export class HotelsController {
   @Public()
   @ApiOperation({
     summary: 'HTL-15: Rooms free for my dates',
-    description:
-      'Every room free for the whole stay, cheapest first, with type, beds, max occupancy, price per night and the total stay price. Pick one or more roomIds for POST /api/hotel-bookings.',
+    description: [
+      'The rooms free for the whole stay, with type, beds, max occupancy, price per night and the total stay price. Pick one or more roomIds for POST /api/hotel-bookings.',
+      'Paginated (GEN-05): the stay fields come first, then items, page, limit, total and totalPages. sort: pricePerNight (default, cheapest first) or -pricePerNight.',
+    ].join('\n\n'),
   })
-  @ApiOkResponse({ type: AvailableRoomsDto })
+  @ApiOkResponse({ type: AvailableRoomsPageDto })
   @ApiStandardErrors(400, 404)
-  availableRooms(@Param() { id }: HotelIdParamDto, @Query() query: StayDatesQueryDto, @CurrentUser() user?: AuthUser) {
-    return this.search.availableRooms(id, query.checkIn, query.checkOut, user);
+  availableRooms(
+    @Param() { id }: HotelIdParamDto,
+    @Query() query: AvailableRoomsQueryDto,
+    @CurrentUser() user?: AuthUser,
+  ) {
+    return this.search.availableRoomsPage(id, query, user);
   }
 
   @Patch(':id')

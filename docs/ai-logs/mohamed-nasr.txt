@@ -163,3 +163,29 @@ I reviewed and applied the changes to complete the remaining Member 4 booking fl
 
 I added unit and e2e coverage, updated assumptions A-37 and A-417, traceability, the module README and explanation, and this log. All 10 flight-booking-related test suites (99 tests), typecheck and build passed. The e2e tests used no Stripe credentials, so they covered refund-record creation and missing-key handling without making a live Stripe request.
 ================================================
+
+================================================
+Date: 2026-11-28
+Student: Mohamed Nasr
+Tool: Codex
+Related Requirement: FLT-12, FLT-22
+
+Prompt:
+Short version, not word for word. I gave Codex the PR 1 requirements for the Milestone 2 frontend booking page (branch feature/FLT-19-hold-countdown): implement /flights/[id]/book as an SSR + client page, load the outbound flight and optionally the return flight by ID, let the user choose a cabin and passenger counts, POST to /api/flight-bookings/hold, show a countdown from expiresAt, resume from ?bookingId= on refresh without creating a second hold, show an expired state with a start-again button, redirect guests to /login?returnTo=... and refuse admin and moderator roles.
+
+How the output was used:
+Codex produced the first version: frontend/app/flights/[id]/book/page.tsx, loading.tsx, error.tsx, and frontend/components/flight-bookings/flight-booking-hold-form.tsx. The files were not committed. I passed them to Claude Code for review before staging.
+================================================
+
+================================================
+Date: 2026-11-28
+Student: Mohamed Nasr
+Tool: Claude Code (claude-sonnet-4-6)
+Related Requirement: FLT-12, FLT-22
+
+Prompt:
+Review the Codex diff against the PR 1 requirement list (hold form, countdown from expiresAt, resume with ?bookingId=, no second hold on refresh, disabled submit while pending, expired state, round-trip params and error states, guest redirect with returnTo, moderator/admin refused). Fix the two known lint problems: unused type Search in page.tsx and setState called synchronously in useEffect in the hold form. Run npm run lint and npm run build in frontend, show the final diff and a short summary. Do not commit.
+
+How the output was used:
+Claude Code found five problems in total, not two: (1) unused type Search on page.tsx line 15; (2) bookingResult?.booking not narrowing the TypeScript union correctly, causing three TS errors on lines 57-59; (3) cityId missing from the FlightDetails airport interface while the page used it in JSX; (4) refreshCountdown() called synchronously in useEffect. It fixed all four locations, confirmed HOLD_EXPIRED as the only relevant backend error code from the service source, and verified the POST body shape matches HoldFlightBookingDto. npm run lint, npm run typecheck and npm run build all passed after the fixes. I reviewed each change before staging.
+================================================

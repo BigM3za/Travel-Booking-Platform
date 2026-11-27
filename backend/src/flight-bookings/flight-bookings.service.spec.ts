@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
-import { Model } from 'mongoose';
-import { BookingStatus } from '../common/enums';
+import { Model, Types } from 'mongoose';
+import { BookingStatus, TripType } from '../common/enums';
 import { FlightBookingsService } from './flight-bookings.service';
 import { FlightBooking, FlightBookingDocument } from './schemas/flight-booking.schema';
 
@@ -63,6 +63,8 @@ describe('FlightBookingsService completion', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
       { notify: jest.fn() } as never,
     );
 
@@ -71,6 +73,34 @@ describe('FlightBookingsService completion', () => {
       { status: BookingStatus.CONFIRMED, lastArrivalAt: { $lte: now } },
       { $set: { status: BookingStatus.COMPLETED, completedAt: now } },
     );
+  });
+});
+
+describe('FlightBookingsService payment and refund details (PAY-03)', () => {
+  it('returns null payment when no attempt exists', async () => {
+    const result = await getBookingDetails(null, null);
+    expect(result.payment).toBeNull();
+    expect(result.refund).toBeNull();
+  });
+
+  it('returns a succeeded payment without Stripe credentials', async () => {
+    const payment = { _id: new Types.ObjectId(), status: 'SUCCEEDED', amount: 360, currency: 'USD', succeededAt: new Date() };
+    const result = await getBookingDetails(payment, null);
+    expect(result.payment).toMatchObject({ id: payment._id.toString(), status: 'SUCCEEDED', amount: 360, currency: 'USD' });
+    expect(result.payment).not.toHaveProperty('clientSecret');
+    expect(result.payment).not.toHaveProperty('stripePaymentIntentId');
+  });
+
+  it('returns a failed payment status', async () => {
+    const payment = { _id: new Types.ObjectId(), status: 'FAILED', amount: 360, currency: 'USD' };
+    const result = await getBookingDetails(payment, null);
+    expect(result.payment).toMatchObject({ id: payment._id.toString(), status: 'FAILED', amount: 360, currency: 'USD', succeededAt: null });
+  });
+
+  it('returns the latest refund status and failure message', async () => {
+    const refund = { _id: new Types.ObjectId(), status: 'FAILED', amount: 180, refundPercent: 50, failureMessage: 'Refund failed.' };
+    const result = await getBookingDetails(null, refund);
+    expect(result.refund).toMatchObject({ id: refund._id.toString(), status: 'FAILED', amount: 180, refundPercent: 50, failureMessage: 'Refund failed.' });
   });
 });
 
@@ -149,8 +179,40 @@ function makeService(): FlightBookingsService {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
+    {} as never,
     { notify: jest.fn() } as never,
   );
+}
+
+async function getBookingDetails(payment: Record<string, unknown> | null, refund: Record<string, unknown> | null) {
+  const bookingId = new Types.ObjectId();
+  const booking = {
+    _id: bookingId,
+    userId: new Types.ObjectId(),
+    status: BookingStatus.PENDING_PAYMENT,
+    tripType: TripType.ONE_WAY,
+    segments: [{
+      flightId: new Types.ObjectId(), cabinId: new Types.ObjectId(), direction: 'OUTBOUND',
+      flightNumber: 'SPX101', departureAirport: 'CAI', arrivalAirport: 'DXB',
+      departureAt: new Date('2026-12-12T06:00:00Z'), arrivalAt: new Date('2026-12-12T09:30:00Z'), cabinClass: 'ECONOMY',
+    }],
+    passengerCounts: { adults: 1, children: 0, infants: 0 }, passengers: [],
+    expiresAt: new Date('2026-12-01T00:00:00Z'), firstDepartureAt: new Date('2026-12-12T06:00:00Z'),
+    pricing: { currency: 'USD', total: 360, fareTotal: 360, baggageTotal: 0 },
+  };
+  const query = <T>(value: T) => {
+    const chain = { select: () => chain, sort: () => chain, lean: () => chain, exec: async () => value };
+    return chain;
+  };
+  const service = new FlightBookingsService(
+    { findOne: jest.fn(() => query(booking)) } as never,
+    { findOne: jest.fn(() => query(payment)) } as never,
+    { findOne: jest.fn(() => query(refund)) } as never,
+    {} as never, {} as never, {} as never, {} as never, {} as never, {} as never,
+  );
+  (service as unknown as { getAirportTimezones: jest.Mock }).getAirportTimezones = jest.fn().mockResolvedValue(new Map());
+  return service.getForUser(booking.userId.toString(), bookingId.toString());
 }
 
 function capture(action: () => void): unknown {

@@ -21,7 +21,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { ListQueryDto } from '../../common/dto/list-query.dto';
-import { BookingStatus, CabinClass, PassengerType, TripType } from '../../common/enums';
+import { BookingStatus, CabinClass, PassengerType, PaymentStatus, RefundStatus, TripType } from '../../common/enums';
 
 export class FlightBookingSegmentRequestDto {
   @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
@@ -388,4 +388,44 @@ export class FlightBookingDetailDto extends FlightBookingListItemDto {
 
   @ApiProperty()
   pricing: FlightPricingResponseDto;
+
+  @ApiProperty({ type: () => FlightBookingPaymentStatusDto, nullable: true })
+  payment: FlightBookingPaymentStatusDto | null;
+
+  @ApiProperty({ type: () => FlightBookingRefundStatusDto, nullable: true })
+  refund: FlightBookingRefundStatusDto | null;
+}
+
+export class FlightBookingPaymentStatusDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  id: string;
+
+  @ApiProperty({ enum: Object.values(PaymentStatus) })
+  status: string;
+
+  @ApiProperty({ example: 420 })
+  amount: number;
+
+  @ApiProperty({ example: 'USD' })
+  currency: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  succeededAt?: Date | null;
+}
+
+export class FlightBookingRefundStatusDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  id: string;
+
+  @ApiProperty({ enum: Object.values(RefundStatus) })
+  status: string;
+
+  @ApiProperty({ example: 210 })
+  amount: number;
+
+  @ApiProperty({ example: 50 })
+  refundPercent: number;
+
+  @ApiPropertyOptional()
+  failureMessage?: string;
 }

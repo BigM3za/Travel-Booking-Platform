@@ -8,20 +8,23 @@ import { PageContainer, PageHeader } from '@/components/layout/page';
 import { serverFetch } from '@/lib/api/server-fetch';
 import { ApiError } from '@/lib/api/errors';
 import { requireUser } from '@/lib/auth/current-user';
-import { FlightBookingHoldForm, type FlightDetails } from '@/components/flight-bookings/flight-booking-hold-form';
+import { FlightBookingHoldForm } from '@/components/flight-bookings/flight-booking-hold-form';
 import { FlightPassengerForm } from '@/components/flight-bookings/flight-passenger-form';
 import { FlightBookingSummary } from '@/components/flight-bookings/flight-booking-summary';
 import {
   bookingDetailsHref,
+  chooseCabinByClass,
+  findCabinById,
   getBookingStep,
+  toCabinOptions,
   type BookingDetail,
   type BookingLeg,
   type BookingSegmentDetail,
+  type FlightCabin as Cabin,
+  type FlightDetails,
 } from '@/components/flight-bookings/booking-utils';
 
 export const metadata: Metadata = { title: 'Book a flight' };
-
-type Cabin = FlightDetails['cabins'][number];
 
 export default async function FlightBookingPage({
   params,
@@ -54,7 +57,7 @@ export default async function FlightBookingPage({
   if (booking) {
     // A saved booking drives the page: ?bookingId= alone is enough to resume, round trips included.
     const outboundSegment = segmentFor(booking, 'OUTBOUND');
-    if (!outboundSegment || outboundSegment.flightId !== outbound._id) {
+    if (!outboundSegment || outboundSegment.flightId !== outbound.id) {
       return <BookingError message="This booking does not match the outbound flight in the address. Open the booking from your booking page." />;
     }
     return <BookingStepPage booking={booking} outbound={outbound} outboundSegment={outboundSegment} />;
@@ -66,11 +69,11 @@ export default async function FlightBookingPage({
     return <BookingError message={`The selected return flight could not be loaded: ${returnResultData.error}`} />;
   }
 
-  const outboundCabin = chooseCabin(outbound, first(query.cabinClass));
+  const outboundCabin = chooseCabinByClass(outbound, first(query.cabinClass));
   if (!outboundCabin) return <BookingError message="The selected cabin is not available on this flight. Return to search and choose another cabin." />;
 
   const returnFlight = returnResultData?.flight;
-  const returnCabin = returnFlight ? returnFlight.cabins.find((cabin) => cabin._id === queryReturnCabinId) : undefined;
+  const returnCabin = findCabinById(returnFlight, queryReturnCabinId);
   if (returnFlight && !returnCabin) {
     return <BookingError message="The selected return cabin does not belong to that return flight. Return to search and choose the return option again." />;
   }
@@ -78,8 +81,8 @@ export default async function FlightBookingPage({
   const adults = positiveInteger(first(query.adults), 1);
   const children = nonNegativeInteger(first(query.children), 0);
   const infants = nonNegativeInteger(first(query.infants), 0);
-  const cabinOptions = outbound.cabins.map(toCabinChoice);
-  const returnCabinOptions = returnFlight?.cabins.map(toCabinChoice) ?? [];
+  const cabinOptions = toCabinOptions(outbound);
+  const returnCabinOptions = toCabinOptions(returnFlight);
   const total = outboundCabin.price + (returnCabin?.price ?? 0);
 
   return (
@@ -99,10 +102,10 @@ export default async function FlightBookingPage({
         <FlightBookingHoldForm
           outbound={outbound}
           outboundCabins={cabinOptions}
-          initialOutboundCabinId={outboundCabin._id}
+          initialOutboundCabinId={outboundCabin.id}
           returnFlight={returnFlight}
           returnCabins={returnCabinOptions}
-          initialReturnCabinId={returnCabin?._id}
+          initialReturnCabinId={returnCabin?.id}
           initialCounts={{ adults, children, infants }}
           initialBookingError={initialBookingError}
         />
@@ -126,8 +129,8 @@ async function BookingStepPage({
   const returnResult = returnSegment ? await readFlight(returnSegment.flightId) : null;
   const returnFlight = returnResult && 'flight' in returnResult ? returnResult.flight : undefined;
 
-  const outboundCabin = outbound.cabins.find((cabin) => cabin.cabinClass === outboundSegment.cabinClass);
-  const returnCabin = returnSegment ? returnFlight?.cabins.find((cabin) => cabin.cabinClass === returnSegment.cabinClass) : undefined;
+  const outboundCabin = chooseCabinByClass(outbound, outboundSegment.cabinClass);
+  const returnCabin = returnSegment && returnFlight ? chooseCabinByClass(returnFlight, returnSegment.cabinClass) : undefined;
   const legs: BookingLeg[] = [
     toLeg(outboundSegment, outbound, outboundCabin),
     ...(returnSegment ? [toLeg(returnSegment, returnFlight, returnCabin)] : []),
@@ -159,7 +162,7 @@ async function BookingStepPage({
               <CardTitle>Hold expired</CardTitle>
               <Alert tone="warning" className="mt-3">The seat hold time has ended. These seats are no longer reserved for you.</Alert>
               <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-                <ButtonLink href={holdAgainHref(booking, outbound._id, returnFlight, returnCabin)}>Hold seats again</ButtonLink>
+                <ButtonLink href={holdAgainHref(booking, outbound.id, returnFlight, returnCabin)}>Hold seats again</ButtonLink>
                 <ButtonLink href="/flights" variant="secondary">Search flights</ButtonLink>
               </div>
             </Card>
@@ -238,10 +241,6 @@ function toLeg(segment: BookingSegmentDetail, flight: FlightDetails | undefined,
   };
 }
 
-function toCabinChoice(cabin: Cabin) {
-  return { id: cabin._id, cabinClass: cabin.cabinClass, price: cabin.price, seatsRemaining: cabin.seatsRemaining };
-}
-
 /** Back to the hold step with the same flights, cabins and traveller counts (flight search if unknown). */
 function holdAgainHref(booking: BookingDetail, outboundId: string, returnFlight: FlightDetails | undefined, returnCabin: Cabin | undefined): string {
   const search = new URLSearchParams({
@@ -252,8 +251,8 @@ function holdAgainHref(booking: BookingDetail, outboundId: string, returnFlight:
   });
   if (segmentFor(booking, 'RETURN')) {
     if (!returnFlight || !returnCabin) return '/flights';
-    search.set('returnFlightId', returnFlight._id);
-    search.set('returnCabinId', returnCabin._id);
+    search.set('returnFlightId', returnFlight.id);
+    search.set('returnCabinId', returnCabin.id);
   }
   return `/flights/${encodeURIComponent(outboundId)}/book?${search.toString()}`;
 }
@@ -283,10 +282,6 @@ function apiMessage(error: unknown): string {
 function readFlightId(id: string, label: string): { id: string } | { error: string } {
   if (/^[a-f\d]{24}$/i.test(id)) return { id };
   return { error: `${label} ID is invalid. Return to search and choose the flight again.` };
-}
-
-function chooseCabin(flight: FlightDetails, cabinClass: string | undefined) {
-  return cabinClass ? flight.cabins.find((cabin) => cabin.cabinClass === cabinClass) : flight.cabins[0];
 }
 
 function first(value: string | string[] | undefined): string | undefined {

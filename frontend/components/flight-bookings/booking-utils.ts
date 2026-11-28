@@ -16,6 +16,81 @@ export function bookingDetailsHref(bookingId: string): string {
   return `/bookings/flights/${encodeURIComponent(bookingId)}`;
 }
 
+/**
+ * GET /api/flights/:id as the page receives it. The backend sends `_id`, but every API helper passes the
+ * body through normalizeIds (lib/api/normalize.ts), so the flight, its airline and each cabin arrive with a
+ * string `id` and no `_id`.
+ */
+export interface FlightCabin {
+  id: string;
+  cabinClass: string;
+  price: number;
+  seatsRemaining: number;
+  baggage: { freeBags: number; maxBagKg: number };
+}
+
+export interface FlightAirport {
+  code: string;
+  name: string;
+  cityId: string;
+  timezone: string;
+}
+
+export interface FlightDetails {
+  id: string;
+  flightNumber: string;
+  bookable: boolean;
+  airline?: { id: string; name: string; code: string };
+  departure: { airport: FlightAirport; at: string; local: string };
+  arrival: { airport: FlightAirport; at: string; local: string };
+  cabins: FlightCabin[];
+}
+
+/** One choice in the hold form's cabin dropdown; `id` is the cabinId sent to POST /flight-bookings/hold. */
+export interface CabinOption {
+  id: string;
+  cabinClass: string;
+  price: number;
+  seatsRemaining: number;
+}
+
+export function toCabinOptions(flight: Pick<FlightDetails, 'cabins'> | null | undefined): CabinOption[] {
+  return (flight?.cabins ?? []).map((cabin) => ({
+    id: cabin.id,
+    cabinClass: cabin.cabinClass,
+    price: cabin.price,
+    seatsRemaining: cabin.seatsRemaining,
+  }));
+}
+
+/** The cabin asked for in the search (`?cabinClass=`), or the first one when none was asked for. */
+export function chooseCabinByClass(flight: Pick<FlightDetails, 'cabins'>, cabinClass: string | undefined): FlightCabin | undefined {
+  return cabinClass ? flight.cabins.find((cabin) => cabin.cabinClass === cabinClass) : flight.cabins[0];
+}
+
+export function findCabinById(flight: Pick<FlightDetails, 'cabins'> | null | undefined, cabinId: string | undefined): FlightCabin | undefined {
+  return cabinId ? flight?.cabins.find((cabin) => cabin.id === cabinId) : undefined;
+}
+
+/** The POST /api/flight-bookings/hold body (HoldFlightBookingDto): ids come from the normalised `id` fields. */
+export function buildHoldBody(input: {
+  outbound: Pick<FlightDetails, 'id'>;
+  outboundCabinId: string;
+  returnFlight?: Pick<FlightDetails, 'id'> | null;
+  returnCabinId?: string;
+  counts: { adults: number; children: number; infants: number };
+}) {
+  const { outbound, outboundCabinId, returnFlight, returnCabinId, counts } = input;
+  return {
+    tripType: returnFlight ? ('ROUND_TRIP' as const) : ('ONE_WAY' as const),
+    segments: [
+      { flightId: outbound.id, cabinId: outboundCabinId },
+      ...(returnFlight ? [{ flightId: returnFlight.id, cabinId: returnCabinId ?? '' }] : []),
+    ],
+    passengerCounts: { adults: counts.adults, children: counts.children, infants: counts.infants },
+  };
+}
+
 export type BookingStatus = 'PENDING_PAYMENT' | 'CONFIRMED' | 'COMPLETED' | 'EXPIRED' | 'CANCELLED';
 export type PassengerType = 'ADULT' | 'CHILD' | 'INFANT';
 

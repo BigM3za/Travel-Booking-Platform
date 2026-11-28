@@ -10,18 +10,8 @@ import { FormError, FormField, errorAt, useApiForm } from '@/components/ui/form'
 import { Input, Select } from '@/components/ui/input';
 import { apiClient, ApiError } from '@/lib/api/api-client';
 import { formatMoney } from '@/lib/format/money';
-import { formatCountdown, formatExpiryUtc, secondsUntil } from './booking-utils';
+import { buildHoldBody, formatCountdown, formatExpiryUtc, secondsUntil, type CabinOption, type FlightDetails } from './booking-utils';
 
-export interface FlightDetails {
-  _id: string;
-  flightNumber: string;
-  bookable: boolean;
-  departure: { airport: { code: string; name: string; cityId: string; timezone: string }; at: string; local: string };
-  arrival: { airport: { code: string; name: string; cityId: string; timezone: string }; at: string; local: string };
-  cabins: Array<{ _id: string; cabinClass: string; price: number; seatsRemaining: number; baggage: { freeBags: number; maxBagKg: number } }>;
-}
-
-interface CabinChoice { id: string; cabinClass: string; price: number; seatsRemaining: number }
 interface PassengerCounts { adults: number; children: number; infants: number }
 interface HoldSegment { direction: 'OUTBOUND' | 'RETURN'; flightId: string; cabinId: string; flightNumber: string }
 /** POST /api/flight-bookings/hold response (FlightBookingHoldResponseDto), the fields this form uses. */
@@ -64,10 +54,10 @@ export function FlightBookingHoldForm({
   initialBookingError,
 }: {
   outbound: FlightDetails;
-  outboundCabins: CabinChoice[];
+  outboundCabins: CabinOption[];
   initialOutboundCabinId: string;
   returnFlight?: FlightDetails;
-  returnCabins: CabinChoice[];
+  returnCabins: CabinOption[];
   initialReturnCabinId?: string;
   initialCounts: PassengerCounts;
   /** The page had a ?bookingId= but could not load it (not a 404): never create a second hold. */
@@ -103,14 +93,13 @@ export function FlightBookingHoldForm({
       let result: HoldBookingSummary;
       try {
         result = await apiClient.post<HoldBookingSummary>('/flight-bookings/hold', {
-          body: {
-            tripType: hasReturn ? 'ROUND_TRIP' : 'ONE_WAY',
-            segments: [
-              { flightId: outbound._id, cabinId: values.outboundCabinId },
-              ...(returnFlight ? [{ flightId: returnFlight._id, cabinId: values.returnCabinId }] : []),
-            ],
-            passengerCounts: { adults: values.adults, children: values.children, infants: values.infants },
-          },
+          body: buildHoldBody({
+            outbound,
+            outboundCabinId: values.outboundCabinId,
+            returnFlight,
+            returnCabinId: values.returnCabinId,
+            counts: { adults: values.adults, children: values.children, infants: values.infants },
+          }),
         });
       } catch (error) {
         if (error instanceof ApiError && ['HOLD_EXPIRED', 'BOOKING_HOLD_EXPIRED'].includes(error.code)) {

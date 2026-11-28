@@ -41,6 +41,16 @@ Every owner updates their own rows when they open a PR.
 | ACC-17 | Mandatory | GET /api/admin/bookings | Member 2 | Read-only list of all flight and hotel bookings (reference, user, provider, dates, amount, status). Filter by type, status and date range. Paginated. | Done |
 | ACC-18 | Mandatory | None (seed script) | Member 1 (confirmed) | Admin accounts exist only through seeding. There is no admin self-registration path. | Done (seed creates the 2 admins; register and moderator creation reject `role: ADMIN` with 400, e2e test/e2e/accounts.e2e-spec.ts) |
 
+### Member 2 frontend coverage
+
+| Requirement | UI and verification |
+| --- | --- |
+| ACC-01, ACC-04, ACC-05, ACC-10 | Registration consent, sign-in errors, role destination and return URL. Browser workflow in `frontend/e2e/accounts-auth.spec.ts`. |
+| ACC-06, ACC-19 | Root-scoped cookies support private SSR. The shared header and auth provider handle logout and expiry. Token and account API tests cover the cookie lifecycle. |
+| ACC-07a, ACC-08, ACC-09, ACC-12 | Temporary and voluntary password changes, own profile and confirmed self-deactivation. Profile and moderator browser workflows cover editing and forced change. |
+| ACC-13, ACC-14, ACC-15, ACC-16 | Admin directory, account status, password reset, provider status and moderator assignment. Browser coverage in `frontend/e2e/accounts-admin.spec.ts`. Airline directory browsing depends on Member 3's list endpoint. Admins can use the existing airline detail endpoint by ID. |
+| ACC-17, GEN-07 | Filtered, paginated server views of bookings and audit records, restricted to administrators. |
+
 ## Flights
 
 | ID | Mandatory/optional | Endpoint(s) | Owner | Acceptance criteria summary | Status |

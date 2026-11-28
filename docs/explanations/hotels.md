@@ -8,6 +8,7 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 | 2. Rooms availability | HTL-04, HTL-05 (availability), HTL-06, HTL-08 | Done |
 | 3. Hotel search | HTL-11, HTL-12, HTL-15, HTL-02 (available rooms), ITN-25 | Done |
 | 4. Reviews | HTL-23, HTL-24, review moderation (GEN-10) | Done |
+| 5. Search and hotel pages (Milestone 2 frontend) | HTL-11, HTL-12 (`/hotels`), HTL-02, HTL-15, HTL-24 (`/hotels/[id]`), ITN-25 (embeddable search for Member 7) | In review |
 
 ## How it works
 - **Hotels** (`hotels.controller.ts`, `hotels.service.ts`):
@@ -130,3 +131,46 @@ Six actions, with the names from A-33: `HOTEL_CREATED` (by the admin, target `HO
 
 **Q17. How is `GET /api/hotels` different from hotel search, and who sees deactivated hotels?**
 Search (`/api/hotels/search`) needs dates and guests and only lists hotels with free rooms, so it can't serve the admin screens. `GET /api/hotels` lists hotels without dates, filtered by name, city or country, sorted and paginated with the shared helper. Admins see every hotel and can filter by `isActive`, because they deactivate hotels and assign moderators to them. Everyone else only ever gets active hotels (ACC-15), so `isActive=false` gives them an empty list instead of the hidden hotels (A-506).
+
+## Frontend (Milestone 2)
+Code: `frontend/app/hotels/`, `frontend/components/hotels/`. Tests: `frontend/tests/unit/hotels-search-params.test.ts`.
+
+### How the pages work
+- **`/hotels` (SSR, HTL-11, HTL-12).** The whole search is in the URL, with the backend's own names (A-66): `/hotels?cityId=cairo&checkIn=2030-06-10&checkOut=2030-06-13&guests=2&rooms=1&minRating=4&sort=-rating&page=2`.
+  - The server reads the URL (`readHotelSearch`), calls `GET /api/hotels/search` and renders the results. Without a destination (a country, optionally a city) and both dates it shows the form and a prompt instead, without calling the backend: HTL-11 searches "by city or country", and the backend refuses a search with neither.
+  - The search card (`HotelSearchForm`) is the only part that runs in the browser. It checks what the backend checks (a country, dates, rooms ≤ guests, min ≤ max price), then opens the new URL. The server renders that URL again.
+  - A search the backend refuses (400, e.g. a past check-in) is shown next to the form with the backend's message, and each field error the backend names appears under its field (GEN-02). Anything else (backend down) goes to the error page with "Try again".
+  - No results with a price or rating filter offers a link that removes those filters.
+- **`/hotels/[id]` (SSR, HTL-02, HTL-15, HTL-24).** Profile, photos, stars, address, amenities, check-in/out times, the cancellation tiers as sentences, the average rating and the reviews, 5 per page, newest first.
+  - With `?checkIn=&checkOut=&guests=` in the URL it also lists the rooms free for that stay. The stay form changes the URL, so the server lists the rooms again.
+  - The visitor ticks one or more free rooms. The page adds up the total and how many people they sleep, warns if that is less than the guests, and the "Book" link opens Member 6's `/hotels/[id]/book` with the picked rooms (A-507).
+  - Without dates it lists the hotel's rooms with their price per night and asks for dates.
+  - A stay the backend refuses (a past check-in) still shows the hotel, with the backend's message in the rooms section.
+- **For Member 7 (ITN-25).** `HotelSearchForm` with `variant="filters"`, `pathname` and `keep` (e.g. `{ group: '2' }`) gives the guests, rooms, price, rating and sort controls without destination and dates. `hotelFilterQuery(readHotelSearch(params))` is the query for `GET /api/itineraries/:id/hotels`, and `HotelResults` renders its answer, with the group's stay passed on to the hotel page.
+
+### Key decisions
+1. **SSR for both pages.** Free rooms change with every booking, so the results can't be cached (no Static or ISR). Rendering on the server gives fresh results, a shareable link, pages that work without JavaScript, and real content for search engines.
+2. **`publicFetch` for search, `serverFetch` for the hotel page.** Search results are the same for everyone, so they are fetched without the visitor's cookies. The hotel page depends on who asks: a deactivated hotel is visible only to admins and its moderator (A-500), and a hidden review only to its author. It therefore forwards the login cookies.
+3. **One request for the hotel per render.** `generateMetadata` (title and description) and the page both need the hotel, so the fetch is wrapped in React `cache()`.
+4. **Bad URLs never break the page.** Malformed values (`guests=0`, `page=abc`, `sort=name`) are dropped and the defaults used. An id that isn't a MongoDB id is a 404 without calling the backend. The backend still checks everything that is sent.
+5. **City and country names** come from the reference lists, cached for an hour with `publicFetch(..., { revalidate: 3600 })`, because they never change while the app runs. If the lookup fails, the page shows the code.
+6. **Plain `<img>` for photos**, like Member 1's upload component: uploaded photos are served as they are through the `/uploads` rewrite. `next/image` would need the backend's host configured.
+
+### Likely TA questions (frontend)
+**Q18. Why is the search state in the URL and not in React state?**
+The work plan requires it ("results are shareable and server-rendered"). The URL is the state: the server can render exactly that search, Back and Forward work, a link can be shared or bookmarked, and a refresh shows the same results. The form only builds the next URL, and a new search always starts at page 1.
+
+**Q19. Why is `/hotels` SSR and not ISR or Static?**
+The answer depends on live availability, which changes with every booking, block and expired hold. A cached page could show a hotel that has no free room anymore. SSR is also needed because every URL (destination, dates, filters, page) is a different result.
+
+**Q20. What if the URL has both `cityId` and `countryCode`, or a city but no country?**
+The backend refuses both (400 `ONE_LOCATION_ONLY`), so the page sends only the city, as the home page does (A-66). A home-page link has a city but no country, so the form looks the country up from the city list to show both pickers filled in.
+
+**Q21. How does a visitor book several rooms from the hotel page?**
+They tick the rooms they want from the list of rooms free for their dates (HTL-15). The page shows the total and how many people the rooms sleep, and "Book" opens Member 6's booking page with `roomIds=a,b`, the dates and the guests (A-507). That page assigns the guests per room and holds the rooms. The backend checks the rooms are free, active and big enough again, so a changed URL can't book anything wrong.
+
+**Q22. Does the frontend decide who can see a deactivated hotel or a hidden review?**
+No. The hotel page forwards the visitor's login cookies, and the backend decides (A-500, review moderation). The page only shows a notice when the backend returns a deactivated hotel (admins and its moderator) or a hidden review (its author). The frontend checks are convenience only.
+
+**Q23. What does the visitor see while a search runs, or when it fails?**
+`loading.tsx` shows a skeleton while the server renders. A search the backend refuses shows its message next to the form, and its field errors under the right fields, so the visitor can fix it. A backend that is down shows the shared error page with "Try again". An empty search says why and offers to remove the filters.

@@ -13,9 +13,16 @@ import { AccountDto, ChangePasswordDto, LoginDto, MessageDto, RegisterDto } from
 import { ACCESS_SECONDS } from './token.service';
 
 export function cookieOptions(config: ConfigService): CookieOptions {
-  return { httpOnly: true, sameSite: 'lax', secure: config.get('NODE_ENV') === 'production', path: '/api' };
+  return { httpOnly: true, sameSite: 'lax', secure: config.get('NODE_ENV') === 'production', path: '/' };
+}
+// Expire the Milestone 1 cookies so their more specific path cannot shadow a new session.
+function clearLegacyCookies(res: Response, config: ConfigService) {
+  const options = { ...cookieOptions(config), path: '/api' };
+  res.clearCookie(ACCESS_TOKEN_COOKIE, options);
+  res.clearCookie(REFRESH_TOKEN_COOKIE, options);
 }
 export function clearAuthCookies(res: Response, config: ConfigService) {
+  clearLegacyCookies(res, config);
   res.clearCookie(ACCESS_TOKEN_COOKIE, cookieOptions(config));
   res.clearCookie(REFRESH_TOKEN_COOKIE, cookieOptions(config));
 }
@@ -50,6 +57,7 @@ export class AuthController {
   @ApiStandardErrors(423)
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const result = await this.auth.login(dto, req.get('user-agent'));
+    if (req.cookies?.[ACCESS_TOKEN_COOKIE] || req.cookies?.[REFRESH_TOKEN_COOKIE]) clearLegacyCookies(res, this.config);
     this.setCookies(res, result);
     return result.account;
   }
@@ -61,6 +69,7 @@ export class AuthController {
   @ApiOkResponse({ type: AccountDto })
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const result = await this.auth.refresh(req.cookies?.[REFRESH_TOKEN_COOKIE]);
+    clearLegacyCookies(res, this.config);
     this.setCookies(res, result);
     return result.account;
   }

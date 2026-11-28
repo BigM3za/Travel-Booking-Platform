@@ -78,3 +78,7 @@ Node **26** was installed in a temporary runtime because the machine's default N
 6. **How are moderators restricted?** Their database account contains one matching provider assignment. The role guard and provider-assignment guard/helper enforce both role and exact provider identity.
 7. **Why combine bookings before paginating?** Paginating each type independently produces incorrect ordering, totals and page sizes. `$unionWith` normalizes both types, then `$facet` computes the combined page and count.
 8. **What happens if audit writing fails after suspension?** The transaction aborts, including status change, session revocations and notifications. A regression test verifies this behaviour.
+
+## Milestone 2 session cookies (ACC-19)
+
+A browser selects cookies by the requested path before Next.js renders a page. Login and refresh use `Path=/` so private pages can forward the session to `GET /api/auth/me`. The browser still prevents JavaScript from reading either cookie. Rotation clears the old `/api` copies, and sign-out clears both paths.

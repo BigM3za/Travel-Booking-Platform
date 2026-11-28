@@ -44,7 +44,7 @@ describe('ACC-19 JWT profile and cookies', () => {
       httpOnly: true,
       sameSite: 'lax',
       secure: true,
-      path: '/api',
+      path: '/',
     });
     expect(cookieOptions(config({ NODE_ENV: 'development' })).secure).toBe(false);
   });

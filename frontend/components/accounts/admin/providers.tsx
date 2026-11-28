@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { TabLinks } from '@/components/ui/tab-links';
 import { firstParam, type SearchParams } from '@/lib/api/pagination';
 import { serverFetch } from '@/lib/api/server-fetch';
 import { isApiError } from '@/lib/api/errors';
@@ -12,13 +12,17 @@ export function providerKind(params: SearchParams): ProviderKind {
 }
 
 export function ProviderTabs({ kind, pathname }: { kind: ProviderKind; pathname: string }) {
-  return <nav aria-label="Provider type" className="mb-5 flex gap-4">
-    {(['hotel', 'airline'] as const).map((type) =>
-      <Link key={type} href={`${pathname}?type=${type}`} aria-current={type === kind ? 'page' : undefined}
-        className={type === kind ? 'border-b-2 border-primary font-semibold' : 'text-primary underline'}>
-        {type === 'hotel' ? 'Hotels' : 'Airlines'}
-      </Link>)}
-  </nav>;
+  return (
+    <TabLinks
+      label="Provider type"
+      className="mb-5"
+      items={(['hotel', 'airline'] as const).map((type) => ({
+        href: `${pathname}?type=${type}`,
+        label: type === 'hotel' ? 'Hotels' : 'Airlines',
+        active: type === kind,
+      }))}
+    />
+  );
 }
 
 export async function loadProviders(kind: ProviderKind, page: number) {

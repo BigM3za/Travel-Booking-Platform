@@ -1,10 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
-test('an admin creates a hotel moderator and the moderator must replace their temporary password', async ({ page }) => {
+test('an admin creates a hotel moderator and the moderator must replace their temporary password', async ({
+  page,
+}) => {
   const email = `moderator-${randomUUID()}@example.test`;
   const password = 'Temporary123!';
-  expect((await page.request.post('/api/auth/login', { data: { email: 'admin1@travel.test', password: process.env.E2E_SEED_PASSWORD ?? 'Travel2026!' } })).ok()).toBeTruthy();
+  expect(
+    (
+      await page.request.post('/api/auth/login', {
+        data: { email: 'admin1@travel.test', password: process.env.E2E_SEED_PASSWORD ?? 'Travel2026!' },
+      })
+    ).ok(),
+  ).toBeTruthy();
   await page.goto('/admin/moderators/new');
   await page.getByLabel('Assigned hotel').selectOption({ index: 1 });
   await page.getByLabel('Full name').fill('Hotel Moderator');

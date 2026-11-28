@@ -1,0 +1,20 @@
+import { ModeratorForm } from '@/components/accounts/admin/moderator-form';
+import { loadProviders, providerKind, ProviderTabs } from '@/components/accounts/admin/providers';
+import { PageContainer, PageHeader } from '@/components/layout/page';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/states';
+import { ErrorState } from '@/components/ui/error-state';
+import { requireRole } from '@/lib/auth/current-user';
+
+export default async function NewModerator({ searchParams }: PageProps<'/admin/moderators/new'>) {
+  await requireRole('ADMIN');
+  const kind = providerKind(await searchParams);
+  const { data, message } = await loadProviders(kind, 1);
+  return <PageContainer width="narrow">
+    <PageHeader title="Create a moderator" description="Choose the type of provider this moderator will manage." />
+    <ProviderTabs kind={kind} pathname="/admin/moderators/new" />
+    {message && <ErrorState title={`Could not load ${kind}s`} message={message} />}
+    {data && (data.items.length ? <Card><ModeratorForm key={kind} kind={kind} firstPage={data} /></Card> :
+      <EmptyState title={`No ${kind}s available`} description="Create a provider before assigning a moderator." />)}
+  </PageContainer>;
+}

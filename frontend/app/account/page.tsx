@@ -9,8 +9,12 @@ export default async function ProfilePage() {
   return (
     <PageContainer width="narrow">
       <PageHeader title="My profile" description={account.email} />
-      <Card><ProfileForm account={account} /></Card>
-      <Link className="mt-6 inline-block text-primary underline" href="/account/password">Change password</Link>
+      <Card>
+        <ProfileForm account={account} />
+      </Card>
+      <Link className="mt-6 inline-block text-primary underline" href="/account/password">
+        Change password
+      </Link>
     </PageContainer>
   );
 }

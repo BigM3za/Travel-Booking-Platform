@@ -4,7 +4,13 @@ import { randomUUID } from 'node:crypto';
 test('profile changes persist and a password change ends the session', async ({ page }) => {
   const email = `profile-${randomUUID()}@example.test`;
   const password = 'Traveller123!';
-  expect((await page.request.post('/api/auth/register', { data: { name: 'Test Traveller', email, password, acceptTerms: true } })).ok()).toBeTruthy();
+  expect(
+    (
+      await page.request.post('/api/auth/register', {
+        data: { name: 'Test Traveller', email, password, acceptTerms: true },
+      })
+    ).ok(),
+  ).toBeTruthy();
   expect((await page.request.post('/api/auth/login', { data: { email, password } })).ok()).toBeTruthy();
   await page.goto('/account');
   await page.getByLabel('Full name').fill('Updated Traveller');

@@ -135,7 +135,7 @@ describe('Member 2: accounts, sessions, guards and administration', () => {
     for (const c of result.cookies) {
       expect(c).toContain('HttpOnly');
       expect(c).toContain('SameSite=Lax');
-      expect(c).toContain('Path=/api');
+      expect(c.split('; ')).toContain('Path=/');
     }
     const session = await sessions().findOne({ userId: user._id });
     expect(session?.refreshTokenHash).toMatch(/^[0-9a-f]{64}$/);
@@ -186,13 +186,22 @@ describe('Member 2: accounts, sessions, guards and administration', () => {
       IDLE_MS - 10_000,
     );
     const refreshed = await api().post('/api/auth/refresh').set('Cookie', first.cookies).expect(200);
-    const rotated = refreshed.headers['set-cookie'] as unknown as string[];
+    const rotation = refreshed.headers['set-cookie'] as unknown as string[];
+    const rotated = rotation.filter((c) => c.split('; ').includes('Path=/'));
+    expect(rotated).toHaveLength(2);
+    const legacy = rotation.filter((c) => c.split('; ').includes('Path=/api'));
+    expect(legacy).toHaveLength(2);
+    for (const c of legacy) expect(c).toMatch(/^[^=]+=;.*Expires=Thu, 01 Jan 1970/i);
     await api().post('/api/auth/refresh').set('Cookie', first.cookies).expect(401);
     const logout = await api()
       .post('/api/auth/logout')
       .set('Cookie', [cookie(rotated, 'refresh_token')])
       .expect(200);
-    expect(logout.headers['set-cookie']).toHaveLength(2);
+    const cleared = logout.headers['set-cookie'] as unknown as string[];
+    for (const path of ['Path=/', 'Path=/api']) {
+      const atPath = cleared.filter((c) => c.split('; ').includes(path));
+      expect(atPath.map((c) => c.split(';')[0]).sort()).toEqual(['access_token=', 'refresh_token=']);
+    }
     await api().get('/api/auth/me').set('Cookie', rotated).expect(401);
     await api().post('/api/auth/refresh').set('Cookie', rotated).expect(401);
   });
@@ -204,7 +213,8 @@ describe('Member 2: accounts, sessions, guards and administration', () => {
       api().post('/api/auth/refresh').set('Cookie', first.cookies),
     ]);
     expect(responses.map((r) => r.status).sort()).toEqual([200, 401]);
-    const valid = responses.find((r) => r.status === 200)!.headers['set-cookie'];
+    const valid = (responses.find((r) => r.status === 200)!.headers['set-cookie'] as unknown as string[])
+      .filter((c) => c.split('; ').includes('Path=/'));
     await sessions().updateOne({ userId: user._id }, { $set: { expiresAt: new Date(Date.now() - 1) } });
     await api().get('/api/auth/me').set('Cookie', valid).expect(401);
     await api().post('/api/auth/refresh').set('Cookie', valid).expect(401);

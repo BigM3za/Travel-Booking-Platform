@@ -1,4 +1,15 @@
 ================================================
+Date: 2026-11-28
+Student: Ziad Abdou
+Tool: OpenAI Codex
+Related Requirement: ACC-01, ACC-04, ACC-05, ACC-06, ACC-07a, ACC-08, ACC-09, ACC-10, ACC-12, ACC-13, ACC-14, ACC-15, ACC-16, ACC-17, ACC-19, GEN-07
+Prompt:
+Check the Milestone 2 plan for Member 2 and follow the branch and GitHub flow in the project description. Follow-up: "Implement the full Member 2 scope".
+How the output was used:
+Codex implemented the public account forms, private account pages, administration screens, browser tests and rendering/traceability documentation on separate branches. It reused the team's auth, navigation and form helpers, checked the actual API contracts, and handled the missing airline list with real airline lookup by ID. The three combined browser workflows were tested with headless Chrome at phone width using in-memory MongoDB. The team leader reviews the PRs, and the student remains responsible for reviewing and explaining the work.
+================================================
+
+================================================
 Date: 2026-11-07
 Student: Ziad Abdou
 Tool: OpenAI Codex
@@ -37,4 +48,15 @@ Prompt:
 The user relayed the team leader's paperwork-only request to mark the merged Member 2 requirements Done and re-check ACC-10, ACC-11, ACC-12 and ACC-15 against other members' completed work, then instructed: "ok update them".
 How the output was used:
 Codex inspected origin/develop at 8003bd5, the official requirement text, account guards, ownership queries, moderator views, deactivated-author handling, provider search/hold checks, payment start/confirmation and existing test assertions. It updated traceability: the twelve explicitly listed merged requirements and ACC-10/11/12 are Done for the backend; ACC-10 retains its frontend redirect boundary. ACC-15 remains In progress because payment start/confirmation does not recheck provider activity for holds created before deactivation. It refreshed the account explanation with current integration evidence. Validation was documentation diff review, exact row/column preservation and the duplicate-assumption check; no runtime tests were rerun for this paperwork-only change. No application code, .env or shared Atlas data was changed. Team-leader review of this documentation update remains pending.
+================================================
+
+================================================
+Date: 2026-11-28
+Student: Ziad Abdou
+Tool: OpenAI Codex
+Related Requirement: ACC-19
+Prompt:
+Check the Milestone 2 plan for Member 2 and follow the project description's branch and GitHub workflow.
+How the output was used:
+Codex compared the assignment with develop, updated the cookie path for private server-rendered pages, handled older cookies, and updated the contract and tests.
 ================================================

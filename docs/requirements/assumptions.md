@@ -1092,6 +1092,18 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** proposed
 
+### A-507: The hotel pages' URLs and the hand-over to the booking page
+- **Sources:** HTL-02, HTL-11, HTL-12, HTL-15, HTL-16, ITN-25, A-66, docs/team-work-plan-m2.pdf (Member 5 `/hotels` and `/hotels/[id]`; Member 6 `/hotels/[id]/book`; Member 7 reuses the search components)
+- **Ambiguity:** HTL-15 says the visitor selects one or more free rooms to book, and HTL-16 (Member 6's `/hotels/[id]/book`) books them, but the work plan doesn't say how the hotel page passes the stay and the picked rooms to the booking page, which URL parameters the hotel pages read, or what `/hotels` does without a destination.
+- **Interpretation:**
+  - **Destination:** HTL-11 searches "by city or country", and `GET /api/hotels/search` refuses a search with neither (400, field `cityId`). So `/hotels` asks for a country (a city is optional) and, with no destination in the URL, shows a prompt instead of calling the backend. A-66 says a home-page search with no destination "searches everywhere"; the backend doesn't allow that, which was raised with Member 1.
+  - **Results:** `/hotels` uses A-66's names plus the filters, sort and page: `minPrice`, `maxPrice`, `minRating`, `sort` (`price` default, `-price`, `rating`, `-rating`) and `page`. Defaults (1 room, price sort, page 1) are left out of links. Malformed values are ignored and the defaults used.
+  - **Hotel page:** `/hotels/{id}?checkIn=YYYY-MM-DD&checkOut=YYYY-MM-DD&guests=N` (and `rooms=N` when more than 1 was searched). Both dates, with check-out after check-in, list the rooms free for that stay; otherwise the page shows the hotel's rooms without availability. `page` is the reviews page (5 per page).
+  - **Booking hand-over:** "Book" opens `/hotels/{id}/book?checkIn=…&checkOut=…&guests=N&roomIds=<roomId>,<roomId>`, with the ids of the ticked rooms comma-separated. Member 6's page reads them, assigns adults and children per room (HTL-16) and holds the rooms. The backend checks the rooms again.
+  - **Itinerary search (ITN-25):** Member 7 uses `HotelSearchForm` with `variant="filters"` (no destination or dates; the city group sets them) and `HotelResults`, with the same filter names on its own page.
+- **Owner:** Member 5 (Eyad Alsayed), with Member 6 (booking page) and Member 7 (itinerary search)
+- **Status:** proposed (needs Member 6's agreement on `roomIds`); unit-tested in `frontend/tests/unit/hotels-search-params.test.ts`
+
 ### A-418: Editing passengers re-enters document numbers
 - **Sources:** FLT-19, FLT-21, A-402, `backend/src/flight-bookings/flight-bookings.service.ts` (`getForUser` projection)
 - **Ambiguity:** FLT-21 lets the traveller review the booking before payment, and the backend accepts a new passenger list while the hold is pending (A-408). But the booking detail never returns `documentNumber` (A-402), so the frontend cannot fill it back in when the traveller edits passengers from the summary.

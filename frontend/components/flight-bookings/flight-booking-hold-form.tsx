@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { FormError, FormField, errorAt, useApiForm } from '@/components/ui/form'
 import { Input, Select } from '@/components/ui/input';
 import { apiClient, ApiError } from '@/lib/api/api-client';
 import { formatMoney } from '@/lib/format/money';
+import { formatCountdown, formatExpiryUtc, secondsUntil } from './booking-utils';
 
 export interface FlightDetails {
   _id: string;
@@ -17,13 +18,14 @@ export interface FlightDetails {
   bookable: boolean;
   departure: { airport: { code: string; name: string; cityId: string; timezone: string }; at: string; local: string };
   arrival: { airport: { code: string; name: string; cityId: string; timezone: string }; at: string; local: string };
-  cabins: Array<{ _id: string; cabinClass: string; price: number; seatsRemaining: number }>;
+  cabins: Array<{ _id: string; cabinClass: string; price: number; seatsRemaining: number; baggage: { freeBags: number; maxBagKg: number } }>;
 }
 
 interface CabinChoice { id: string; cabinClass: string; price: number; seatsRemaining: number }
 interface PassengerCounts { adults: number; children: number; infants: number }
 interface HoldSegment { direction: 'OUTBOUND' | 'RETURN'; flightId: string; cabinId: string; flightNumber: string }
-export interface HoldBookingSummary {
+/** POST /api/flight-bookings/hold response (FlightBookingHoldResponseDto), the fields this form uses. */
+interface HoldBookingSummary {
   id: string;
   status: string;
   expiresAt: string;
@@ -59,7 +61,6 @@ export function FlightBookingHoldForm({
   returnCabins,
   initialReturnCabinId = '',
   initialCounts,
-  initialBooking,
   initialBookingError,
 }: {
   outbound: FlightDetails;
@@ -69,12 +70,14 @@ export function FlightBookingHoldForm({
   returnCabins: CabinChoice[];
   initialReturnCabinId?: string;
   initialCounts: PassengerCounts;
-  initialBooking: HoldBookingSummary | null;
+  /** The page had a ?bookingId= but could not load it (not a 404): never create a second hold. */
   initialBookingError: string | null;
 }) {
   const pathname = usePathname();
-  const [booking, setBooking] = useState<HoldBookingSummary | null>(initialBooking);
-  const [remainingSeconds, setRemainingSeconds] = useState(() => secondsUntil(initialBooking?.expiresAt));
+  const router = useRouter();
+  // Set only by a successful hold below; an existing booking is shown by the page's later steps instead.
+  const [booking, setBooking] = useState<HoldBookingSummary | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [expiredError, setExpiredError] = useState<string | null>(null);
   const hasReturn = Boolean(returnFlight);
   const initialValues = useMemo<FormValues>(() => ({
@@ -122,7 +125,8 @@ export function FlightBookingHoldForm({
       setExpiredError(null);
       const params = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
       params.set('bookingId', result.id);
-      window.history.replaceState(null, '', `${pathname}?${params.toString()}`);
+      // A server render with ?bookingId= loads the booking and shows the passenger step (refresh-safe).
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     },
   });
   const { errors, isSubmitting } = form.formState;
@@ -188,10 +192,6 @@ export function FlightBookingHoldForm({
     return <Card><CardTitle>Could not resume your hold</CardTitle><Alert tone="danger" className="mt-3">{initialBookingError}</Alert><p className="mt-3 text-sm text-muted">Your booking was not replaced with another hold.</p></Card>;
   }
 
-  if (booking && (booking.status === 'EXPIRED' || booking.status !== 'PENDING_PAYMENT')) {
-    return <Card><CardTitle>Hold is no longer active</CardTitle><Alert tone="warning" className="mt-3">This booking has status {booking.status}. Start again to create a new hold.</Alert><Button className="mt-4" onClick={startAgain}>Start again</Button></Card>;
-  }
-
   if (expired) {
     return <Card><CardTitle>Hold expired</CardTitle><Alert tone="warning" className="mt-3">{expiredError ?? 'The seat hold time has ended. These seats may no longer be reserved.'}</Alert><Button className="mt-4" onClick={startAgain}>Start again</Button></Card>;
   }
@@ -235,22 +235,4 @@ export function FlightBookingHoldForm({
       </form>
     </Card>
   );
-}
-
-function secondsUntil(expiresAt?: string): number {
-  if (!expiresAt) return 0;
-  const expires = Date.parse(expiresAt);
-  if (!Number.isFinite(expires)) return 0;
-  return Math.max(0, Math.ceil((expires - Date.now()) / 1000));
-}
-
-function formatCountdown(seconds: number): string {
-  const minutes = Math.floor(seconds / 60).toString().padStart(2, '0');
-  const remainder = (seconds % 60).toString().padStart(2, '0');
-  return `${minutes}:${remainder}`;
-}
-
-function formatExpiryUtc(expiresAt: string): string {
-  const date = new Date(expiresAt);
-  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 16).replace('T', ' ') : 'soon';
 }

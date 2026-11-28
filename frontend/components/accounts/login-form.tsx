@@ -11,7 +11,7 @@ import { useAuth } from '@/lib/auth/auth-provider';
 import { homeAfterLogin, safeReturnTo } from '@/lib/auth/routes';
 
 const schema = z.object({
-  email: z.email('Enter a valid email address').trim(),
+  email: z.string().trim().max(254).pipe(z.email('Enter a valid email address')),
   password: z.string().min(1, 'Enter your password'),
 });
 
@@ -39,7 +39,15 @@ export function LoginForm() {
         <Input {...form.register('password')} type="password" autoComplete="current-password" />
       </FormField>
       <SubmitButton form={form}>Log in</SubmitButton>
-      <p className="text-sm">New traveller? <Link className="text-primary underline" href={returnTo ? `/register?returnTo=${encodeURIComponent(returnTo)}` : '/register'}>Create an account</Link></p>
+      <p className="text-sm">
+        New traveller?{' '}
+        <Link
+          className="text-primary underline"
+          href={returnTo ? `/register?returnTo=${encodeURIComponent(returnTo)}` : '/register'}
+        >
+          Create an account
+        </Link>
+      </p>
     </form>
   );
 }

@@ -12,7 +12,9 @@ import { loginUrl } from '@/lib/auth/routes';
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter your name').max(100),
   email: z.string().trim().max(254).pipe(z.email('Enter a valid email address')),
-  password: z.string().regex(/^(?=.*[a-zA-Z])(?=.*\d).{8,}$/, 'Use at least 8 characters with a letter and a number')
+  password: z
+    .string()
+    .regex(/^(?=.*[a-zA-Z])(?=.*\d).{8,}$/, 'Use at least 8 characters with a letter and a number')
     .refine((value) => new TextEncoder().encode(value).length <= 72, 'Use at most 72 UTF-8 bytes'),
   acceptTerms: z.boolean().refine(Boolean, 'Accept the terms and privacy policy to register'),
 });
@@ -40,15 +42,35 @@ export function RegisterForm() {
       <FormField label="Email" required error={errors.email?.message}>
         <Input {...form.register('email')} type="email" autoComplete="email" maxLength={254} />
       </FormField>
-      <FormField label="Password" required hint="Use at least 8 characters, including a letter and a number." error={errors.password?.message}>
+      <FormField
+        label="Password"
+        required
+        hint="Use at least 8 characters, including a letter and a number."
+        error={errors.password?.message}
+      >
         <Input {...form.register('password')} type="password" autoComplete="new-password" />
       </FormField>
       <div>
-        <Checkbox {...form.register('acceptTerms')} label="I accept the terms and privacy policy" required aria-invalid={!!errors.acceptTerms} aria-describedby={errors.acceptTerms ? 'consent-error' : undefined} />
-        {errors.acceptTerms && <p id="consent-error" className="text-sm text-danger">{errors.acceptTerms.message}</p>}
+        <Checkbox
+          {...form.register('acceptTerms')}
+          label="I accept the terms and privacy policy"
+          required
+          aria-invalid={!!errors.acceptTerms}
+          aria-describedby={errors.acceptTerms ? 'consent-error' : undefined}
+        />
+        {errors.acceptTerms && (
+          <p id="consent-error" className="text-sm text-danger">
+            {errors.acceptTerms.message}
+          </p>
+        )}
       </div>
       <SubmitButton form={form}>Create account</SubmitButton>
-      <p className="text-sm">Already registered? <Link className="text-primary underline" href={login}>Log in</Link></p>
+      <p className="text-sm">
+        Already registered?{' '}
+        <Link className="text-primary underline" href={login}>
+          Log in
+        </Link>
+      </p>
     </form>
   );
 }

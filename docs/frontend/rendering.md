@@ -1,0 +1,17 @@
+# Frontend rendering decisions
+
+## Accounts and administration
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/register` | Static + client | Everyone sees the same registration form. The browser checks input and consent, submits to the API and displays field errors. |
+| `/login` | Static + client | The public shell and metadata can be prerendered. The form reads the return URL and chooses a destination from the authenticated account. |
+| `/account` | SSR + client | The server reads the current account on each request. Profile edits and the deactivation dialog need client state. |
+| `/account/password` | SSR + client | The server checks the session and temporary-password flag. The client submits the password change and sends the user to sign in again. |
+| `/admin` | SSR | The server checks the administrator role before showing management links. |
+| `/admin/accounts` | SSR + client actions | The query string selects a filtered page of private accounts. Confirmation and password reset run in the browser. |
+| `/admin/moderators/new` | SSR + client | The server authorizes the admin and loads provider choices. The form validates one assignment and submits the matching role. |
+| `/admin/providers` | SSR + client actions | Provider status and pagination must reflect current data. A confirmed change refreshes the server view. |
+| `/admin/bookings` | SSR | Type, status and travel-date filters select a private, read-only result page on each request. |
+| `/admin/audit-logs` | SSR | The private audit trail changes as admins and moderators act. Filters and pagination are shareable in the URL. |
+| Shared header | Client | The existing auth provider supplies the current account, signs out and handles session-expiry events during navigation. |

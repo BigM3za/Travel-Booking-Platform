@@ -68,6 +68,26 @@ The 2026-11-20 paperwork update checked the merged source and existing test asse
 
 Node **26** was installed in a temporary runtime because the machine's default Node is 25. The lockfile was installed unchanged. Checks: TypeScript typecheck, Nest build, and the complete Jest suite: **12 suites, 157 tests passed**. Tests use `mongodb-memory-server` replica sets, never the shared Atlas database. The new account coverage includes concurrency, expiry, role/ownership failures, input rejection, rollback, public-content deactivation and all 18 Swagger operations. Expected simulated-audit/FX error logs are part of negative tests.
 
+## Milestone 2 frontend
+
+The public login and registration pages use the shared React Hook Form and Zod helpers. Registration requires explicit consent and returns the traveller to login. Successful login updates the shared auth provider. A temporary password takes priority over a safe local return URL, followed by the role's home. API errors for lockout, suspension and deactivation appear on the form.
+
+Private pages read the session through the shared server helpers. Profile updates send only editable fields to `PATCH /api/users/me`. Travellers can confirm self-deactivation, and the backend makes the final decision if a confirmed booking is upcoming. A successful password change revokes the sessions and requires a new login.
+
+The admin layout and pages require the administrator role. The backend repeats the check for every operation. Directory, booking and audit filters live in the URL. The booking and audit date filters include the full last UTC day. Admins confirm suspension, password reset and provider deactivation, and a successful action refreshes the displayed state.
+
+Provider forms use the paginated hotel and airline APIs. On a deployment where the airline list returns 404, admins can enter a known airline ID. The server verifies it using the airline detail API before displaying a name, status or assignment. Other API errors remain visible. The moderator role is derived from the selected provider type, so the form submits exactly one matching assignment.
+
+See [rendering decisions](../frontend/rendering.md) for all ten pages and the shared header.
+
+### Browser verification
+
+The three `frontend/e2e/accounts-*.spec.ts` scenarios exercise registration and sign-in, a profile edit and password change, and an administrator creating a hotel moderator who must replace the temporary password. Use the team's in-memory backend and Playwright harness. On a checkout awaiting the shared e2e command, start `npm run backend:memory` and `npm run dev` in separate terminals in `frontend/`. With Playwright Chromium installed, run the following in the same directory.
+
+```sh
+PLAYWRIGHT_TEST_BASE_URL=http://localhost:3001 npx playwright test --config=e2e --workers=1
+```
+
 ## Questions to prepare for evaluation
 
 1. **Why keep a session document if there is a JWT?** JWT expiry alone cannot enforce immediate logout, suspension, password-reset revocation or a sliding idle timeout. Each request checks both.

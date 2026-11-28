@@ -14,7 +14,7 @@ test('an admin creates a hotel moderator and the moderator must replace their te
     ).ok(),
   ).toBeTruthy();
   await page.goto('/admin/moderators/new');
-  await page.getByLabel('Assigned hotel').selectOption({ index: 1 });
+  await page.getByRole('combobox', { name: 'Assigned hotel' }).selectOption({ index: 1 });
   await page.getByLabel('Full name').fill('Hotel Moderator');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Temporary password').fill(password);

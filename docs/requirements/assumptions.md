@@ -1091,3 +1091,24 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - **Row:** `_id`, `name`, `address`, `cityId`, `countryCode`, `starClass`, `imageUrl` (first photo or null), `ratingAvg`, `ratingCount`, `isActive` and `createdAt`. The full profile stays on `GET /api/hotels/:id`.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** proposed
+
+### A-418: Editing passengers re-enters document numbers
+- **Sources:** FLT-19, FLT-21, A-402, `backend/src/flight-bookings/flight-bookings.service.ts` (`getForUser` projection)
+- **Ambiguity:** FLT-21 lets the traveller review the booking before payment, and the backend accepts a new passenger list while the hold is pending (A-408). But the booking detail never returns `documentNumber` (A-402), so the frontend cannot fill it back in when the traveller edits passengers from the summary.
+- **Interpretation:** "Edit passengers" on `/flights/[id]/book` fills in each traveller's name, date of birth and extra bags from the booking, and leaves the passport/ID number empty with a hint to enter it again. The re-submitted `POST /api/flight-bookings` replaces the whole list, so every document number is sent again; none is kept in the browser.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `components/flight-bookings/flight-passenger-form.tsx`)
+
+### A-419: Checkout route type value for flights
+- **Sources:** FLT-21, PAY-01, `backend/src/common/enums/booking.enum.ts` (`BookingType.FLIGHT`), docs/team-work-plan-m2.pdf (Member 6 checkout)
+- **Ambiguity:** The booking summary's "Continue to payment" opens Member 6's checkout page, which takes a booking type and a booking id (`/checkout/[type]/[id]`). That page is not merged yet, so the exact `[type]` value is not fixed.
+- **Interpretation:** the flight booking page links to `/checkout/FLIGHT/<bookingId>`, using the backend `BookingType` enum value. The value is one constant, `CHECKOUT_BOOKING_TYPE` in `frontend/components/flight-bookings/booking-utils.ts` (unit-tested), so it changes in one place if Member 6's route uses another value.
+- **Owner:** Member 4 (Mohamed Nasr), to be confirmed with Member 6
+- **Status:** proposed (must match Member 6's checkout route when it is merged)
+
+### A-420: Matching a booked leg to its cabin on the booking page
+- **Sources:** FLT-19, FLT-21, `backend/src/flight-bookings/dto/flight-booking.dto.ts` (`FlightBookingSegmentSummaryDto`), `backend/src/flights/flights.service.ts` (one cabin per class per flight)
+- **Ambiguity:** To show baggage hints and airport time zones when resuming with `?bookingId=` alone, the page needs each booked leg's cabin from `GET /api/flights/:id`. The booking detail's segments have `flightId` and `cabinClass` but no `cabinId`.
+- **Interpretation:** the page loads each leg's flight by the segment's `flightId` and takes the cabin whose `cabinClass` equals the segment's. A flight has at most one cabin of each class (adding a second gives 409), so the match is unique. If a flight or cabin cannot be loaded, the page still works without that leg's hints, and the backend still checks every baggage rule on save. The free allowance shown is the flight's current one; the backend uses the values stored with the hold.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `app/flights/[id]/book/page.tsx`)

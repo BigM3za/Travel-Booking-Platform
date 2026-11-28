@@ -432,3 +432,80 @@ code for repair.
 No. `utcToLocal()` formats a wall-clock value as `YYYY-MM-DDTHH:mm`. The
 unchanged UTC field remains in the same response when an offset or exact
 instant is needed.
+
+## Frontend: the booking page `/flights/[id]/book` (Milestone 2)
+
+One route, three steps, for travellers only. `requireUser()` sends guests to
+`/login?returnTo=...`; admins and moderators go to `/forbidden`. The backend
+still checks the role, the owner and every rule.
+
+**Steps.** The page reads `GET /api/flight-bookings/:id` when the URL has
+`?bookingId=`, and `getBookingStep(booking, now)` in
+`components/flight-bookings/booking-utils.ts` picks what to show:
+
+| Booking | Step |
+| --- | --- |
+| none | **Hold**: choose cabins and counts, `POST /api/flight-bookings/hold` |
+| `PENDING_PAYMENT`, no passengers | **Passengers**: `POST /api/flight-bookings` |
+| `PENDING_PAYMENT`, with passengers | **Summary**: review, edit, continue to payment |
+| `PENDING_PAYMENT` past `expiresAt`, or `EXPIRED` | expired card, "Hold seats again" |
+| `CONFIRMED` / `COMPLETED` | "already confirmed", link to `/bookings/flights/<id>` |
+| `CANCELLED` / anything else | "no longer active", link to the booking |
+
+A pending hold whose `expiresAt` has passed counts as expired even before the
+backend job marks it, the same `<=` rule the backend uses. Only the passengers
+and summary steps can save or pay.
+
+**Resume.** After a successful hold, the form puts `?bookingId=` in the URL
+with `router.replace`, so the server renders the next step. A refresh, or the
+URL with only `?bookingId=`, resumes at the right step and never creates a
+second hold. The booking drives the page: the return flight is loaded from the
+booking's RETURN segment, and each leg's cabin is matched by flight id plus
+cabin class because the detail has no `cabinId` (A-420). Those flights only
+add baggage hints and airport time zones; the page still works without them.
+If the booking cannot be loaded (other than 404), the hold form shows the
+error and refuses to hold again.
+
+**Passengers.** One block per counted seat (adults, then children, then
+infants). Zod rules in `passenger-schema.ts` mirror the backend (name,
+date of birth not in the future, passport/ID, bag weight ≥ 0.1 kg and within
+the strictest leg's limit); the age rule and the airline's extra-bag limit are
+checked by the backend only and shown as hints. Backend field errors such as
+`passengers.0.fullName` appear under that field; others at the top of the form.
+After saving, `router.refresh()` re-renders the server page, which now shows
+the summary. Editing re-submits the whole list; document numbers are entered
+again because the backend never returns them (A-418).
+
+**Summary.** Each leg in its airports' own zones (`<LocalTime>` with the IANA
+zone; the backend's local string if the zone is unknown), the travellers and
+bags, and the backend's `fareTotal`, `baggageTotal` and `total`. "Continue to
+payment" opens Member 6's `/checkout/FLIGHT/<id>` (one constant, A-419).
+
+**Countdown.** `useHoldCountdown(expiresAt)` ticks every second and re-reads the
+clock when the tab regains focus or becomes visible, because browsers slow
+timers in background tabs. It always counts from the backend's `expiresAt`, so
+a refresh shows the true time left. At zero, saving and payment are disabled.
+
+**Rendering: SSR + client.** The page is a server component: it needs the
+user's cookies to load their private booking, must pick the step before the
+first paint, and must never be cached (`serverFetch` uses `no-store`). The
+forms, the countdown and the inline editor are client components.
+
+### Why does the page decide the step instead of the client?
+
+The backend is the source of truth. Deciding on the server from
+`GET /api/flight-bookings/:id` means a refresh, a shared link or a second tab
+always shows the booking's real state, and the logic is a pure function that is
+unit-tested in `tests/unit/flight-booking-steps.test.ts`.
+
+### Can a refresh create a second hold?
+
+No. Once a hold exists, its id is in the URL and the page shows the passenger
+or summary step, never the hold form. If the booking cannot be loaded, the hold
+form shows the error instead of the "Hold seats" button.
+
+### What stops a traveller paying for an expired hold?
+
+The page hides "Continue to payment" when the countdown reaches zero or the
+booking is no longer pending, and the backend refuses both passenger saves
+and payments after `expiresAt` (`HOLD_EXPIRED`).

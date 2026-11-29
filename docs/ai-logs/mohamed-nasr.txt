@@ -189,3 +189,29 @@ Review the Codex diff against the PR 1 requirement list (hold form, countdown fr
 How the output was used:
 Claude Code found five problems in total, not two: (1) unused type Search on page.tsx line 15; (2) bookingResult?.booking not narrowing the TypeScript union correctly, causing three TS errors on lines 57-59; (3) cityId missing from the FlightDetails airport interface while the page used it in JSX; (4) refreshCountdown() called synchronously in useEffect. It fixed all four locations, confirmed HOLD_EXPIRED as the only relevant backend error code from the service source, and verified the POST body shape matches HoldFlightBookingDto. npm run lint, npm run typecheck and npm run build all passed after the fixes. I reviewed each change before staging.
 ================================================
+
+================================================
+Date: 2026-11-28
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-19, FLT-21, FLT-22
+
+Prompt:
+Short version, not word for word. Build part 2 of /flights/[id]/book on branch feature/FLT-19-passengers-summary: pick the step from GET /api/flight-bookings/:id so a refresh resumes (?bookingId= alone must work for round trips); a passenger form with one block per traveller from the hold's counts, RHF + Zod via the shared form helpers, backend field errors on the right fields, dynamic extra bags with weight, free-bag and max-kg hints, age-rule hint, submit disabled while pending; a summary with each leg in its airports' local times, travellers, fare/baggage/total, the hold countdown, "Edit passengers" only if the backend allows resubmission and "Continue to payment" to Member 6's checkout. Treat a pending hold past expiresAt as expired; confirmed/other statuses get no payment actions. Pure logic in a separate file with unit tests. Plan first, then code; lint, typecheck, build and unit tests; no commit.
+
+How the output was used:
+Claude Code planned first and I amended the plan twice before approving it. It read the backend service and confirmed POST /api/flight-bookings replaces passengers while the hold is PENDING_PAYMENT and not expired, so "Edit passengers" was kept. It also found that the booking detail response has no cabinId and never returns document numbers, so cabins are matched by flight + cabin class and document numbers must be re-entered when editing. It added booking-utils.ts (step logic, countdown, checkout constant 'FLIGHT'), passenger-schema.ts (Zod 4 rules), a countdown hook, the passenger form and the summary, and changed the page and the hold form. 20 new unit tests; npm run lint, typecheck, build and npm test passed. Not checked with a real login yet: e2e is blocked by the cookie Path issue and Member 6's checkout route is not merged. In a follow-up I asked it to remove the hold form's unreachable resume code, add assumptions A-418 to A-420, update my traceability rows for FLT-12, FLT-19, FLT-21 and FLT-22, and add the frontend section to docs/explanations/flight-bookings.md; lint, typecheck, build and npm test passed again. I reviewed the diff before staging.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-12, FLT-19
+
+Prompt:
+Short version, not word for word. Manual testing showed that "Hold seats" on /flights/[id]/book failed with "flightId must be a mongodb id" and "cabinId must be a mongodb id", and the cabin dropdown ignored ?cabinClass=ECONOMY. I asked Claude Code to read the normaliser in frontend/lib/api and confirm the shape the page receives, then read `id` instead of `_id` everywhere in my files (types, cabin options, the hold request body for both legs, the return-cabin lookup and the summary's cabin matching), make the dropdown default follow ?cabinClass=, move the flight-to-cabin mapping into a pure helper with a unit test on a normalised payload, and check whether the Next dev overlay's "1 Issue" was a duplicate-key warning.
+
+How the output was used:
+Claude Code confirmed that serverFetch and apiClient pass every response through normalizeIds, so GET /api/flights/:id arrives with `id` on the flight, the airline and each cabin, and no `_id`. My own FlightDetails type still declared `_id`, so the ids were undefined at runtime without a type error. It moved FlightDetails, FlightCabin and CabinOption into booking-utils.ts with `id`, added the pure helpers toCabinOptions, chooseCabinByClass, findCabinById and buildHoldBody there, and changed page.tsx and the hold form to use them. It added 5 unit tests that start from a raw backend payload with `_id`, run it through the real normalizeIds and check the ids, the default cabin and the hold body for both legs. Lint, typecheck, build and npm test (105 passed, 25 of them mine) passed. It then checked the page on my running in-memory backend while signed in as the seeded demo traveller: ECONOMY was preselected with real cabin ids, the hold request returned 201, the passenger step loaded, and the dev overlay showed no issue. The old "1 Issue" was most likely React's key warning from options with undefined keys; that is inferred, because the old badge was not seen again. Earlier in the same session it merged origin/develop into the branch with a merge commit, keeping A-507 first and then my A-418 to A-420 in assumptions.md, and reported the state of develop. I reviewed the diff before committing.
+================================================

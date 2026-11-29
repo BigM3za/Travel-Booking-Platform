@@ -15,3 +15,9 @@
 | `/admin/bookings` | SSR | Type, status and travel-date filters select a private, read-only result page on each request. |
 | `/admin/audit-logs` | SSR | The private audit trail changes as admins and moderators act. Filters and pagination are shareable in the URL. |
 | Shared header | Client | The existing auth provider supplies the current account, signs out and handles session-expiry events during navigation. |
+
+## Flight bookings (Member 4)
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/flights/[id]/book` | SSR + client | The server reads the traveller's session and, with `?bookingId=`, their private booking on every request (never cached), so it can choose the step (hold, passengers, summary, or a closed state) before the first paint and resume correctly after a refresh. The hold form, passenger form, countdown and inline passenger editing need client state. |

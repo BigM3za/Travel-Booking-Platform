@@ -215,3 +215,24 @@ Short version, not word for word. Manual testing showed that "Hold seats" on /fl
 How the output was used:
 Claude Code confirmed that serverFetch and apiClient pass every response through normalizeIds, so GET /api/flights/:id arrives with `id` on the flight, the airline and each cabin, and no `_id`. My own FlightDetails type still declared `_id`, so the ids were undefined at runtime without a type error. It moved FlightDetails, FlightCabin and CabinOption into booking-utils.ts with `id`, added the pure helpers toCabinOptions, chooseCabinByClass, findCabinById and buildHoldBody there, and changed page.tsx and the hold form to use them. It added 5 unit tests that start from a raw backend payload with `_id`, run it through the real normalizeIds and check the ids, the default cabin and the hold body for both legs. Lint, typecheck, build and npm test (105 passed, 25 of them mine) passed. It then checked the page on my running in-memory backend while signed in as the seeded demo traveller: ECONOMY was preselected with real cabin ids, the hold request returned 201, the passenger step loaded, and the dev overlay showed no issue. The old "1 Issue" was most likely React's key warning from options with undefined keys; that is inferred, because the old badge was not seen again. Earlier in the same session it merged origin/develop into the branch with a merge commit, keeping A-507 first and then my A-418 to A-420 in assumptions.md, and reported the state of develop. I reviewed the diff before committing.
 ================================================
+
+================================================
+Date: 2026-11-29
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-25, GEN-11
+
+Prompt:
+Summary, not word for word. On branch feature/FLT-25-my-bookings-ui (stacked on PR 2, not merged yet), build my flight bookings page, /bookings/flights:
+- Page: a server-rendered list of the traveller's bookings from GET /api/flight-bookings. Travellers only; admins and moderators go to /forbidden.
+- Tabs: Upcoming (default), Past, Cancelled and an Expired filter, kept in the URL (?group=&page=) so any view can be shared. Read the backend query and response DTOs first and use their exact names (group=UPCOMING|PAST|CANCELLED or status=EXPIRED, page, limit, sort).
+- Cards: reference, route and flight numbers, departure in the airport's local time with its zone, travellers, total and a status badge. A held booking links back to the booking page to continue; an expired hold shows "Hold expired" with no link.
+- States: loading, error, a different empty state for each tab, pagination and a phone-sized layout.
+- Rules: reuse the shared UI kit, API helpers and my booking-utils.ts; never read _id (responses are normalised to id); no new packages, no shared-file changes, no commit.
+- Docs and tests: rendering.md rows, my traceability rows, my explanation section, assumptions from A-421, and pure unit tests on a sample payload passed through normalizeIds.
+- Plan first and wait for my OK.
+My answers to the plan: take airport time zones from every page of GET /api/airports, with a local-time fallback so the page never fails; only Confirmed, Completed and Cancelled bookings link to details; use requireRole('USER'); add only an append-only Member 4 note to the GEN-11 row. After review: show "No reference yet" on the reference line instead of "Awaiting payment".
+
+How the output was used:
+Claude Code read FlightBookingListQueryDto (group=UPCOMING|PAST|CANCELLED, status=EXPIRED which overrides group, page, limit up to 50, sort firstDepartureAt/createdAt/status), the list item DTO (no expiresAt, no IANA zone), listForUser (stale holds expired before listing) and GET /api/airports (no code filter, so every page is read with Member 1's fetchAllPages and publicFetch cached for an hour, falling back to an empty map). It added app/bookings/flights/page.tsx, loading.tsx and error.tsx, components/flight-bookings/booking-list-utils.ts (tab to query, status badge, continue/details/no link, route label, departure display) and flight-booking-card.tsx, and 8 unit tests in tests/unit/flight-booking-list.test.ts. It added assumptions A-421 (trust the backend status to decide "Continue booking") and A-422 (tabs and sort), the /bookings/flights rendering row, my FLT-25 traceability note and an append-only Member 4 note on GEN-11, and a /bookings/flights section in docs/explanations/flight-bookings.md. After my review, a booking with no reference shows "No reference yet" on the reference line (a pure referenceLabel helper with a unit test), so "Awaiting payment" appears only on the status badge. Lint, typecheck, build and npm test passed. I reviewed the diff before staging.
+================================================

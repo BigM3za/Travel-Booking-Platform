@@ -509,3 +509,36 @@ form shows the error instead of the "Hold seats" button.
 The page hides "Continue to payment" when the countdown reaches zero or the
 booking is no longer pending, and the backend refuses both passenger saves
 and payments after `expiresAt` (`HOLD_EXPIRED`).
+
+## Frontend: my flight bookings `/bookings/flights` (Milestone 2)
+
+A server-rendered list of the traveller's own bookings from `GET /api/flight-bookings`, for travellers
+only (`requireRole('USER')`: guests go to login, admins and moderators to `/forbidden`).
+
+**Tabs and URL.** `?group=upcoming|past|cancelled|expired&page=N` (Upcoming by default).
+`booking-list-utils.ts` turns the tab into the backend's names: `group=UPCOMING|PAST|CANCELLED`, or
+`status=EXPIRED` for expired holds (A-36), with `page` and a sort (Upcoming soonest first, the others latest
+first, A-422). The tabs and the pagination are plain links, so the page needs no client JS and any view can
+be shared or reloaded. Each tab has its own empty state; a page number past the end links back to page 1.
+
+**Cards.** Reference (or "No reference yet" before payment), route, each leg's flight number and cabin, the
+departure in the airport's local time, travellers, total and a status badge (GEN-11 lifecycle). List items
+have no IANA zone, so the page reads every page of `GET /api/airports` (public, cached for an hour) to map
+airport codes to zones for `<LocalTime>`. If that lookup fails, the card shows the backend's local time with
+the airport code ("2026-11-30 08:00 CAI local"); the list never fails because of it.
+
+**Links.** A pending hold links back to `/flights/<outbound>/book?bookingId=<id>` to finish it. Confirmed,
+completed and cancelled bookings link to `/bookings/flights/<id>`. An expired hold has no link. The list has
+no `expiresAt`, so it trusts the status: the backend expires stale holds before listing (A-421).
+
+### Why is the bookings list SSR and not client-rendered?
+
+The bookings are private and change after every hold, payment, cancellation and expiry, so they are read
+with the user's cookies on each request. Keeping the tab and page in the URL makes the list shareable and
+lets the server render the right tab straight away, with no loading flash or client state.
+
+### How does the list know a held booking can still be paid?
+
+It doesn't check the time itself: list items carry no `expiresAt`. The backend marks stale holds EXPIRED
+before it lists, and only unexpired holds are in Upcoming, so a pending item was valid when the page loaded.
+If it runs out meanwhile, the booking page shows the expired state and the backend refuses payment.

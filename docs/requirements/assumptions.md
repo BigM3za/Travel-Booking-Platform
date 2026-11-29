@@ -1124,3 +1124,17 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** the page loads each leg's flight by the segment's `flightId` and takes the cabin whose `cabinClass` equals the segment's. A flight has at most one cabin of each class (adding a second gives 409), so the match is unique. If a flight or cabin cannot be loaded, the page still works without that leg's hints, and the backend still checks every baggage rule on save. The free allowance shown is the flight's current one; the backend uses the values stored with the hold.
 - **Owner:** Member 4 (Mohamed Nasr)
 - **Status:** implemented (Milestone 2 frontend, `app/flights/[id]/book/page.tsx`)
+
+### A-421: Which flight bookings in the list can be continued
+- **Sources:** FLT-25, FLT-22, A-36, `backend/src/flight-bookings/dto/flight-booking.dto.ts` (`FlightBookingListItemDto`), `backend/src/flight-bookings/flight-bookings.service.ts` (`listForUser`)
+- **Ambiguity:** `/bookings/flights` should let a traveller finish a held booking but not an expired one. The list items from `GET /api/flight-bookings` have `status` but no `expiresAt`, so the page cannot check the hold time itself.
+- **Interpretation:** the page trusts the backend's status. `listForUser` marks the user's stale holds EXPIRED before it lists, and A-36 puts only unexpired Pending Payment bookings in Upcoming, so a `PENDING_PAYMENT` item was still held when the page loaded. It links to `/flights/<outbound flightId>/book?bookingId=<id>` ("Continue booking"). An `EXPIRED` item shows "Hold expired" with no link. If a hold runs out while the list is open, the booking page shows its expired state and the backend refuses passengers and payment (`HOLD_EXPIRED`). Only Confirmed, Completed and Cancelled bookings link to the details page, `/bookings/flights/<id>`.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `components/flight-bookings/booking-list-utils.ts`)
+
+### A-422: Flight bookings list tabs and sort order
+- **Sources:** FLT-25, GEN-05, A-36, `FlightBookingListQueryDto` (`group`, `status=EXPIRED`, sort fields `firstDepartureAt`, `createdAt`, `status`)
+- **Ambiguity:** FLT-25 asks for the three groups but not their order, and A-36 makes expired holds a separate filter without saying how the page shows it.
+- **Interpretation:** `/bookings/flights` has four URL tabs, `?group=upcoming|past|cancelled|expired` (Upcoming when missing or unknown), sent as `group=UPCOMING|PAST|CANCELLED` or `status=EXPIRED`. Upcoming is sorted soonest first (`sort=firstDepartureAt`), so the next trip is on top; Past, Cancelled and Expired are sorted latest first (`sort=-firstDepartureAt`, the backend default). Pages hold the backend's default 10 items.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `app/bookings/flights/page.tsx`)

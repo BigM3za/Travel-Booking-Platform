@@ -21,3 +21,4 @@
 | Route | Rendering | Reason |
 | --- | --- | --- |
 | `/flights/[id]/book` | SSR + client | The server reads the traveller's session and, with `?bookingId=`, their private booking on every request (never cached), so it can choose the step (hold, passengers, summary, or a closed state) before the first paint and resume correctly after a refresh. The hold form, passenger form, countdown and inline passenger editing need client state. |
+| `/bookings/flights` | SSR | The traveller's own bookings are private and change with every hold, payment, cancellation and expiry, so they are read with the user's cookies on each request and never cached. The tab and page live in the URL (`?group=&page=`), so the list is shareable and the tabs and pagination are plain links with no client JS. |

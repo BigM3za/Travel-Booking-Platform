@@ -527,9 +527,10 @@ have no IANA zone, so the page reads every page of `GET /api/airports` (public, 
 airport codes to zones for `<LocalTime>`. If that lookup fails, the card shows the backend's local time with
 the airport code ("2026-11-30 08:00 CAI local"); the list never fails because of it.
 
-**Links.** A pending hold links back to `/flights/<outbound>/book?bookingId=<id>` to finish it. Confirmed,
-completed and cancelled bookings link to `/bookings/flights/<id>`. An expired hold has no link. The list has
-no `expiresAt`, so it trusts the status: the backend expires stale holds before listing (A-421).
+**Links.** Every card links to `/bookings/flights/<id>` ("View details"). A pending hold also links back to
+`/flights/<outbound>/book?bookingId=<id>` ("Continue booking") to finish it; an expired hold has no continue
+link. The list has no `expiresAt`, so it trusts the status: the backend expires stale holds before listing
+(A-421, A-424).
 
 ### Why is the bookings list SSR and not client-rendered?
 
@@ -542,3 +543,52 @@ lets the server render the right tab straight away, with no loading flash or cli
 It doesn't check the time itself: list items carry no `expiresAt`. The backend marks stale holds EXPIRED
 before it lists, and only unexpired holds are in Upcoming, so a pending item was valid when the page loaded.
 If it runs out meanwhile, the booking page shows the expired state and the backend refuses payment.
+
+## Frontend: booking details `/bookings/flights/[id]` (Milestone 2)
+
+One of the traveller's bookings in full, from `GET /api/flight-bookings/:id`, for travellers only
+(`requireRole('USER')`). SSR + client: the server reads the private booking with the user's cookies on every
+request; only the e-ticket and cancel buttons run in the browser.
+
+**Not found.** A malformed id (which the backend would answer with 400) and a 404 (a missing booking or
+another user's: the endpoint is owner-only) both show the route's `not-found.tsx`, with a link back to the
+list. Other errors go to `error.tsx`.
+
+**What it shows.** Reference and status badge, each leg with departure and arrival in their own airport's
+local time (`airport-zones.ts` maps airport codes to zones from `GET /api/airports`, falling back to the
+backend's local strings), cabin, travellers and bags, the price breakdown, the payment status (PAY-03) and the
+refund status, amount and percent. A cancellation with no refund record shows "No refund": the backend
+creates none for a 0 refund (A-424).
+
+**Actions** (`detailActions` in `booking-details-utils.ts`, A-424): Confirmed bookings get the e-ticket and,
+before departure, "Cancel booking"; Completed bookings get the e-ticket; a held booking with time left gets
+"Continue booking"; an expired hold gets nothing. The e-ticket button refreshes the session first (the access
+cookie lasts 15 minutes and `/api` requests are not refreshed by `proxy.ts`), then opens the PDF URL.
+
+**Cancel with refund preview** (`cancel-booking.tsx`, A-423):
+1. `POST /api/flight-bookings/:id/cancel` with `confirm: false` returns the refund quote.
+2. Member 1's `ConfirmDialog` shows it ("You will get a refund of $315.50 (75%)…", or "No refund…").
+3. Confirming sends `confirm: true` with the previewed `refundAmount` and `refundPercent`, copied exactly.
+4. On `409 REFUND_QUOTE_CHANGED` the page previews again and shows the new quote; the dialog stays open, so
+   nothing is cancelled without a second confirmation. The 409 body itself has no quote (the global error
+   filter keeps only code, message and details).
+5. On success the page is refreshed from the server and shows Cancelled with its refund.
+
+The e-ticket and cancel flows are unit-tested; they are still to be tested by hand with a confirmed booking.
+
+### Why preview the refund again after a 409 instead of using the error's numbers?
+
+The service attaches the new quote to the exception, but the global error filter only sends `code`, `message`
+and `details`, so the browser never receives it. Previewing again is also safer: the user always confirms the
+amount the server just computed.
+
+### Why send the previewed numbers back on confirmation?
+
+So the user is cancelled with the refund they saw. The backend recalculates and compares with strict
+equality; if time crossed a refund tier in between, it refuses with `REFUND_QUOTE_CHANGED` instead of
+silently applying a different refund.
+
+### How does the e-ticket download survive an expired access cookie?
+
+The button calls Member 1's `refreshSession()` before opening `/api/flight-bookings/:id/e-ticket`. If the
+refresh fails, the session is over and the page asks the user to sign in again instead of opening a raw 401.

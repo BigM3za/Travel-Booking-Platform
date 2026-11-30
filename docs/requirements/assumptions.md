@@ -1138,3 +1138,21 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** `/bookings/flights` has four URL tabs, `?group=upcoming|past|cancelled|expired` (Upcoming when missing or unknown), sent as `group=UPCOMING|PAST|CANCELLED` or `status=EXPIRED`. Upcoming is sorted soonest first (`sort=firstDepartureAt`), so the next trip is on top; Past, Cancelled and Expired are sorted latest first (`sort=-firstDepartureAt`, the backend default). Pages hold the backend's default 10 items.
 - **Owner:** Member 4 (Mohamed Nasr)
 - **Status:** implemented (Milestone 2 frontend, `app/bookings/flights/page.tsx`)
+
+### A-423: A changed refund quote is previewed again before cancelling
+- **Sources:** FLT-26, FLT-09, GEN-03, A-417, `backend/src/flight-bookings/flight-bookings.service.ts` (`cancelForUser`), `backend/src/common/filters/all-exceptions.filter.ts`
+- **Ambiguity:** A-417 says a confirmation whose expected amount or percent no longer matches returns `409 REFUND_QUOTE_CHANGED` "with the current quote". The service does put the quote on the exception, but the global error filter keeps only `code`, `message` and `details`, so the response the browser receives has no quote. The frontend cannot show the new refund from the 409.
+- **Interpretation:** on `/bookings/flights/[id]`, "Cancel booking" first sends `confirm: false` and shows that quote in the confirmation dialog. Confirming sends `confirm: true` with the previewed `refundAmount` and `refundPercent` copied exactly from the preview response (0 is sent as 0). On `409 REFUND_QUOTE_CHANGED` the page sends `confirm: false` again, shows the new quote and keeps the dialog open with the backend's message, so the booking is only cancelled after the user confirms the new amount. Other errors (`BOOKING_NOT_CANCELLABLE`, `CANCELLATION_AFTER_DEPARTURE`, network) are shown in the dialog and nothing is cancelled. This corrects A-417's description of the 409 body at runtime; A-417 itself is unchanged.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `components/flight-bookings/cancel-booking.tsx`, `booking-details-utils.ts`); unit-tested
+
+### A-424: What the flight booking details page offers
+- **Sources:** FLT-23, FLT-25, FLT-26, PAY-03, A-421, `backend/src/flight-bookings/flight-bookings.service.ts` (`getETicketForUser`, `cancelForUser`), `backend/src/payments/payments.service.ts` (`createFlightCancellationRefund`)
+- **Ambiguity:** the requirements list the details, e-ticket and cancellation but not which booking states show which action, nor how a cancellation without a refund appears.
+- **Interpretation:**
+  - **Actions:** the e-ticket is offered for Confirmed and Completed bookings (the backend's own rule). Cancel is offered only for Confirmed bookings before the first departure. A Pending Payment booking with time left on its hold links back to the booking page ("Continue booking"); one past `expiresAt`, or an Expired one, shows "Hold expired" and no action. Cancelled bookings offer nothing.
+  - **List links:** this replaces the part of A-421 that limited "View details" to Confirmed, Completed and Cancelled bookings (A-421 itself is unchanged). Every card in `/bookings/flights` now links to this page, including Pending Payment (next to "Continue booking") and Expired bookings.
+  - **Refund:** a refund record shows its status (Pending, Refunded, Failed), amount and percent. The backend creates no refund record when the refund is 0, so a Cancelled booking without one shows "No refund".
+  - **E-ticket download:** the access cookie lasts 15 minutes and `/api` requests are not refreshed by `proxy.ts`, so the button refreshes the session first and then opens the PDF URL; if the session has ended it asks the user to sign in again.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `app/bookings/flights/[id]/`, `components/flight-bookings/booking-details-utils.ts`); unit-tested

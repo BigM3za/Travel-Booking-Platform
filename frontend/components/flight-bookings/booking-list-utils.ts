@@ -1,7 +1,7 @@
 // Owner: Member 4. FLT-25, GEN-11: pure logic for /bookings/flights (no React, no Next.js), unit-tested.
 // The list's state lives in the URL (?group=past&page=2); these helpers turn it into the backend query
 // (FlightBookingListQueryDto) and decide what each card shows.
-import { bookingDetailsHref } from './booking-utils';
+import { bookingDetailsHref, continueBookingHref } from './booking-utils';
 
 /** One item of GET /api/flight-bookings (FlightBookingListItemDto), after normalizeIds. No expiresAt. */
 export interface FlightBookingListSegment {
@@ -106,30 +106,31 @@ export function statusBadge(status: string): { label: string; tone: BadgeTone } 
   }
 }
 
-export type BookingAction = { kind: 'continue' | 'details'; href: string; label: string } | { kind: 'none' };
-
-/**
- * What a card links to (A-421). PENDING_PAYMENT: back to the booking page to finish (the backend expires
- * stale holds before listing, so a pending item was valid when the page loaded). CONFIRMED, COMPLETED and
- * CANCELLED: the details page. EXPIRED or anything else: no link.
- */
-export function bookingAction(item: Pick<FlightBookingListItem, 'id' | 'status' | 'segments'>): BookingAction {
-  if (item.status === 'PENDING_PAYMENT') {
-    const outbound = outboundSegment(item.segments);
-    if (!outbound) return { kind: 'none' };
-    return {
-      kind: 'continue',
-      href: `/flights/${encodeURIComponent(outbound.flightId)}/book?bookingId=${encodeURIComponent(item.id)}`,
-      label: 'Continue booking',
-    };
-  }
-  if (item.status === 'CONFIRMED' || item.status === 'COMPLETED' || item.status === 'CANCELLED') {
-    return { kind: 'details', href: bookingDetailsHref(item.id), label: 'View details' };
-  }
-  return { kind: 'none' };
+export interface BookingLink {
+  kind: 'continue' | 'details';
+  href: string;
+  label: string;
 }
 
-export function outboundSegment(segments: FlightBookingListSegment[]): FlightBookingListSegment | undefined {
+const DETAIL_STATUSES = new Set(['PENDING_PAYMENT', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'EXPIRED']);
+
+/**
+ * What a card links to (A-421, A-424). PENDING_PAYMENT: "Continue booking" back to the booking page (the backend
+ * expires stale holds before listing, so a pending item was valid when the page loaded) and "View details".
+ * CONFIRMED, COMPLETED, CANCELLED and EXPIRED: "View details". An unknown status: no link.
+ */
+export function bookingActions(item: Pick<FlightBookingListItem, 'id' | 'status' | 'segments'>): BookingLink[] {
+  if (!DETAIL_STATUSES.has(item.status)) return [];
+  const links: BookingLink[] = [];
+  if (item.status === 'PENDING_PAYMENT') {
+    const outbound = outboundSegment(item.segments);
+    if (outbound) links.push({ kind: 'continue', href: continueBookingHref(item.id, outbound.flightId), label: 'Continue booking' });
+  }
+  links.push({ kind: 'details', href: bookingDetailsHref(item.id), label: 'View details' });
+  return links;
+}
+
+export function outboundSegment<T extends { direction: string }>(segments: T[]): T | undefined {
   return segments.find((segment) => segment.direction === 'OUTBOUND') ?? segments[0];
 }
 
@@ -153,16 +154,18 @@ export type DepartureDisplay =
   | { kind: 'utc'; at: string };
 
 /**
- * How to show a leg's departure in its airport's local time (GEN-06): with the airport's IANA zone when the
- * lookup knows it, else the backend's local string labelled with the airport code ("CAI local"), else UTC.
+ * How to show a time in its airport's local time (GEN-06): with the airport's IANA zone when the lookup knows
+ * it, else the backend's local string labelled with the airport code ("CAI local"), else UTC.
  */
+export function airportTimeDisplay(at: string, local: string | null, airport: string, zones: Map<string, string>): DepartureDisplay {
+  const timeZone = zones.get(airport);
+  if (timeZone) return { kind: 'zone', at, timeZone };
+  if (local) return { kind: 'local', text: local.replace('T', ' '), label: `${airport} local` };
+  return { kind: 'utc', at };
+}
+
 export function departureDisplay(segment: FlightBookingListSegment, zones: Map<string, string>): DepartureDisplay {
-  const timeZone = zones.get(segment.departureAirport);
-  if (timeZone) return { kind: 'zone', at: segment.departureAt, timeZone };
-  if (segment.departureLocalTime) {
-    return { kind: 'local', text: segment.departureLocalTime.replace('T', ' '), label: `${segment.departureAirport} local` };
-  }
-  return { kind: 'utc', at: segment.departureAt };
+  return airportTimeDisplay(segment.departureAt, segment.departureLocalTime, segment.departureAirport, zones);
 }
 
 /** The reference line: the booking reference, or "No reference yet" before one is issued. */

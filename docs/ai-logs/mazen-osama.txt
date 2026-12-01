@@ -495,3 +495,34 @@ and no horizontal scrolling on a Pixel 7 viewport. From the screenshots it
 changed the form's top message to "Validation failed: ..." and the dialog's
 dismiss button to "Go back".
 ================================================
+================================================
+Date: 2026-12-01
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-14, GEN-02, GEN-03, GEN-04, GEN-05, GEN-06, GEN-08, GEN-16, ACC-10
+Prompt:
+Status check and one docs fix (Member 1, Team Leader). Part A, read-only:
+which foundation phases are merged and why docs/frontend/conventions.md is
+missing; every PR since 24 Nov with its review; each member's carry-over and
+pages against docs/team-work-plan-m2.pdf; whether Member 2's cookie Path=/ fix
+is merged; frontend npm ci, lint, typecheck, build and npm test, and backend
+npm test. Part B: if conventions.md exists on no branch, write it from the
+code as it is now (folder ownership, serverFetch/publicFetch/apiClient, auth
+helpers and role layouts, forms with backend field errors, states, confirm
+dialog, pagination, image upload, pickers, formatting, SEO metadata,
+Playwright tests, PR checklist, one complete worked example page) on branch
+docs/frontend-conventions and open a PR to develop, without merging it or
+changing code.
+How the output was used:
+Claude Code found that conventions.md was never written on any branch: it
+was planned for foundation Phase 5, which was not started. It read lib/,
+components/ui, components/layout, proxy.ts, the role layouts and members'
+merged pages, and wrote docs/frontend/conventions.md describing only what
+exists on develop, with /notifications as the worked example (built only on
+GET /api/notifications and PATCH /api/notifications/:id/read). It states
+plainly that npm run e2e is not merged yet, and that Next.js 16 error
+boundaries should use retry (reset does not re-fetch), after checking the
+Next.js docs in node_modules. Code was not changed. The status report
+(PRs, member progress, check results, including a date-dependent backend
+test failing from 1 Dec) was given in the session for me to act on.
+================================================

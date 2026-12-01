@@ -5,7 +5,7 @@ import {
   BOOKING_LIST_TABS,
   EMPTY_STATES,
   airportZoneMap,
-  bookingAction,
+  bookingActions,
   bookingListQuery,
   bookingListTabHref,
   departureDisplay,
@@ -93,25 +93,27 @@ test.describe('status badge and card link', () => {
     expect(statusBadge('SOMETHING_NEW')).toEqual({ label: 'Something new', tone: 'neutral' });
   });
 
-  test('a pending hold continues on the booking page with its outbound flight id', () => {
+  test('a pending hold continues on the booking page with its outbound flight id, and also links to details', () => {
     expect(pending.id).toBe('665f1c2a8b7e4f0012345681');
-    expect(bookingAction(pending)).toEqual({
-      kind: 'continue',
-      href: `/flights/${OUT}/book?bookingId=665f1c2a8b7e4f0012345681`,
-      label: 'Continue booking',
-    });
+    expect(bookingActions(pending)).toEqual([
+      { kind: 'continue', href: `/flights/${OUT}/book?bookingId=665f1c2a8b7e4f0012345681`, label: 'Continue booking' },
+      { kind: 'details', href: '/bookings/flights/665f1c2a8b7e4f0012345681', label: 'View details' },
+    ]);
     const returnFirst = { ...pending, segments: [...pending.segments].reverse() };
-    expect(bookingAction(returnFirst)).toMatchObject({ href: `/flights/${OUT}/book?bookingId=665f1c2a8b7e4f0012345681` });
+    expect(bookingActions(returnFirst)[0]).toMatchObject({ href: `/flights/${OUT}/book?bookingId=665f1c2a8b7e4f0012345681` });
+    expect(bookingActions({ ...pending, segments: [] })).toEqual([
+      { kind: 'details', href: '/bookings/flights/665f1c2a8b7e4f0012345681', label: 'View details' },
+    ]);
   });
 
-  test('confirmed, completed and cancelled link to details; expired and unknown have no link', () => {
+  test('confirmed, completed, cancelled and expired link to details only; an unknown status has no link', () => {
     expect(confirmed.id).toBe('665f1c2a8b7e4f0012345682');
-    expect(bookingAction(confirmed)).toEqual({ kind: 'details', href: '/bookings/flights/665f1c2a8b7e4f0012345682', label: 'View details' });
-    expect(bookingAction({ ...confirmed, status: 'COMPLETED' })).toMatchObject({ kind: 'details' });
-    expect(bookingAction({ ...confirmed, status: 'CANCELLED' })).toMatchObject({ kind: 'details' });
-    expect(bookingAction(expired)).toEqual({ kind: 'none' });
-    expect(bookingAction({ ...confirmed, status: 'SOMETHING_NEW' })).toEqual({ kind: 'none' });
-    expect(bookingAction({ ...pending, segments: [] })).toEqual({ kind: 'none' });
+    expect(bookingActions(confirmed)).toEqual([{ kind: 'details', href: '/bookings/flights/665f1c2a8b7e4f0012345682', label: 'View details' }]);
+    for (const status of ['COMPLETED', 'CANCELLED']) {
+      expect(bookingActions({ ...confirmed, status }).map((link) => link.kind)).toEqual(['details']);
+    }
+    expect(bookingActions(expired)).toEqual([{ kind: 'details', href: '/bookings/flights/665f1c2a8b7e4f0012345683', label: 'View details' }]);
+    expect(bookingActions({ ...confirmed, status: 'SOMETHING_NEW' })).toEqual([]);
   });
 });
 

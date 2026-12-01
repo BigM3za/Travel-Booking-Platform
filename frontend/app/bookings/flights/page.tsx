@@ -8,18 +8,15 @@ import { EmptyState } from '@/components/ui/states';
 import { TabLinks } from '@/components/ui/tab-links';
 import { PageContainer, PageHeader } from '@/components/layout/page';
 import { readListParams } from '@/lib/api/pagination';
-import { publicFetch } from '@/lib/api/public-fetch';
-import { fetchAllPages } from '@/lib/api/reference';
 import { serverFetch } from '@/lib/api/server-fetch';
-import type { Airport, Paginated } from '@/lib/api/types';
-import type { Query } from '@/lib/api/http';
+import type { Paginated } from '@/lib/api/types';
 import { requireRole } from '@/lib/auth/current-user';
+import { loadAirportZones } from '@/components/flight-bookings/airport-zones';
 import { FlightBookingCard } from '@/components/flight-bookings/flight-booking-card';
 import {
   BOOKING_LIST_PATH,
   BOOKING_LIST_TABS,
   EMPTY_STATES,
-  airportZoneMap,
   bookingListQuery,
   bookingListTabHref,
   readBookingListTab,
@@ -85,21 +82,4 @@ export default async function FlightBookingsPage({ searchParams }: PageProps<'/b
       )}
     </PageContainer>
   );
-}
-
-/**
- * Airport code -> IANA zone for showing departures in local time. GET /api/airports is public reference data
- * with no code filter, so every page is read (50 at a time) and cached for an hour. It never fails the page:
- * without it each card shows the backend's local time labelled with the airport code.
- */
-async function loadAirportZones(): Promise<Map<string, string>> {
-  try {
-    const airports = await fetchAllPages<Airport>(
-      <T,>(path: string, query: Query) => publicFetch<Paginated<T>>(path, { query, revalidate: 3600 }),
-      '/airports',
-    );
-    return airportZoneMap(airports);
-  } catch {
-    return new Map();
-  }
 }

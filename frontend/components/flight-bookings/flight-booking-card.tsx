@@ -2,21 +2,20 @@
 import { Badge } from '@/components/ui/badge';
 import { ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { LocalTime, Money } from '@/components/ui/format';
+import { Money } from '@/components/ui/format';
+import { AirportTime } from './airport-time';
 import {
-  bookingAction,
-  departureDisplay,
+  bookingActions,
   passengerLabel,
   referenceLabel,
   routeLabel,
   statusBadge,
   type FlightBookingListItem,
-  type FlightBookingListSegment,
 } from './booking-list-utils';
 
 export function FlightBookingCard({ booking, zones }: { booking: FlightBookingListItem; zones: Map<string, string> }) {
   const badge = statusBadge(booking.status);
-  const action = bookingAction(booking);
+  const links = bookingActions(booking);
   const route = routeLabel(booking.segments);
   const reference = referenceLabel(booking.reference);
 
@@ -42,7 +41,8 @@ export function FlightBookingCard({ booking, zones }: { booking: FlightBookingLi
                 {segment.arrivalAirport} · {segment.cabinClass.replaceAll('_', ' ').toLowerCase()}
               </p>
               <p>
-                Departs <Departure segment={segment} zones={zones} />
+                Departs{' '}
+                <AirportTime at={segment.departureAt} local={segment.departureLocalTime} airport={segment.departureAirport} zones={zones} />
               </p>
             </li>
           ))}
@@ -52,26 +52,17 @@ export function FlightBookingCard({ booking, zones }: { booking: FlightBookingLi
           <p className="text-sm">
             {passengerLabel(booking.passengerCount)} · <Money amount={booking.total} currency={booking.currency} className="font-semibold" />
           </p>
-          {action.kind !== 'none' && (
-            <ButtonLink href={action.href} size="sm" variant={action.kind === 'continue' ? 'primary' : 'secondary'}>
-              {action.label}
-            </ButtonLink>
+          {links.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {links.map((link) => (
+                <ButtonLink key={link.kind} href={link.href} size="sm" variant={link.kind === 'continue' ? 'primary' : 'secondary'}>
+                  {link.label}
+                </ButtonLink>
+              ))}
+            </div>
           )}
         </div>
       </article>
     </Card>
   );
-}
-
-function Departure({ segment, zones }: { segment: FlightBookingListSegment; zones: Map<string, string> }) {
-  const display = departureDisplay(segment, zones);
-  if (display.kind === 'zone') return <LocalTime value={display.at} timeZone={display.timeZone} />;
-  if (display.kind === 'local') {
-    return (
-      <span className="tabular-nums">
-        {display.text} <span className="text-subtle">{display.label}</span>
-      </span>
-    );
-  }
-  return <LocalTime value={display.at} timeZone="UTC" />;
 }

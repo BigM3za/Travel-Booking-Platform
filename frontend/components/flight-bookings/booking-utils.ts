@@ -129,6 +129,37 @@ export interface BookingDetail {
   passengers: BookingPassenger[];
   expiresAt: string;
   pricing: { fareTotal: number; baggageTotal: number; total: number; currency: string };
+  /** UTC instant of the first departure (cancellation is blocked from then on). */
+  firstDepartureAt?: string;
+  confirmedAt?: string;
+  completedAt?: string;
+  /** PAY-03: the latest payment attempt, or null before one exists. */
+  payment?: BookingPayment | null;
+  /** PAY-03: the refund created by a cancellation; null when none (a 0% refund creates no record). */
+  refund?: BookingRefund | null;
+}
+
+export interface BookingPayment {
+  id: string;
+  /** PENDING | SUCCEEDED | FAILED | CANCELLED */
+  status: string;
+  amount: number;
+  currency: string;
+  succeededAt?: string | null;
+}
+
+export interface BookingRefund {
+  id: string;
+  /** PENDING | REFUNDED | FAILED */
+  status: string;
+  amount: number;
+  refundPercent: number;
+  failureMessage?: string;
+}
+
+/** Back to /flights/[id]/book to finish a held booking (the page resumes from ?bookingId=). */
+export function continueBookingHref(bookingId: string, outboundFlightId: string): string {
+  return `/flights/${encodeURIComponent(outboundFlightId)}/book?bookingId=${encodeURIComponent(bookingId)}`;
 }
 
 export interface BaggageAllowance {

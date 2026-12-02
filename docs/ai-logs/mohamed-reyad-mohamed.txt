@@ -141,3 +141,13 @@ Start the reservations PR: /bookings/hotels and /bookings/hotels/[id] from my Mi
 How the output was used:
 Claude Code built the SSR list with Upcoming / Past / Cancelled / Expired holds tabs and pagination in the URL, and the SSR details page with the reservation, payment and refund status and a client cancel dialog that previews the refund and confirms with the exact quote (re-previewing on REFUND_QUOTE_CHANGED). It reused the checkout's summary and policy cards. It added unit tests for the pure logic, a Playwright spec (a held reservation in the list and its details; another user's reservation is not found), rendering rows, A-604, traceability notes and the hotel-bookings explanation. In the browser against the in-memory backend it checked the list, the details and phone width. The cancel dialog could not be run there, because a reservation only becomes Confirmed after a real Stripe payment; I will check it with stripe listen. Member 5's review form is not on develop yet, so no review form is shown for now (A-604). Reviewed and tested by the student at the checkpoint.
 ================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-22
+Prompt:
+Start the hotel moderator reservations page (/hotel/reservations) from my Milestone 2 section.
+How the output was used:
+Claude Code saw that HTL-22 asks for the guest but the moderator endpoint returned only a user id, so in my hotel-bookings module it added the guest's account name (not the email) and an id to each reservation, with a Swagger schema and an e2e assertion. It then built the SSR page that uses the moderator's own hotel from their account, with guest, dates, rooms and guests, status and total, paginated in the URL. It added a unit test, a Playwright spec (a new guest's hold appears for the Nile Garden moderator; a traveller is sent to /forbidden), the rendering row, A-605, the HTL-22 traceability note and the hotel-bookings explanation. While writing the backend test it first put the guest account into the wrong test; it found this by debugging the failing assertion and moved it. The Playwright specs pass with one or two workers; with more, the local in-memory backend sometimes refused connections, which is an environment limit, not a page bug. Reviewed and tested by the student at the checkpoint.
+================================================

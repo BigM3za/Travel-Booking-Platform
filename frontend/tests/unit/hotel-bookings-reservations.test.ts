@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import {
   canCancel,
   canContinuePayment,
+  guestsText,
   confirmCancelBody,
   paymentText,
   quoteFromPreview,
@@ -61,4 +62,10 @@ test('confirms a cancellation with exactly the previewed refund (A-600)', () => 
   expect(quoteText({ ...quote, daysBefore: 1, refundPercent: 0, refundAmount: 0 })).toBe(
     "You are cancelling 1 day before check-in. Under the hotel's policy you get no refund.",
   );
+});
+
+test("describes each room's guests for the hotel moderator (HTL-22)", () => {
+  expect(guestsText(2, [])).toBe('2 adults');
+  expect(guestsText(1, [7])).toBe('1 adult, 1 child (age 7)');
+  expect(guestsText(0, [4, 9])).toBe('0 adults, 2 children (ages 4, 9)');
 });

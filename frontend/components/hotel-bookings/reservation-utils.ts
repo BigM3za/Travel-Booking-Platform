@@ -130,3 +130,12 @@ export function quoteText(quote: CancelQuote): string {
 export function policiesFromSnapshot(snapshot: { cancellationTiers?: CancellationTier[]; checkInTime?: string; checkOutTime?: string } | undefined) {
   return { cancellationTiers: snapshot?.cancellationTiers ?? [], checkInTime: snapshot?.checkInTime, checkOutTime: snapshot?.checkOutTime };
 }
+
+/** HTL-22: "2 adults, 1 child" for one room, from the backend's guest counts. */
+export function guestsText(adults: number, childrenAges: number[]): string {
+  const parts = [`${adults} adult${adults === 1 ? '' : 's'}`];
+  if (childrenAges.length) parts.push(`${childrenAges.length} child${childrenAges.length === 1 ? '' : 'ren'} (age${childrenAges.length === 1 ? '' : 's'} ${childrenAges.join(', ')})`);
+  return parts.join(', ');
+}
+
+export const MODERATOR_RESERVATIONS_PATH = '/hotel/reservations';

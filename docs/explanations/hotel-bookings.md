@@ -48,6 +48,15 @@ More questions a TA may ask, about the frontend:
 12. **Where does the traveller see the refund?** On the reservation details: the refund badge (pending, refunded or failed) comes from the booking's latest refund, and the cancellation card shows the percent and amount.
 13. **Can the traveller cancel just one room?** No. HTL-21 cancels the reservation as a whole, so the dialog says all rooms are cancelled and released together.
 
+## Frontend: the hotel moderator's reservations (Milestone 2)
+
+`/hotel/reservations` is inside Member 1's hotel moderator layout. The page takes the moderator's ONE hotel from their account (`requireModerator('HOTEL')`) and calls `GET /api/hotels/:id/reservations`, which checks the assignment again (403 for any other hotel). Each reservation shows the guest's name (added to the backend response for HTL-22, A-605), the reference, the dates and nights, each room with its adults and children's ages, the status and the total, ordered by check-in date and paginated.
+
+More questions a TA may ask, about the frontend:
+
+14. **Can a moderator see another hotel's reservations by changing the URL?** No. The URL has no hotel id; the page uses the hotel from the moderator's account, and the backend refuses any other hotel with 403.
+15. **Why only the guest's name?** HTL-22 asks for the guest; the name identifies them at check-in. Their email and other account details stay private (A-605).
+
 ## Verification status
 
 `test/e2e/hotel-bookings.e2e-spec.ts` covers atomic multi-room holds and rollback, concurrent holds and range removal, 12 parallel holds for 3 rooms (exactly 3 succeed), Swagger response schemas, payment and refund status on the details (PAY-03), the 10-minute hold length, overlap with Confirmed nights and with another unexpired hold, replacing an elapsed hold before the job runs, invalid and out-of-range dates, occupancy above the room maximum, child ages outside 0-17, duplicate and foreign rooms, totals from booking-time prices, owner access, grouping (Upcoming / Past / Cancelled, Expired hidden by default) and 10-per-page pagination, moderator scoping and pagination, expiry with inventory release, and the Confirmed to Completed transition after checkout. Typecheck passes and, with the HTL-18 concurrency PR merged, the suite passes 23/23 (2 December 2026).

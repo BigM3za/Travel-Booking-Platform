@@ -1187,3 +1187,14 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - After the hold, the page opens the shared checkout (`/checkout/HOTEL/{id}`). It already shows the summary (rooms, guests, prices, total from the server), the policies and the real hold countdown, so there is no separate summary page.
 - **Owner:** Member 6 (Mohamed Reyad Mohamed)
 - **Status:** implemented (Milestone 2 frontend)
+
+### A-604: My hotel reservations: the Expired tab, the cancel dialog and reviews
+- **Sources:** HTL-20, HTL-21, HTL-23, GEN-11, PAY-03, A-600, Milestone 2 work plan (Member 6: `/bookings/hotels`, `/bookings/hotels/[id]`)
+- **Ambiguity:** HTL-20 names three groups (Upcoming, Past, Cancelled) but expired holds are a booking status too (GEN-11); the hotel cancel endpoint's 409 `REFUND_QUOTE_CHANGED` carries no new quote; and the work plan puts Member 5's review form on completed stays, but that form isn't merged yet.
+- **Interpretation:**
+  - The list has four tabs: Upcoming, Past and Cancelled (the backend's groups) and "Expired holds" (`status=EXPIRED`, which the groups leave out), all in the URL.
+  - Cancelling previews the refund first and confirms with the exact quoted amount and percent. On `REFUND_QUOTE_CHANGED` the page asks for a new preview and keeps the dialog open with the backend's message, so the traveller confirms the new amount. A zero refund still asks for confirmation.
+  - The details page shows the latest payment and the latest refund (PAY-03), and a failed refund's Stripe message.
+  - The review form (HTL-23) is added to Completed stays when Member 5's `ReviewForm` is on develop; until then the page shows no review form rather than a stand-in.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend); review form pending Member 5

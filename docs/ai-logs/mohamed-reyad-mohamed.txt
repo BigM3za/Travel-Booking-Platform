@@ -101,3 +101,13 @@ Act on the team leader's follow-ups (indentation nit, live Stripe check) and gui
 How the output was used:
 Claude Code fixed the stray indentation on the automatic_payment_methods lines and walked me through the live run. Problems along the way: the new Stripe CLI needs --events (quoted in PowerShell), a TLS certificate error to Atlas (fixed with NODE_OPTIONS=--use-system-ca), the 15-minute access cookie and 10-minute hold expiring between steps, and Swagger's pre-filled search parameters. I ran the run myself: a pm_card_visa PaymentIntent was confirmed by the signed webhook, the two-step cancellation refund reached REFUNDED, pm_card_chargeDeclined failed with a notification, the retry (attempt 2) confirmed, and refund.updated webhooks returned 200. I cancelled the test bookings afterwards. Claude Code updated the PAY-01 and PAY-03 rows, the payments explanation and the README to record the live verification.
 ================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: PAY-03, HTL-16, HTL-17, HTL-18, HTL-20, HTL-22
+Prompt:
+I am Member 6. Read the Milestone 2 work plan and the team leader's message, find what is still not finished for me and do it. Then: I want to make at least 3 PRs.
+How the output was used:
+Claude Code compared my Milestone 2 section with develop. The refund notification was already sent inside the flight cancellation transaction, so nothing was needed there. It split my backend carry-over into three PRs: (1) an e2e test where 12 parallel holds race for 3 rooms and exactly 3 succeed (HTL-18); (2) Swagger response schemas for the four hotel-booking routes, with a test that reads the Swagger document; (3) the latest payment and refund (status and amounts only, no Stripe ids) on GET /api/hotel-bookings/:id, with an e2e test (PAY-03). It updated traceability (HTL-18, PAY-03) and the hotel-bookings explanation. Typecheck passes and the hotel-bookings suite passes on each branch. In the full run the only failures were the known Swagger read ECONNRESET flakes and Member 4's date-dependent unit test that the leader's PR #79 fixes. Reviewed and tested by the student at the checkpoint.
+================================================

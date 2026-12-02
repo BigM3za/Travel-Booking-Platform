@@ -156,6 +156,15 @@ export class HotelBookingListItemDto extends HotelBookingDto {
   group: 'UPCOMING' | 'PAST' | 'CANCELLED' | 'EXPIRED';
 }
 
+/** HTL-22: a reservation in the hotel moderator's list, with the guest's name (A-605). */
+export class HotelReservationItemDto extends HotelBookingDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  id: string;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Sara Demo', description: "The guest's account name; null if the account no longer exists." })
+  guestName: string | null;
+}
+
 /** PAY-03: the latest payment attempt for the booking. Never includes Stripe secrets or card data. */
 export class HotelBookingPaymentStatusDto {
   @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })

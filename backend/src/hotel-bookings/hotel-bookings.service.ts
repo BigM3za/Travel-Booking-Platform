@@ -8,6 +8,7 @@ import { AvailabilityService } from '../hotels/availability.service';
 import { Hotel } from '../hotels/schemas/hotel.schema';
 import { Room } from '../hotels/schemas/room.schema';
 import { RoomNight } from '../hotels/schemas/room-night.schema';
+import { User } from '../accounts/schemas/user.schema';
 import { Payment } from '../payments/schemas/payment.schema';
 import { Refund } from '../payments/schemas/refund.schema';
 import { City } from '../reference-data/schemas/city.schema';
@@ -27,6 +28,7 @@ export class HotelBookingsService {
     @InjectModel(City.name) private readonly cities: Model<City>,
     @InjectModel(Payment.name) private readonly payments: Model<Payment>,
     @InjectModel(Refund.name) private readonly refunds: Model<Refund>,
+    @InjectModel(User.name) private readonly users: Model<User>,
     private readonly availability: AvailabilityService,
   ) {}
 
@@ -141,7 +143,13 @@ export class HotelBookingsService {
       this.bookings.find(filter).sort({ checkIn: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).lean(),
       this.bookings.countDocuments(filter),
     ]);
-    return { items, page, limit, total, totalPages: Math.ceil(total / limit) };
+    // HTL-22 "guest, dates, status": the guest's name only (A-605), never their email, password data or tokens.
+    const guests = await this.users.find({ _id: { $in: [...new Set(items.map((b) => String(b.userId)))].map((id) => new Types.ObjectId(id)) } }).select('name').lean();
+    const names = new Map(guests.map((guest) => [String(guest._id), guest.name]));
+    return {
+      items: items.map((booking) => ({ ...booking, id: String(booking._id), guestName: names.get(String(booking.userId)) ?? null })),
+      page, limit, total, totalPages: Math.ceil(total / limit),
+    };
   }
 
   async getForUser(userId: string, bookingId: string) {

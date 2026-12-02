@@ -111,3 +111,13 @@ I am Member 6. Read the Milestone 2 work plan and the team leader's message, fin
 How the output was used:
 Claude Code compared my Milestone 2 section with develop. The refund notification was already sent inside the flight cancellation transaction, so nothing was needed there. It split my backend carry-over into three PRs: (1) an e2e test where 12 parallel holds race for 3 rooms and exactly 3 succeed (HTL-18); (2) Swagger response schemas for the four hotel-booking routes, with a test that reads the Swagger document; (3) the latest payment and refund (status and amounts only, no Stripe ids) on GET /api/hotel-bookings/:id, with an e2e test (PAY-03). It updated traceability (HTL-18, PAY-03) and the hotel-bookings explanation. Typecheck passes and the hotel-bookings suite passes on each branch. In the full run the only failures were the known Swagger read ECONNRESET flakes and Member 4's date-dependent unit test that the leader's PR #79 fixes. Reviewed and tested by the student at the checkpoint.
 ================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: PAY-01, PAY-02, PAY-04, HTL-17, FLT-23
+Prompt:
+Build my checkout pages (/checkout/[type]/[id] and its result page) from the Milestone 2 work plan. Load Stripe.js from js.stripe.com instead of adding npm packages.
+How the output was used:
+Claude Code built the SSR checkout page (booking summary, policy snapshot in plain English, hold countdown) with a client form that records policy acceptance, creates a PaymentMethod in Stripe's iframe and calls POST /api/payments or the retry endpoint, and the SSR result page that re-reads the booking until the webhook confirms it. It added unit tests for the pure checkout logic, a Playwright spec (guest redirect, traveller up to the payment step, another user's booking is not found), rendering.md rows, A-601 and A-602, traceability notes and the payments explanation. In the browser against the in-memory backend it checked hotel and flight checkout, the policy error, Stripe's card errors, the not-found page and phone width, and fixed a bug where a missing booking showed a generic error instead of "not found". The live charge (4242 and 4000 0000 0000 0002) still has to be run by me with the real test keys and stripe listen. Reviewed and tested by the student at the checkpoint.
+================================================

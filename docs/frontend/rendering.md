@@ -36,3 +36,10 @@
 | `/blog/[id]/edit` | SSR + client | The server reads the post with the author's cookies on every request (never cached), so drafts and hidden posts reach their author, and it refuses other users. The editor, photo manager and delete dialog are client islands. |
 | `/blog/mine` | SSR | The author's posts, drafts included, are private and change with every save; they are read with the user's cookies on each request. The tab and page live in the URL. |
 | `/admin/reports` | SSR + client actions | The report queue is private and changes with every report and decision, so it is read with the admin's cookies on each request; tab, type and page are in the URL. Dismiss, hide, unhide and delete are confirmed client actions that refresh the server view. |
+
+## Checkout, payments and hotel bookings (Member 6)
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/checkout/[type]/[id]` | SSR + client | The booking, its latest payment attempt and its policy snapshot are private and change with every payment, decline and expiry, so the server reads them with the user's cookies on every request (never cached). That lets a reload land on the right step (pay, retry after a decline, processing, paid or expired) and answer "not found" for another user's booking. The policy checkbox, the hold countdown and the Stripe card form (Stripe.js from js.stripe.com) are a client island. |
+| `/checkout/[type]/[id]/result` | SSR (+ client refresh while waiting) | The outcome must be exactly what the backend says, so the booking is read server-side on every request. Until Stripe's signed webhook confirms the booking, a small client component re-renders the server page every 2 seconds (A-601); it never decides the result itself. |

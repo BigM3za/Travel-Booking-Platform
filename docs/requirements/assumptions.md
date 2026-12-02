@@ -1180,3 +1180,24 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - `ReportButton` (`components/moderation/report-button.tsx`) takes `targetType`, `targetId` and the optional `ownerId`. Guests are sent to log in; it is hidden for staff roles and on the user's own content (the backend refuses both anyway). A repeat report shows the backend's `ALREADY_REPORTED` message and the button then reads "Reported".
 - **Owner:** Member 8 (Mekabaty)
 - **Status:** implemented (Milestone 2 frontend)
+
+### A-601: The checkout result page waits for the webhook and gives up politely
+- **Sources:** PAY-01, HTL-17, FLT-23, Milestone 2 work plan (Member 6: the result page polls the booking until the webhook confirms it)
+- **Ambiguity:** the work plan asks the result page to poll, but not how often, for how long, or what a succeeded attempt that has not been confirmed yet looks like.
+- **Interpretation:**
+  - The page is server-rendered from `GET /api/hotel-bookings/:id` or `GET /api/flight-bookings/:id`. While the booking is still Pending Payment with a pending or succeeded attempt, a client component calls `router.refresh()` every 2 seconds, 45 times (90 seconds), then offers "Check again".
+  - Only the booking status (Confirmed or Completed, set by the signed webhook) shows "confirmed". A succeeded attempt on a still-pending booking is "waiting".
+  - A failed latest attempt shows Stripe's reason (`GET /api/payments/:id`) and "Try again" while the hold lasts; checkout then uses `POST /api/payments/:id/retry`.
+  - An expired hold says the rooms or seats were released and that a late successful payment is refunded in full (A-42).
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-602: Checkout loads Stripe.js from Stripe and asks for policy acceptance every time
+- **Sources:** PAY-01, PAY-02, Milestone 2 work plan (Stripe Elements on the client; no new npm package without the leader's OK)
+- **Ambiguity:** Stripe Elements is usually added with the `@stripe/stripe-js` and `@stripe/react-stripe-js` packages, which the frontend rules don't allow without approval. PAY-02 says the policies must be accepted before payment but not whether an earlier acceptance carries over to a retry.
+- **Interpretation:**
+  - Stripe.js v3 is loaded with `next/script` from `https://js.stripe.com/v3/` (what those packages do under the hood), so no package is added. The card is typed into Stripe's iframe; the browser sends our backend only the `pm_` PaymentMethod id. Only a `pk_test_` key from `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` is accepted; without it the page says payments are not set up instead of faking one.
+  - The "I accept the policies" box starts unticked on every visit, and each payment or retry first calls `POST /api/bookings/:type/:id/accept-policies`, which stores the time and a copy of the policies again.
+  - A test card that needs 3-D Secure is handled with Stripe's `handleNextAction`; the webhook still decides the outcome.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend)

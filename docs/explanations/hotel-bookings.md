@@ -39,6 +39,15 @@ More questions a TA may ask, about the frontend:
 10. **Can the browser change the price?** No. The hold request carries only the rooms, guests and dates; the server copies each room's price and computes the total.
 11. **What if someone books the room while I'm filling the form?** The hold transaction fails with 409 and nothing is held; the page shows the backend's message. If it happened before the page loaded, the page already lists the room as gone.
 
+## Frontend: my reservations (Milestone 2)
+
+`/bookings/hotels` lists the traveller's reservations in four URL tabs: Upcoming, Past, Cancelled and Expired holds (A-604). Each card shows the status, dates, total and reference, with "Continue to payment" while a hold is still live. `/bookings/hotels/[id]` shows the rooms, the policy snapshot, the reservation status, the latest payment and the latest refund (PAY-03). On a Confirmed reservation, "Cancel reservation" previews the refund, shows it in a confirmation dialog, and confirms with the exact quoted amount and percent; if the quote changed in between, it previews again and asks again.
+
+More questions a TA may ask, about the frontend:
+
+12. **Where does the traveller see the refund?** On the reservation details: the refund badge (pending, refunded or failed) comes from the booking's latest refund, and the cancellation card shows the percent and amount.
+13. **Can the traveller cancel just one room?** No. HTL-21 cancels the reservation as a whole, so the dialog says all rooms are cancelled and released together.
+
 ## Verification status
 
 `test/e2e/hotel-bookings.e2e-spec.ts` covers atomic multi-room holds and rollback, concurrent holds and range removal, 12 parallel holds for 3 rooms (exactly 3 succeed), Swagger response schemas, payment and refund status on the details (PAY-03), the 10-minute hold length, overlap with Confirmed nights and with another unexpired hold, replacing an elapsed hold before the job runs, invalid and out-of-range dates, occupancy above the room maximum, child ages outside 0-17, duplicate and foreign rooms, totals from booking-time prices, owner access, grouping (Upcoming / Past / Cancelled, Expired hidden by default) and 10-per-page pagination, moderator scoping and pagination, expiry with inventory release, and the Confirmed to Completed transition after checkout. Typecheck passes and, with the HTL-18 concurrency PR merged, the suite passes 23/23 (2 December 2026).

@@ -131,3 +131,13 @@ Start the hotel booking page (/hotels/[id]/book) from my Milestone 2 section.
 How the output was used:
 Claude Code built the SSR page that reads Member 5's hand-over (A-507), checks which picked rooms are still free, and a client form for adults and children's ages per room that mirrors the backend's occupancy rules and holds all rooms with one POST /api/hotel-bookings before opening the shared checkout. It added unit tests for the pure logic, a Playwright spec (two rooms with a child, an over-capacity error, hold, checkout; a broken hand-over), the rendering row, A-603, traceability notes and the hotel-bookings explanation. In the browser against the in-memory backend it checked the hold, the per-field errors, the "rooms no longer free" case and phone width. The first Playwright run failed because the test typed before React had hydrated the form; the test now waits for hydration. Reviewed and tested by the student at the checkpoint.
 ================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-20, HTL-21, PAY-03, GEN-11
+Prompt:
+Start the reservations PR: /bookings/hotels and /bookings/hotels/[id] from my Milestone 2 section.
+How the output was used:
+Claude Code built the SSR list with Upcoming / Past / Cancelled / Expired holds tabs and pagination in the URL, and the SSR details page with the reservation, payment and refund status and a client cancel dialog that previews the refund and confirms with the exact quote (re-previewing on REFUND_QUOTE_CHANGED). It reused the checkout's summary and policy cards. It added unit tests for the pure logic, a Playwright spec (a held reservation in the list and its details; another user's reservation is not found), rendering rows, A-604, traceability notes and the hotel-bookings explanation. In the browser against the in-memory backend it checked the list, the details and phone width. The cancel dialog could not be run there, because a reservation only becomes Confirmed after a real Stripe payment; I will check it with stripe listen. Member 5's review form is not on develop yet, so no review form is shown for now (A-604). Reviewed and tested by the student at the checkpoint.
+================================================

@@ -121,3 +121,13 @@ Build my checkout pages (/checkout/[type]/[id] and its result page) from the Mil
 How the output was used:
 Claude Code built the SSR checkout page (booking summary, policy snapshot in plain English, hold countdown) with a client form that records policy acceptance, creates a PaymentMethod in Stripe's iframe and calls POST /api/payments or the retry endpoint, and the SSR result page that re-reads the booking until the webhook confirms it. It added unit tests for the pure checkout logic, a Playwright spec (guest redirect, traveller up to the payment step, another user's booking is not found), rendering.md rows, A-601 and A-602, traceability notes and the payments explanation. In the browser against the in-memory backend it checked hotel and flight checkout, the policy error, Stripe's card errors, the not-found page and phone width, and fixed a bug where a missing booking showed a generic error instead of "not found". The live charge (4242 and 4000 0000 0000 0002) still has to be run by me with the real test keys and stripe listen. Reviewed and tested by the student at the checkpoint.
 ================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-16, HTL-18
+Prompt:
+Start the hotel booking page (/hotels/[id]/book) from my Milestone 2 section.
+How the output was used:
+Claude Code built the SSR page that reads Member 5's hand-over (A-507), checks which picked rooms are still free, and a client form for adults and children's ages per room that mirrors the backend's occupancy rules and holds all rooms with one POST /api/hotel-bookings before opening the shared checkout. It added unit tests for the pure logic, a Playwright spec (two rooms with a child, an over-capacity error, hold, checkout; a broken hand-over), the rendering row, A-603, traceability notes and the hotel-bookings explanation. In the browser against the in-memory backend it checked the hold, the per-field errors, the "rooms no longer free" case and phone width. The first Playwright run failed because the test typed before React had hydrated the form; the test now waits for hydration. Reviewed and tested by the student at the checkpoint.
+================================================

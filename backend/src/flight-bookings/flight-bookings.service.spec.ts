@@ -187,6 +187,10 @@ function makeService(): FlightBookingsService {
 
 async function getBookingDetails(payment: Record<string, unknown> | null, refund: Record<string, unknown> | null) {
   const bookingId = new Types.ObjectId();
+  // Dates relative to now: a fixed hold expiry turned this into a stale hold (and getForUser into an expiry
+  // transaction the mocks can't run) once that date passed.
+  const now = Date.now();
+  const departureAt = new Date(now + 30 * 24 * 60 * 60 * 1000);
   const booking = {
     _id: bookingId,
     userId: new Types.ObjectId(),
@@ -195,10 +199,10 @@ async function getBookingDetails(payment: Record<string, unknown> | null, refund
     segments: [{
       flightId: new Types.ObjectId(), cabinId: new Types.ObjectId(), direction: 'OUTBOUND',
       flightNumber: 'SPX101', departureAirport: 'CAI', arrivalAirport: 'DXB',
-      departureAt: new Date('2026-12-12T06:00:00Z'), arrivalAt: new Date('2026-12-12T09:30:00Z'), cabinClass: 'ECONOMY',
+      departureAt, arrivalAt: new Date(departureAt.getTime() + 210 * 60 * 1000), cabinClass: 'ECONOMY',
     }],
     passengerCounts: { adults: 1, children: 0, infants: 0 }, passengers: [],
-    expiresAt: new Date('2026-12-01T00:00:00Z'), firstDepartureAt: new Date('2026-12-12T06:00:00Z'),
+    expiresAt: new Date(now + 10 * 60 * 1000), firstDepartureAt: departureAt,
     pricing: { currency: 'USD', total: 360, fareTotal: 360, baggageTotal: 0 },
   };
   const query = <T>(value: T) => {

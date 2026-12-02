@@ -39,6 +39,8 @@ export interface FlightAirport {
 export interface FlightDetails {
   id: string;
   flightNumber: string;
+  /** FLT-30: SCHEDULED, CANCELLED or DEPARTED. */
+  status?: string;
   bookable: boolean;
   airline?: { id: string; name: string; code: string };
   departure: { airport: FlightAirport; at: string; local: string };

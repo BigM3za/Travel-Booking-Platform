@@ -1177,3 +1177,13 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - A test card that needs 3-D Secure is handled with Stripe's `handleNextAction`; the webhook still decides the outcome.
 - **Owner:** Member 6 (Mohamed Reyad Mohamed)
 - **Status:** implemented (Milestone 2 frontend)
+
+### A-603: The hotel booking page's starting guests and the step after the hold
+- **Sources:** HTL-16, HTL-18, A-507, Milestone 2 work plan (Member 6: `/hotels/[id]/book`: rooms and guests per room, 10-minute hold, summary)
+- **Ambiguity:** the hand-over gives one guest count for the whole stay, not per room, and the work plan lists a summary step after the hold without saying where it lives.
+- **Interpretation:**
+  - The page starts each room with one adult and spreads the remaining searched guests over the rooms without passing a room's maximum. The traveller changes the adults and adds children (each with an age 0 to 17) before holding.
+  - A picked room that is no longer free for the stay (someone held it, or the hotel changed it) is listed as gone; the others can still be booked, or the traveller goes back to the hotel page.
+  - After the hold, the page opens the shared checkout (`/checkout/HOTEL/{id}`). It already shows the summary (rooms, guests, prices, total from the server), the policies and the real hold countdown, so there is no separate summary page.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend)

@@ -1178,6 +1178,36 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Owner:** Member 6 (Mohamed Reyad Mohamed)
 - **Status:** implemented (Milestone 2 frontend)
 
+### A-603: The hotel booking page's starting guests and the step after the hold
+- **Sources:** HTL-16, HTL-18, A-507, Milestone 2 work plan (Member 6: `/hotels/[id]/book`: rooms and guests per room, 10-minute hold, summary)
+- **Ambiguity:** the hand-over gives one guest count for the whole stay, not per room, and the work plan lists a summary step after the hold without saying where it lives.
+- **Interpretation:**
+  - The page starts each room with one adult and spreads the remaining searched guests over the rooms without passing a room's maximum. The traveller changes the adults and adds children (each with an age 0 to 17) before holding.
+  - A picked room that is no longer free for the stay (someone held it, or the hotel changed it) is listed as gone; the others can still be booked, or the traveller goes back to the hotel page.
+  - After the hold, the page opens the shared checkout (`/checkout/HOTEL/{id}`). It already shows the summary (rooms, guests, prices, total from the server), the policies and the real hold countdown, so there is no separate summary page.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-604: My hotel reservations: the Expired tab, the cancel dialog and reviews
+- **Sources:** HTL-20, HTL-21, HTL-23, GEN-11, PAY-03, A-600, Milestone 2 work plan (Member 6: `/bookings/hotels`, `/bookings/hotels/[id]`)
+- **Ambiguity:** HTL-20 names three groups (Upcoming, Past, Cancelled) but expired holds are a booking status too (GEN-11); the hotel cancel endpoint's 409 `REFUND_QUOTE_CHANGED` carries no new quote; and the work plan puts Member 5's review form on completed stays, but that form isn't merged yet.
+- **Interpretation:**
+  - The list has four tabs: Upcoming, Past and Cancelled (the backend's groups) and "Expired holds" (`status=EXPIRED`, which the groups leave out), all in the URL.
+  - Cancelling previews the refund first and confirms with the exact quoted amount and percent. On `REFUND_QUOTE_CHANGED` the page asks for a new preview and keeps the dialog open with the backend's message, so the traveller confirms the new amount. A zero refund still asks for confirmation.
+  - The details page shows the latest payment and the latest refund (PAY-03), and a failed refund's Stripe message.
+  - The review form (HTL-23) is added to Completed stays when Member 5's `ReviewForm` is on develop; until then the page shows no review form rather than a stand-in.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend); review form pending Member 5
+
+### A-605: The hotel moderator sees the guest's name, not their contact details
+- **Sources:** HTL-22 ("view reservations for their hotel (guest, dates, status)"), ACC-11, Milestone 2 work plan (Member 6: `/hotel/reservations`)
+- **Ambiguity:** HTL-22 asks for the guest, but `GET /api/hotels/:id/reservations` returned only the guest's user id, which means nothing to a moderator. The requirement doesn't say which guest details to show.
+- **Interpretation:**
+  - Each reservation in the moderator's list carries `guestName`: the name on the guest's account (or `null` if the account no longer exists). The email, phone and every other account field stay private; the list already has the dates, rooms, adults, children's ages, status, reference and total.
+  - The page lists every reservation of the moderator's ONE hotel (taken from their account by `requireModerator`, never from the URL), by check-in date, including holds awaiting payment and expired ones, each with its status.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2)
+
 ### A-425: What the airline moderator's bookings page shows
 - **Sources:** FLT-29, GEN-05, A-415, A-416, `backend/src/flight-bookings/dto/flight-moderator-booking.dto.ts`, `backend/src/flight-bookings/flight-bookings.service.ts` (`listForFlight`, `exportPassengers`)
 - **Ambiguity:** FLT-29 names the booking fields, the seats remaining and the CSV, but not the order of the list, whether the CSV follows the page on screen, or how the flight is identified on the page.

@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { PageContainer, PageHeader } from '@/components/layout/page';
 import { ErrorState } from '@/components/ui/error-state';
 
-export default function FlightBookingsError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function FlightBookingsError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     console.error('Flight bookings list failed to render', error);
   }, [error]);
@@ -12,7 +12,7 @@ export default function FlightBookingsError({ error, reset }: { error: Error & {
   return (
     <PageContainer>
       <PageHeader title="We couldn't load your flight bookings" />
-      <ErrorState error={error} onRetry={reset} />
+      <ErrorState error={error} onRetry={retry} />
     </PageContainer>
   );
 }

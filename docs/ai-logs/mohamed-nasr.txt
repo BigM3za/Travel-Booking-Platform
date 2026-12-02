@@ -254,3 +254,22 @@ My answers to the plan: a refresh-first e-ticket button; Completed bookings also
 How the output was used:
 Claude Code read the backend and found that the 409 REFUND_QUOTE_CHANGED response reaches the browser without the new quote (the global error filter keeps only code, message and details), so the page previews again; this also corrected its own earlier claim. It created app/bookings/flights/[id]/ (page, not-found, loading, error), components/flight-bookings/booking-details-utils.ts (actions per status, payment and refund labels, quote text, exact confirm body, 409 handling), cancel-booking.tsx (ConfirmDialog flow), e-ticket-button.tsx (refreshSession, then open the PDF), flight-booking-details.tsx, a shared AirportTime component and airport-zones.ts (moved out of the list page). It extended BookingDetail with the payment, refund and departure fields, and changed the list cards to the new links (bookingActions), updating their tests. It added tests/unit/flight-booking-details.test.ts on a sample passed through normalizeIds, including the confirm sequence (confirmCancellation) run against a fake POST: a 409 REFUND_QUOTE_CHANGED triggers exactly one new preview and never a second confirm. It added assumptions A-423 and A-424 (A-417 untouched), the rendering row, append-only traceability notes on FLT-23, FLT-25, FLT-26, PAY-03 and GEN-03, and a details section in docs/explanations/flight-bookings.md. Lint, typecheck, build and npm test passed. Not yet verified by me: the e-ticket download and the cancel flow against a real confirmed booking. I will test them manually after the build and record the result here only once I have confirmed it.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-29, GEN-05, GEN-16 (and follow-ups on FLT-25, FLT-26, PAY-03)
+
+Prompt:
+Summary, not word for word. Build PR 5, the airline moderator's bookings page /airline/flights/[id]/bookings, on a new branch from develop (PR 4 is merged). Plan first, read-only:
+- Find the real backend contracts for GET /api/flights/:id/bookings and the CSV export, and how a moderator is tied to an airline.
+- Page: SSR for airline moderators only; table with reference, passengers, cabin, seats, status, price and booking time; pagination, and filters or sort only if the backend supports them; empty, not-found and forbidden states; phone width; CSV export with a plain link.
+- Follow-ups from the leader's review of PR 4 as a separate commit: the retry prop in my three error.tsx files and two traceability.md fixes.
+- Pure unit tests, docs and this log. Frontend and docs only; no new packages.
+My answers to the plan: a CSV link that refreshes the session first, a flight header with a plain-title fallback, and three sort links. I also asked for tests of the three statuses in the backend's real casing, a check that page links keep the sort and a new sort goes back to page 1, seats remaining shown even for an empty list, and a check of the FLT-29 text for columns the backend does not return.
+
+How the output was used:
+Claude Code read the controller, DTOs, service and access helper and found that the items have no price, booking time or id. It checked FLT-29 in the Excel: it asks for reference, passenger names, cabin, seats, status, seats remaining per cabin and the CSV, all of which the backend returns, so price and booking time were left out. It created app/airline/flights/[id]/bookings/ (page, loading, error, not-found), components/flight-bookings/moderator-bookings-utils.ts (row mapping, sort whitelist, links, 403/404 handling), moderator-bookings-table.tsx and export-passengers-link.tsx, added the flight status to the FlightDetails type, and wrote tests/unit/flight-moderator-bookings.test.ts. It added assumptions A-425 and A-426, the rendering row, an append-only FLT-29 traceability note and a section in docs/explanations/flight-bookings.md, and made the PR 4 follow-ups. Lint, typecheck, build and npm test passed.
+Checks were run with a scripted headless Chrome against the in-memory backend (9 checks, all passed). The filled-table checks used test rows written directly into the in-memory database. Not tested with a booking confirmed through a real Stripe payment.
+================================================

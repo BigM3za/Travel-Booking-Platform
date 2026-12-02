@@ -7,7 +7,7 @@ import { ProviderType, Role } from '../common/enums';
 import { ApiPaginatedResponse, ApiStandardErrors } from '../common/swagger/decorators';
 import { CreateHotelBookingDto } from './dto/create-hotel-booking.dto';
 import { HotelBookingIdParamDto, HotelBookingListQueryDto } from './dto/hotel-booking-query.dto';
-import { HotelBookingDto, HotelBookingListItemDto } from './dto/hotel-booking-response.dto';
+import { HotelBookingDetailDto, HotelBookingDto, HotelBookingListItemDto } from './dto/hotel-booking-response.dto';
 import { HotelBookingsService } from './hotel-bookings.service';
 
 @ApiTags('Hotel bookings')
@@ -36,8 +36,8 @@ export class HotelBookingsController {
 
   @Get(':id')
   @Roles(Role.USER)
-  @ApiOperation({ summary: 'HTL-17: Get my hotel reservation', description: 'Returns full details for the owner; another user receives the same 404 as a missing reservation.' })
-  @ApiOkResponse({ type: HotelBookingDto, description: 'The hotel reservation, including its snapshots and status.' })
+  @ApiOperation({ summary: 'HTL-17, PAY-03: Get my hotel reservation', description: 'Returns full details for the owner; another user receives the same 404 as a missing reservation.' })
+  @ApiOkResponse({ type: HotelBookingDetailDto, description: 'The hotel reservation with its snapshots, status, latest payment and latest refund (PAY-03).' })
   @ApiStandardErrors(400, 401, 404)
   get(@CurrentUser() user: AuthUser, @Param() params: HotelBookingIdParamDto) {
     return this.hotelBookings.getForUser(user.id, params.id);

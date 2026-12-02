@@ -1,7 +1,7 @@
-// Owner: Member 6. Swagger response models for the hotel-booking routes (HTL-16, HTL-17, HTL-20, HTL-22).
+// Owner: Member 6. Swagger response models for the hotel-booking routes (HTL-16, HTL-17, HTL-20, HTL-22, PAY-03).
 // They describe what the service returns; the service still decides every value.
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BookingStatus, CancelledBy, ExpiryReason } from '../../common/enums';
+import { BookingStatus, CancelledBy, ExpiryReason, PaymentStatus, RefundStatus } from '../../common/enums';
 
 export class HotelReservedRoomDto {
   @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
@@ -79,7 +79,7 @@ export class HotelCancellationDto {
   reason?: string;
 }
 
-/** A reservation as stored: returned by the hold, the details, the lists and the moderator view. */
+/** A reservation as stored, without payment data: returned by the hold, the lists and the moderator view. */
 export class HotelBookingDto {
   @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
   _id: string;
@@ -154,4 +154,51 @@ export class HotelBookingListItemDto extends HotelBookingDto {
 
   @ApiProperty({ enum: ['UPCOMING', 'PAST', 'CANCELLED', 'EXPIRED'] })
   group: 'UPCOMING' | 'PAST' | 'CANCELLED' | 'EXPIRED';
+}
+
+/** PAY-03: the latest payment attempt for the booking. Never includes Stripe secrets or card data. */
+export class HotelBookingPaymentStatusDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  id: string;
+
+  @ApiProperty({ enum: Object.values(PaymentStatus) })
+  status: string;
+
+  @ApiProperty({ example: 360 })
+  amount: number;
+
+  @ApiProperty({ example: 'USD' })
+  currency: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  succeededAt?: Date | null;
+}
+
+/** PAY-03: the latest refund for the booking. */
+export class HotelBookingRefundStatusDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  id: string;
+
+  @ApiProperty({ enum: Object.values(RefundStatus) })
+  status: string;
+
+  @ApiProperty({ example: 180 })
+  amount: number;
+
+  @ApiProperty({ example: 50 })
+  refundPercent: number;
+
+  @ApiPropertyOptional()
+  failureMessage?: string;
+}
+
+export class HotelBookingDetailDto extends HotelBookingDto {
+  @ApiProperty({ example: '665f1c2a8b7e4f0012345678' })
+  id: string;
+
+  @ApiProperty({ type: () => HotelBookingPaymentStatusDto, nullable: true })
+  payment: HotelBookingPaymentStatusDto | null;
+
+  @ApiProperty({ type: () => HotelBookingRefundStatusDto, nullable: true })
+  refund: HotelBookingRefundStatusDto | null;
 }

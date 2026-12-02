@@ -8,6 +8,8 @@ import { HotelBookingJobs } from './hotel-booking-jobs';
 import { HotelBookingsController } from './hotel-bookings.controller';
 import { HotelReservationsController } from './hotel-bookings.controller';
 import { HotelBookingsService } from './hotel-bookings.service';
+import { Payment, PaymentSchema } from '../payments/schemas/payment.schema';
+import { Refund, RefundSchema } from '../payments/schemas/refund.schema';
 import { HotelBooking, HotelBookingSchema } from './schemas/hotel-booking.schema';
 
 @Module({
@@ -16,6 +18,10 @@ import { HotelBooking, HotelBookingSchema } from './schemas/hotel-booking.schema
     ReferenceDataModule,
     MongooseModule.forFeature([
       { name: HotelBooking.name, schema: HotelBookingSchema },
+      // PAY-03: read-only access to this booking's payment and refund status. Registered here (not by
+      // importing PaymentsModule) because PaymentsModule already imports this module.
+      { name: Payment.name, schema: PaymentSchema },
+      { name: Refund.name, schema: RefundSchema },
     ]),
   ],
   controllers: [HotelBookingsController, HotelReservationsController],

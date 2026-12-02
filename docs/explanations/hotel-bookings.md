@@ -15,6 +15,7 @@ The pending booking expires after the shared ten-minute hold period. A scheduled
 - Expired holds are released by deleting `HELD` room-night records; a TTL deletion alone would not restore inventory safely.
 - Booking ownership is enforced in database filters, so another user's booking looks like a missing booking.
 - Hotel local time comes from the city's IANA timezone for check-in and checkout decisions.
+- The reservation details (`GET /api/hotel-bookings/:id`) include the latest payment attempt and the latest refund (PAY-03), so the frontend can show the payment and refund status and retry a failed payment after a page reload. Only the id, status and amounts are projected: no Stripe ids, client secrets or card data. The Payment and Refund models are registered read-only in this module, because the payments module already imports this one.
 - Every hotel-booking route has a Swagger response schema (`dto/hotel-booking-response.dto.ts`), so the frontend and the graders see the exact response shape.
 
 ## Questions a TA may ask
@@ -31,4 +32,4 @@ The pending booking expires after the shared ten-minute hold period. A scheduled
 
 ## Verification status
 
-`test/e2e/hotel-bookings.e2e-spec.ts` (22 tests) covers atomic multi-room holds and rollback, concurrent holds and range removal, the 10-minute hold length, overlap with Confirmed nights and with another unexpired hold, replacing an elapsed hold before the job runs, invalid and out-of-range dates, occupancy above the room maximum, child ages outside 0-17, duplicate and foreign rooms, totals from booking-time prices, owner access, grouping (Upcoming / Past / Cancelled, Expired hidden by default) and 10-per-page pagination, moderator scoping and pagination, expiry with inventory release, and the Confirmed to Completed transition after checkout. Typecheck passes and the suite passes 22/22.
+`test/e2e/hotel-bookings.e2e-spec.ts` covers atomic multi-room holds and rollback, concurrent holds and range removal, 12 parallel holds for 3 rooms (exactly 3 succeed), Swagger response schemas, payment and refund status on the details (PAY-03), the 10-minute hold length, overlap with Confirmed nights and with another unexpired hold, replacing an elapsed hold before the job runs, invalid and out-of-range dates, occupancy above the room maximum, child ages outside 0-17, duplicate and foreign rooms, totals from booking-time prices, owner access, grouping (Upcoming / Past / Cancelled, Expired hidden by default) and 10-per-page pagination, moderator scoping and pagination, expiry with inventory release, and the Confirmed to Completed transition after checkout. Typecheck passes and, with the HTL-18 concurrency PR merged, the suite passes 23/23 (2 December 2026).

@@ -2,12 +2,14 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { HOLD_MINUTES, PLATFORM_CURRENCY } from '../common/constants';
-import { BookingStatus, RoomNightKind } from '../common/enums';
+import { BookingStatus, BookingType, RoomNightKind } from '../common/enums';
 import { dateOnlyToUtc, todayIn } from '../common/time';
 import { AvailabilityService } from '../hotels/availability.service';
 import { Hotel } from '../hotels/schemas/hotel.schema';
 import { Room } from '../hotels/schemas/room.schema';
 import { RoomNight } from '../hotels/schemas/room-night.schema';
+import { Payment } from '../payments/schemas/payment.schema';
+import { Refund } from '../payments/schemas/refund.schema';
 import { City } from '../reference-data/schemas/city.schema';
 import { CreateHotelBookingDto } from './dto/create-hotel-booking.dto';
 import { HotelBookingListQueryDto } from './dto/hotel-booking-query.dto';
@@ -23,6 +25,8 @@ export class HotelBookingsService {
     @InjectModel(Room.name) private readonly rooms: Model<Room>,
     @InjectModel(RoomNight.name) private readonly nights: Model<RoomNight>,
     @InjectModel(City.name) private readonly cities: Model<City>,
+    @InjectModel(Payment.name) private readonly payments: Model<Payment>,
+    @InjectModel(Refund.name) private readonly refunds: Model<Refund>,
     private readonly availability: AvailabilityService,
   ) {}
 
@@ -151,7 +155,25 @@ export class HotelBookingsService {
     }
     if (!booking) throw new NotFoundException({ code: 'HOTEL_BOOKING_NOT_FOUND', message: 'Hotel booking not found.' });
     await this.completeBookingIfPast(booking);
-    return this.bookings.findOne(filter).lean();
+    const current = await this.bookings.findOne(filter).lean();
+    if (!current) throw new NotFoundException({ code: 'HOTEL_BOOKING_NOT_FOUND', message: 'Hotel booking not found.' });
+    // PAY-03: the latest payment attempt and the latest refund, projected without Stripe ids or secrets.
+    const [payment, refund] = await Promise.all([
+      this.payments.findOne({ bookingType: BookingType.HOTEL, bookingId: current._id })
+        .select('_id status amount currency succeededAt').sort({ attempt: -1, createdAt: -1 }).lean(),
+      this.refunds.findOne({ bookingType: BookingType.HOTEL, bookingId: current._id })
+        .select('_id status amount refundPercent failureMessage').sort({ createdAt: -1, _id: -1 }).lean(),
+    ]);
+    return {
+      ...current,
+      id: String(current._id),
+      payment: payment
+        ? { id: String(payment._id), status: payment.status, amount: payment.amount, currency: payment.currency, succeededAt: payment.succeededAt ?? null }
+        : null,
+      refund: refund
+        ? { id: String(refund._id), status: refund.status, amount: refund.amount, refundPercent: refund.refundPercent, ...(refund.failureMessage ? { failureMessage: refund.failureMessage } : {}) }
+        : null,
+    };
   }
 
   async expireExpiredHolds(): Promise<number> {

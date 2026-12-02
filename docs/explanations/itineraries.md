@@ -61,7 +61,24 @@ The Itineraries module allows registered travelers to plan trips day by day, org
 
 ---
 
-## 3. Likely TA Questions & Answers
+## 3. Milestone 2 frontend (Member 7 scope)
+
+The private traveller UI covers `/itineraries` (the paginated list), `/itineraries/new` (private-by-default creation), `/itineraries/[id]` (read-only private overview), and `/itineraries/[id]/edit` (the editor). Private reads use `serverFetch`; browser writes use `apiClient`. No access token is read by client code. Destructive actions ask for confirmation, forms show backend validation errors, and the budget summary displays the selected currency, rate date and stale-rate notice when the backend reports cached rates.
+
+The editor can create and update itinerary details, add/edit/reorder/delete days, create/edit/delete activities and daily budgets, upload/remove activity images, and create/edit/delete intercity transport. Itinerary, day and activity dates and city groups are taken from API responses rather than stored in browser state. Hotel search embeds Member 5's `HotelSearchForm` and `HotelResults` against the owner-only `GET /api/itineraries/:id/hotels` route for the selected city group.
+
+The work plan calls for Member 3's reusable flight-search UI. That component is not present on the integration branch, so this page currently supplies a small itinerary-specific airport/date form and calls the existing itinerary flight endpoint. That endpoint searches destinations based on the itinerary's first-day city only; it does not search every city group. Integrating Member 3's shared component and a multi-group itinerary-flight contract remains a cross-member follow-up, not an implemented requirement here. Explore/public itinerary pages are outside this Member 7 slice.
+
+### Frontend design decisions
+
+- **Server-render private data.** The list, overview and edit page load with the session cookies forwarded by `serverFetch`; private itinerary data is not cached or exposed to guests.
+- **Use API responses as the source of truth.** After a write, the editor replaces itinerary state with the backend's response. The backend alone derives sequential day numbers, dates and city groups.
+- **Keep search state in the URL.** The chosen hotel city group and search filters survive reloads and browser navigation. Hotel dates follow that group's first and last itinerary day.
+- **Keep backend constraints visible.** The editor surfaces form errors, confirms deletions, limits currency choices through the shared picker, and presents the budget rate date and stale-rate flag from the backend.
+
+---
+
+## 4. Likely TA Questions & Answers
 
 ### Q1: "How do you prevent day numbers and dates from getting out of sync when a user deletes or reorders a day?"
 **Answer:** We never store day numbers or calendar dates in the database (Assumption A-44). The itinerary stores an ordered array of days and a `startDate`. Day $N$ is always index $N-1$, and its date is dynamically calculated as `startDate + (N - 1) days`. When a day is reordered via `PATCH /days/reorder` or deleted via `DELETE /days/:dayId`, the array elements are shifted, and the read-side mapper (`toItineraryView`) instantly derives the correct numbering, dates, and city groups without any risk of desynchronization.

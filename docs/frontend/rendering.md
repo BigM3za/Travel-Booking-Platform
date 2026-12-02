@@ -30,3 +30,12 @@
 | --- | --- | --- |
 | `/checkout/[type]/[id]` | SSR + client | The booking, its latest payment attempt and its policy snapshot are private and change with every payment, decline and expiry, so the server reads them with the user's cookies on every request (never cached). That lets a reload land on the right step (pay, retry after a decline, processing, paid or expired) and answer "not found" for another user's booking. The policy checkbox, the hold countdown and the Stripe card form (Stripe.js from js.stripe.com) are a client island. |
 | `/checkout/[type]/[id]/result` | SSR (+ client refresh while waiting) | The outcome must be exactly what the backend says, so the booking is read server-side on every request. Until Stripe's signed webhook confirms the booking, a small client component re-renders the server page every 2 seconds (A-601); it never decides the result itself. |
+
+## Itineraries and budgets (Member 7)
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/itineraries` | SSR | Itineraries are private and owner-specific, and the list changes after every create, edit or delete. The server checks the traveller role and uses `serverFetch` on every request. Page and sort live in the URL. |
+| `/itineraries/new` | SSR + client | The server checks the traveller role; the client validates the title, country list and first date, then creates a private itinerary through `apiClient`. |
+| `/itineraries/[id]` | SSR | The itinerary and its day, activity and city-group data are private and backend-derived. `serverFetch` reads the current owner's version on every request; a missing or non-owned itinerary becomes not-found. |
+| `/itineraries/[id]/edit` | SSR + client | The server authorizes and loads the private itinerary, budget summary, and URL-selected hotel/flight results on each request. Client islands submit trip, day, activity, image, budget and transport changes; day order and dates remain backend-derived. |

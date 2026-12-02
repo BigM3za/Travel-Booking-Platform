@@ -28,6 +28,7 @@ The pending booking expires after the shared ten-minute hold period. A scheduled
 6. **What does the hotel moderator reservation endpoint protect?** The role guard limits it to hotel moderators, and the moderator can access only the hotel assigned to their account. A moderator of another hotel, or an airline moderator, gets 403.
 7. **How is the total calculated?** Each room's subtotal is nights × that room's price at hold time; the total is the sum. Later room price edits do not change it.
 8. **How does a user cancel and see the refund first?** `POST /api/hotel-bookings/:id/cancel` with `confirm: false` returns the refund quote; the same call with `confirm: true` and the quoted amount and percent cancels (see payments.md and A-600).
+9. **How do you prove the hold is safe under load?** A test fires 12 holds in parallel at 3 free rooms (4 users per room). Exactly 3 succeed, each on a different room, the other 9 get 409, and only 6 room-nights are held.
 
 ## Verification status
 

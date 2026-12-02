@@ -87,6 +87,24 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     expect(await roomNights.countDocuments({ kind: RoomNightKind.HELD })).toBe(2);
   });
 
+  it('lets exactly as many of N parallel holds succeed as there are free rooms (HTL-18 concurrency)', async () => {
+    const { hotel, roomA, roomB } = await createHotelWithRooms();
+    const roomC = await rooms.create({ hotelId: hotel._id, name: `C-${hotelCounter}`, type: 'Double', beds: 1, maxOccupancy: 2, pricePerNight: 50, availabilityRanges: roomA.availabilityRanges, isActive: true });
+    const free = [roomA, roomB, roomC];
+    const users = Array.from({ length: 12 }, (_, i): AuthUser => ({ id: new Types.ObjectId().toString(), email: `racer${i}@travel.test`, role: Role.USER }));
+
+    // 12 users race for 3 rooms (4 per room) at the same moment.
+    const results = await Promise.all(users.map((user, i) =>
+      t.http.post('/api/hotel-bookings').set(...asUser(user)).send(holdBody(hotel, [free[i % free.length]]))));
+
+    expect(results.filter((result) => result.status === 201)).toHaveLength(3);
+    expect(results.filter((result) => result.status === 409)).toHaveLength(9);
+    const held = await bookings.find({}).lean();
+    expect(held).toHaveLength(3);
+    expect(new Set(held.map((booking) => String(booking.rooms[0].roomId))).size).toBe(3);
+    expect(await roomNights.countDocuments({ kind: RoomNightKind.HELD })).toBe(6);
+  });
+
   it('never lets a hold and concurrent availability-range removal both succeed', async () => {
     for (let attempt = 0; attempt < 5; attempt++) {
       const { hotel, roomA } = await createHotelWithRooms();

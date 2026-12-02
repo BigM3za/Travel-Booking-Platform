@@ -16,10 +16,14 @@ interface SeededFlight {
   cabins: { id: string; cabinClass: string; seatsRemaining: number }[];
 }
 
+/** Setup only. Now and then the first call after a pause fails in the Next.js proxy (ECONNRESET), so it is tried again. */
 async function newTraveller(request: APIRequestContext): Promise<void> {
-  const email = `flight-booking-${randomUUID()}@example.test`;
-  expect((await request.post('/api/auth/register', { data: { name: 'Flight Traveller', email, password, acceptTerms: true } })).ok()).toBeTruthy();
-  expect((await request.post('/api/auth/login', { data: { email, password } })).ok()).toBeTruthy();
+  await expect(async () => {
+    const email = `flight-booking-${randomUUID()}@example.test`;
+    const registered = await request.post('/api/auth/register', { data: { name: 'Flight Traveller', email, password, acceptTerms: true } });
+    expect(registered.status()).toBe(201);
+    expect((await request.post('/api/auth/login', { data: { email, password } })).ok()).toBeTruthy();
+  }).toPass({ timeout: 15_000 });
 }
 
 /** A seeded daily flight on a random day (the seed covers the next 60 days), so parallel tests rarely share one. */
@@ -109,10 +113,12 @@ test('a traveller holds seats, adds passengers with a bag, reviews the price and
   await expect(page.getByText('1 extra bag: 12.5 kg')).toBeVisible();
   for (const amount of ['$198.00', '$40.00', '$238.00']) await expect(page.getByText(amount, { exact: true })).toBeVisible();
 
-  // Hand-over to Member 6's checkout.
+  // Hand-over to Member 6's checkout. Its error state has the same heading, so check what only a loaded flight shows.
   await page.getByRole('link', { name: 'Continue to payment' }).click();
   await expect(page).toHaveURL(new RegExp(`/checkout/FLIGHT/${bookingId}$`));
-  await expect(page.getByRole('heading', { level: 1, name: 'Checkout' })).toBeVisible();
+  await expect(page.getByText('Review your flights, accept the policies and pay.').filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Policies' }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('$238.00').filter({ visible: true }).first()).toBeVisible();
 });
 
 test('a held booking is resumed from My flight bookings, and looks missing to another traveller', async ({ page, browser }) => {

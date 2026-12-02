@@ -189,6 +189,17 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     expect((await bookings.findById(bookingId).lean())?.status).toBe(BookingStatus.CONFIRMED);
   });
 
+  it('documents a response schema for every hotel-booking route in Swagger (HTL-16, HTL-17, HTL-20, HTL-22)', async () => {
+    const doc = (await t.http.get('/api/docs-json').expect(200)).body;
+    const schemaOf = (path: string, method: string, status: string) => doc.paths[path][method].responses[status].content['application/json'].schema;
+
+    expect(schemaOf('/api/hotel-bookings', 'post', '201')).toEqual({ $ref: '#/components/schemas/HotelBookingDto' });
+    expect(schemaOf('/api/hotel-bookings/{id}', 'get', '200').$ref).toMatch(/^#\/components\/schemas\/HotelBooking/);
+    expect(JSON.stringify(schemaOf('/api/hotel-bookings', 'get', '200'))).toContain('HotelBookingListItemDto');
+    expect(JSON.stringify(schemaOf('/api/hotels/{id}/reservations', 'get', '200'))).toContain('HotelBookingDto');
+    expect(Object.keys(doc.components.schemas.HotelBookingDto.properties)).toEqual(expect.arrayContaining(['status', 'rooms', 'total', 'expiresAt', 'policySnapshot']));
+  });
+
   it('lists only an owner’s bookings and returns the same 404 for another user', async () => {
     const { hotel, roomA } = await createHotelWithRooms();
     const created = await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(holdBody(hotel, [roomA])).expect(201);

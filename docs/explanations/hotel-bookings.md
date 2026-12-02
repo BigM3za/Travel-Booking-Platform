@@ -15,6 +15,7 @@ The pending booking expires after the shared ten-minute hold period. A scheduled
 - Expired holds are released by deleting `HELD` room-night records; a TTL deletion alone would not restore inventory safely.
 - Booking ownership is enforced in database filters, so another user's booking looks like a missing booking.
 - Hotel local time comes from the city's IANA timezone for check-in and checkout decisions.
+- Every hotel-booking route has a Swagger response schema (`dto/hotel-booking-response.dto.ts`), so the frontend and the graders see the exact response shape.
 
 ## Questions a TA may ask
 

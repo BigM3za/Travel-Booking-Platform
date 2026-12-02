@@ -281,7 +281,10 @@ Tool: Claude Code (claude-opus-5-5)
 Related Requirement: FLT-12, FLT-19, FLT-21, FLT-22, FLT-23, FLT-25, FLT-26, FLT-29, GEN-11
 
 Prompt:
-Summary, not word for word. I pasted the leader's review of PR 5, which asks for a Playwright spec of the flight booking flow (hold, passengers, summary, checkout) before the integration days, and asked Claude Code to finish what is left of my work.
+Summary, not word for word. Complete the remaining items of my Milestone 2 module, following the team leader's review of PR 5:
+- Add 1 to 3 Playwright tests for my main workflow (hold, passengers, summary, checkout), ready for the integration days (4 to 6 December), following the existing checkout and hotel booking specs.
+- Close the other open points of my module and bring its documentation up to date.
+The rules I set for my Milestone 2 work applied here too: frontend and docs only, no new packages, no secrets, the in-memory backend only (never Atlas), and an honest record of what was and was not tested.
 
 How the output was used:
 Claude Code wrote frontend/e2e/flight-booking.spec.ts with three tests: the booking flow up to checkout, a held booking in the list and details (and "not found" for another traveller), and the airline moderator's page with the CSV export. It corrected the A-419 status and a comment in booking-utils.ts (Member 6's checkout route is merged now), my traceability rows and docs/explanations/flight-bookings.md.

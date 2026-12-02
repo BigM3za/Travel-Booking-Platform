@@ -25,6 +25,14 @@
 | `/bookings/flights/[id]` | SSR + client | The booking, its payment and its refund are private and change with payment, cancellation and refund processing, so the server reads them with the user's cookies on every request (never cached) and answers "not found" for a malformed id or another user's booking. The e-ticket download (session refresh first) and the cancellation dialog (refund preview, then confirmation) are client islands. |
 | `/airline/flights/[id]/bookings` | SSR + client | Passenger data is private to the flight's own airline and changes with every payment, cancellation and completion, so the server reads it with the moderator's cookies on every request (never cached). The sort and page live in the URL (`?sort=&page=`) as plain links. The work plan says SSR; the one client island is the CSV link, which refreshes the session before the download because the access cookie lasts 15 minutes and `/api` requests do not pass through `proxy.ts`. |
 
+## Hotel search, hotel pages and reviews (Member 5)
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/hotels` | SSR | The whole search lives in the URL (A-66 names plus price, rating, sort and page), so every search is a server render of a shareable link. Free rooms change with every booking, so results are never cached; the data is public, so it is read without the visitor's cookies. Only the search card runs in the browser. |
+| `/hotels/[id]` | SSR + client | The free rooms for the stay in the URL change with every booking, so the hotel is read on every request. It is read with the visitor's cookies, because a deactivated hotel (admins and its moderator) and a hidden review (its author) depend on who asks. The stay form, the room picker and the Report button run in the browser. |
+| Review section on `/bookings/hotels/[id]` | SSR + client | `<BookingReview>` reads the traveller's own review of the reservation with their cookies on every request; writing, editing and deleting it run in the browser, then refresh the page. |
+
 ## Checkout, payments and hotel bookings (Member 6)
 
 | Route | Rendering | Reason |

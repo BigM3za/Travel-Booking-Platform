@@ -47,7 +47,9 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
   - Check-in is the group's first day and check-out the day after its last day. The same search then runs for that city.
 - **Reviews** (`reviews.service.ts`, `reviews.controller.ts`, HTL-23 and HTL-24):
   - The owner of a Completed reservation posts one rating (1-5) and optional text (≤ 1000 characters) with `POST /api/hotel-bookings/:id/review`. They can edit it (`PATCH /api/reviews/:id`) or delete it (`DELETE /api/reviews/:id`).
+  - `GET /api/hotel-bookings/:id/review` returns `{ review }`: the traveller's review of that reservation, or `null` before they write one (A-508). The reservation page uses it to show the form or the review after a reload.
   - Each change recalculates the hotel's `ratingAvg` and `ratingCount` in the same transaction.
+  - Every review includes `userId`, the author, so the Report button is hidden on the user's own review (A-508).
   - `GET /api/hotels/:id/reviews` is public. It shows the average, the count and the reviews, newest first and paginated. The hotel page shows the 5 newest.
 - **Review moderation** (`review-moderation.ts`, GEN-10): the REVIEW handler for Member 8's report, hide and delete system.
   - Hiding or deleting a review recalculates the rating, because hidden reviews don't count (A-49).
@@ -146,6 +148,11 @@ Code: `frontend/app/hotels/`, `frontend/components/hotels/`. Tests: `frontend/te
   - The visitor ticks one or more free rooms. The page adds up the total and how many people they sleep, warns if that is less than the guests, and the "Book" link opens Member 6's `/hotels/[id]/book` with the picked rooms (A-507).
   - Without dates it lists the hotel's rooms with their price per night and asks for dates.
   - A stay the backend refuses (a past check-in) still shows the hotel, with the backend's message in the rooms section.
+- **Review form (HTL-23), for Member 6's `/bookings/hotels/[id]`.** `<BookingReview bookingId status />` is a server component: on a Completed reservation it reads the traveller's review (`GET /api/hotel-bookings/:id/review`) and renders `ReviewForm` (client).
+  - No review yet: five star radio buttons (keyboard and screen-reader friendly) and an optional text with a characters-left counter. The checks mirror the backend (a whole number 1-5; at most 1000 characters after trimming), and backend field errors appear under the fields.
+  - A review: its stars, date and text, with **Edit review** (the same form, prefilled) and **Delete review**, which asks first (GEN-03). A review hidden by an admin shows a notice that only the author and admins see it.
+  - A Confirmed reservation shows a note that reviews open after check-out; other statuses show nothing. The backend still decides who may review what.
+- **Report button on reviews (GEN-09).** Each review on `/hotels/[id]` has Member 8's `<ReportButton targetType="REVIEW">`, which only travellers see, and not on their own review.
 - **For Member 7 (ITN-25).** `HotelSearchForm` with `variant="filters"`, `pathname` and `keep` (e.g. `{ group: '2' }`) gives the guests, rooms, price, rating and sort controls without destination and dates. `hotelFilterQuery(readHotelSearch(params))` is the query for `GET /api/itineraries/:id/hotels`, and `HotelResults` renders its answer, with the group's stay passed on to the hotel page.
 
 ### Key decisions
@@ -174,3 +181,9 @@ No. The hotel page forwards the visitor's login cookies, and the backend decides
 
 **Q23. What does the visitor see while a search runs, or when it fails?**
 `loading.tsx` shows a skeleton while the server renders. A search the backend refuses shows its message next to the form, and its field errors under the right fields, so the visitor can fix it. A backend that is down shows the shared error page with "Try again". An empty search says why and offers to remove the filters.
+
+**Q24. How does a traveller review a stay, and why is there a GET endpoint for "my review"?**
+On a Completed reservation, Member 6's page shows `<BookingReview>`: a star rating and an optional text. After saving, the review shows with Edit and Delete. To show the saved review (and its id, which edit and delete need) after a reload, the page must be able to read it, so `GET /api/hotel-bookings/:id/review` returns the traveller's review of that reservation or `null` (A-508). Like the other review endpoints, another user's reservation is a 404.
+
+**Q25. What stops a user from reviewing twice, reviewing someone else's stay, or reporting their own review?**
+The backend: one review per reservation (a unique index, 409 `REVIEW_ALREADY_EXISTS`), only the owner of a Completed reservation (404 for anyone else, 409 `BOOKING_NOT_COMPLETED` before check-out), and Member 8's report endpoint refuses reports of your own content. The frontend only mirrors this: the form appears only on Completed stays, and the Report button is hidden on your own review using the review's `userId`.

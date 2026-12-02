@@ -80,6 +80,19 @@ export class ReviewsService {
     }
   }
 
+  /**
+   * HTL-23: the traveller's review of their reservation, or null before they write one, so the reservation page
+   * can show the form or the review with Edit and Delete. Another user's reservation is a 404 (ACC-11).
+   */
+  async findForBooking(bookingId: string, user: AuthUser) {
+    const booking = await this.bookings
+      .findOne({ _id: new Types.ObjectId(bookingId), userId: new Types.ObjectId(user.id) }, { _id: 1 })
+      .lean();
+    if (!booking) throw new NotFoundException({ code: 'BOOKING_NOT_FOUND', message: 'Booking not found' });
+    const review = await this.reviews.findOne({ bookingId: booking._id }).lean<PlainReview>();
+    return { review: review ? this.toView(review, await this.authorNames([review])) : null };
+  }
+
   /** HTL-23: the author edits the rating and/or text; the hotel's rating is recalculated. */
   async update(reviewId: string, user: AuthUser, dto: UpdateReviewDto) {
     const changes: Partial<Review> = {};
@@ -191,6 +204,7 @@ export class ReviewsService {
       _id: String(review._id),
       hotelId: String(review.hotelId),
       bookingId: String(review.bookingId),
+      userId: String(review.userId),
       rating: review.rating,
       text: review.text,
       authorName: names.get(String(review.userId)) ?? DELETED_USER_NAME,

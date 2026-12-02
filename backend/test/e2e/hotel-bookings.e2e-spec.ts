@@ -1,13 +1,15 @@
 import { getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AuthUser } from '../../src/common/auth/auth-user';
-import { BookingStatus, ProviderType, Role, RoomNightKind } from '../../src/common/enums';
+import { BookingStatus, BookingType, CancelledBy, PaymentStatus, ProviderType, RefundStatus, Role, RoomNightKind } from '../../src/common/enums';
 import { addDays, dateOnlyToUtc, todayIn } from '../../src/common/time';
 import { HotelBooking, HotelBookingDocument } from '../../src/hotel-bookings/schemas/hotel-booking.schema';
 import { HotelBookingsService } from '../../src/hotel-bookings/hotel-bookings.service';
 import { Hotel, HotelDocument } from '../../src/hotels/schemas/hotel.schema';
 import { Room, RoomDocument } from '../../src/hotels/schemas/room.schema';
 import { RoomNight, RoomNightDocument } from '../../src/hotels/schemas/room-night.schema';
+import { Payment } from '../../src/payments/schemas/payment.schema';
+import { Refund } from '../../src/payments/schemas/refund.schema';
 import { City } from '../../src/reference-data/schemas/city.schema';
 import { asUser, createTestApp, TestApp } from '../utils/test-app';
 
@@ -18,6 +20,8 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
   let bookings: Model<HotelBookingDocument>;
   let roomNights: Model<RoomNightDocument>;
   let cities: Model<City>;
+  let payments: Model<Payment>;
+  let refunds: Model<Refund>;
   let hotelCounter = 0;
   const alice: AuthUser = { id: new Types.ObjectId().toString(), email: 'alice@travel.test', role: Role.USER };
   const bob: AuthUser = { id: new Types.ObjectId().toString(), email: 'bob@travel.test', role: Role.USER };
@@ -29,12 +33,16 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     bookings = t.app.get(getModelToken(HotelBooking.name));
     roomNights = t.app.get(getModelToken(RoomNight.name));
     cities = t.app.get(getModelToken(City.name));
-    await Promise.all([hotels.init(), rooms.init(), bookings.init(), roomNights.init()]);
+    payments = t.app.get(getModelToken(Payment.name));
+    refunds = t.app.get(getModelToken(Refund.name));
+    await Promise.all([hotels.init(), rooms.init(), bookings.init(), roomNights.init(), payments.init(), refunds.init()]);
   });
 
   afterAll(async () => { await t.close(); });
 
   beforeEach(async () => {
+    await refunds.deleteMany({});
+    await payments.deleteMany({});
     await roomNights.deleteMany({});
     await bookings.deleteMany({});
     await rooms.deleteMany({});
@@ -201,6 +209,27 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     await t.http.get(`/api/hotels/${hotel._id}/reservations`).set(...asUser(moderator)).expect(200);
     await t.http.get(`/api/hotels/${hotel._id}/reservations`).set(...asUser(bob)).expect(403);
     await t.http.post('/api/hotel-bookings').set(...asUser(moderator)).send(holdBody(hotel, [roomB])).expect(403);
+  });
+
+  it('shows the latest payment and refund status on my reservation details without Stripe ids (PAY-03)', async () => {
+    const { hotel, roomA } = await createHotelWithRooms();
+    const created = await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(holdBody(hotel, [roomA])).expect(201);
+    const bookingId = String(created.body._id ?? created.body.id);
+
+    const before = await t.http.get(`/api/hotel-bookings/${bookingId}`).set(...asUser(alice)).expect(200);
+    expect(before.body).toMatchObject({ id: bookingId, payment: null, refund: null });
+
+    const owner = new Types.ObjectId(alice.id);
+    const booking = new Types.ObjectId(bookingId);
+    await payments.create({ bookingType: BookingType.HOTEL, bookingId: booking, userId: owner, amount: 100, status: PaymentStatus.FAILED, attempt: 1, stripePaymentIntentId: 'pi_failed_secret' });
+    const [paid] = await payments.create([{ bookingType: BookingType.HOTEL, bookingId: booking, userId: owner, amount: 100, status: PaymentStatus.SUCCEEDED, attempt: 2, succeededAt: new Date(), stripePaymentIntentId: 'pi_paid_secret' }]);
+    const [refund] = await refunds.create([{ paymentId: paid._id, bookingType: BookingType.HOTEL, bookingId: booking, userId: owner, amount: 50, refundPercent: 50, cancelledBy: CancelledBy.USER, status: RefundStatus.FAILED, failureMessage: 'Card expired', stripeRefundId: 're_secret' }]);
+
+    const after = await t.http.get(`/api/hotel-bookings/${bookingId}`).set(...asUser(alice)).expect(200);
+    expect(after.body.payment).toEqual({ id: String(paid._id), status: PaymentStatus.SUCCEEDED, amount: 100, currency: 'USD', succeededAt: expect.any(String) });
+    expect(after.body.refund).toEqual({ id: String(refund._id), status: RefundStatus.FAILED, amount: 50, refundPercent: 50, failureMessage: 'Card expired' });
+    expect(JSON.stringify(after.body)).not.toMatch(/pi_|re_secret/);
+    await t.http.get(`/api/hotel-bookings/${bookingId}`).set(...asUser(bob)).expect(404);
   });
 
   it('totals each room as nights x its price at booking time and keeps that price after a room edit (HTL-16)', async () => {

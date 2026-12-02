@@ -1198,3 +1198,12 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - The review form (HTL-23) is added to Completed stays when Member 5's `ReviewForm` is on develop; until then the page shows no review form rather than a stand-in.
 - **Owner:** Member 6 (Mohamed Reyad Mohamed)
 - **Status:** implemented (Milestone 2 frontend); review form pending Member 5
+
+### A-605: The hotel moderator sees the guest's name, not their contact details
+- **Sources:** HTL-22 ("view reservations for their hotel (guest, dates, status)"), ACC-11, Milestone 2 work plan (Member 6: `/hotel/reservations`)
+- **Ambiguity:** HTL-22 asks for the guest, but `GET /api/hotels/:id/reservations` returned only the guest's user id, which means nothing to a moderator. The requirement doesn't say which guest details to show.
+- **Interpretation:**
+  - Each reservation in the moderator's list carries `guestName`: the name on the guest's account (or `null` if the account no longer exists). The email, phone and every other account field stay private; the list already has the dates, rooms, adults, children's ages, status, reference and total.
+  - The page lists every reservation of the moderator's ONE hotel (taken from their account by `requireModerator`, never from the URL), by check-in date, including holds awaiting payment and expired ones, each with its status.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2)

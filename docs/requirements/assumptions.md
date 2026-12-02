@@ -1116,7 +1116,7 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Ambiguity:** The booking summary's "Continue to payment" opens Member 6's checkout page, which takes a booking type and a booking id (`/checkout/[type]/[id]`). That page is not merged yet, so the exact `[type]` value is not fixed.
 - **Interpretation:** the flight booking page links to `/checkout/FLIGHT/<bookingId>`, using the backend `BookingType` enum value. The value is one constant, `CHECKOUT_BOOKING_TYPE` in `frontend/components/flight-bookings/booking-utils.ts` (unit-tested), so it changes in one place if Member 6's route uses another value.
 - **Owner:** Member 4 (Mohamed Nasr), to be confirmed with Member 6
-- **Status:** proposed (must match Member 6's checkout route when it is merged)
+- **Status:** implemented. Member 6's checkout route is merged and takes `FLIGHT`; `frontend/e2e/flight-booking.spec.ts` follows "Continue to payment" to `/checkout/FLIGHT/<bookingId>`.
 
 ### A-420: Matching a booked leg to its cabin on the booking page
 - **Sources:** FLT-19, FLT-21, `backend/src/flight-bookings/dto/flight-booking.dto.ts` (`FlightBookingSegmentSummaryDto`), `backend/src/flights/flights.service.ts` (one cabin per class per flight)

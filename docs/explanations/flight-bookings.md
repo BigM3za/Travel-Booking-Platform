@@ -574,7 +574,11 @@ cookie lasts 15 minutes and `/api` requests are not refreshed by `proxy.ts`), th
    filter keeps only code, message and details).
 5. On success the page is refreshed from the server and shows Cancelled with its refund.
 
-The e-ticket and cancel flows are unit-tested; they are still to be tested by hand with a confirmed booking.
+The e-ticket and cancel flows are unit-tested. They were also run once with a scripted browser on the in-memory
+backend, on bookings set to Confirmed directly in that database: PDF download, refund preview, "Keep booking",
+cancellation with the seat released, and a quote that changed before confirming. The in-memory backend has no
+Stripe keys, so that refund ended as "Refund failed". A booking paid and refunded through Stripe is still to be
+checked.
 
 ### Why preview the refund again after a 409 instead of using the error's numbers?
 
@@ -615,8 +619,8 @@ malformed id show `not-found.tsx`, anything else goes to `error.tsx`.
 `/api/flights/:id/passengers/export`. It is not a Next.js `Link`, which would prefetch the API route. A click
 refreshes the session first, then opens the URL.
 
-The filled table is covered by unit tests and was looked at with made-up rows; it is still to be checked by hand
-with a real confirmed booking.
+The filled table is covered by unit tests and was looked at with made-up rows; it is still to be checked with a
+booking paid through Stripe.
 
 ### What stops a moderator reading another airline's passengers by changing the id in the URL?
 
@@ -632,3 +636,25 @@ seat.
 
 The table is paginated and has one row per booking. The CSV is the passenger list of the whole flight: one row per
 passenger, all pages, always newest booking first.
+
+## Frontend: Playwright tests `frontend/e2e/flight-booking.spec.ts` (Milestone 2)
+
+Three tests on the in-memory, seeded backend (never Atlas):
+
+1. **Main flow:** a new traveller opens `/flights/[id]/book`, sees the "more infants than adults" error, holds
+   seats for an adult and an infant, gets the backend's age error for a wrong date of birth, corrects it, adds a
+   bag, checks the prices on the summary and follows "Continue to payment" to `/checkout/FLIGHT/<id>`.
+2. **Held booking:** it is listed in `/bookings/flights`, its details show "Not paid yet" without e-ticket or
+   cancel buttons, "Continue booking" resumes the same hold, and another traveller gets "Booking not found".
+3. **Airline moderator:** after a hold, the flight's seats remaining go down by one, the CSV downloads, another
+   airline's flight is refused, and a traveller is sent to the forbidden page.
+
+### Why do the tests stop at checkout?
+
+The in-memory backend has no Stripe keys, so no payment can succeed and no booking can become Confirmed through the
+real flow. Faking a payment in the test would prove nothing. The payment is shown live with `stripe listen`.
+
+### How do parallel tests avoid each other on one shared database?
+
+Every test registers its own traveller and uses a seeded daily flight on a random day. The moderator test, which
+counts seats, has a route of its own (SPX301).

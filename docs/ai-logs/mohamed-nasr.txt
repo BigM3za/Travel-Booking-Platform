@@ -273,3 +273,18 @@ How the output was used:
 Claude Code read the controller, DTOs, service and access helper and found that the items have no price, booking time or id. It checked FLT-29 in the Excel: it asks for reference, passenger names, cabin, seats, status, seats remaining per cabin and the CSV, all of which the backend returns, so price and booking time were left out. It created app/airline/flights/[id]/bookings/ (page, loading, error, not-found), components/flight-bookings/moderator-bookings-utils.ts (row mapping, sort whitelist, links, 403/404 handling), moderator-bookings-table.tsx and export-passengers-link.tsx, added the flight status to the FlightDetails type, and wrote tests/unit/flight-moderator-bookings.test.ts. It added assumptions A-425 and A-426, the rendering row, an append-only FLT-29 traceability note and a section in docs/explanations/flight-bookings.md, and made the PR 4 follow-ups. Lint, typecheck, build and npm test passed.
 Checks were run with a scripted headless Chrome against the in-memory backend (9 checks, all passed). The filled-table checks used test rows written directly into the in-memory database. Not tested with a booking confirmed through a real Stripe payment.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-12, FLT-19, FLT-21, FLT-22, FLT-23, FLT-25, FLT-26, FLT-29, GEN-11
+
+Prompt:
+Summary, not word for word. I pasted the leader's review of PR 5, which asks for a Playwright spec of the flight booking flow (hold, passengers, summary, checkout) before the integration days, and asked Claude Code to finish what is left of my work.
+
+How the output was used:
+Claude Code wrote frontend/e2e/flight-booking.spec.ts with three tests: the booking flow up to checkout, a held booking in the list and details (and "not found" for another traveller), and the airline moderator's page with the CSV export. It corrected the A-419 status and a comment in booking-utils.ts (Member 6's checkout route is merged now), my traceability rows and docs/explanations/flight-bookings.md.
+The spec was run against the in-memory backend and a production build of the frontend, with installed Chrome and a temporary Playwright config, because the e2e config is not on develop yet: 24 of 24 passed with each test repeated 8 times in parallel, and it passed in every run of the whole e2e folder. In some of those runs tests of other members failed; most of them also failed in runs without this spec.
+The e-ticket and cancel flows of PR 4 were checked with a scripted headless Chrome against the in-memory backend (5 checks, all passed). The bookings were set to Confirmed, with a payment record, directly in the in-memory database. Not tested with a booking paid or refunded through Stripe.
+================================================

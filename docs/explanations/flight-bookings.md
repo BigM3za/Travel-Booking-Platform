@@ -592,3 +592,43 @@ silently applying a different refund.
 
 The button calls Member 1's `refreshSession()` before opening `/api/flight-bookings/:id/e-ticket`. If the
 refresh fails, the session is over and the page asks the user to sign in again instead of opening a raw 401.
+
+## Frontend: the airline moderator's bookings `/airline/flights/[id]/bookings` (Milestone 2)
+
+One flight's bookings for the moderator of its airline (FLT-29), from `GET /api/flights/:id/bookings`. SSR +
+client: the server reads the list with the moderator's cookies on every request; only the CSV link runs in the
+browser.
+
+**What it shows** (A-425). Seats remaining per cabin (always, even with no bookings), then a table with
+reference, passenger names and types, cabin, seats and status. The items have no id, so the unique reference is
+the row key. On a phone the table scrolls sideways inside its own box. The title comes from the public
+`GET /api/flights/:id`, requested in parallel; if it fails, the page uses a plain title.
+
+**Sort and pages.** `?sort=` and `?page=` are in the URL. `readModeratorSort` only lets through the three sorts
+the page offers, because the backend answers 400 for others. Page links keep the sort; sort links go to page 1.
+
+**Who gets in** (A-426). `requireModerator('AIRLINE')` sends guests to login and other roles to `/forbidden`. The
+backend then checks that the flight belongs to the moderator's one airline: 403 shows its message, 404 and a
+malformed id show `not-found.tsx`, anything else goes to `error.tsx`.
+
+**CSV export** (`export-passengers-link.tsx`). A plain `<a href download>` to
+`/api/flights/:id/passengers/export`. It is not a Next.js `Link`, which would prefetch the API route. A click
+refreshes the session first, then opens the URL.
+
+The filled table is covered by unit tests and was looked at with made-up rows; it is still to be checked by hand
+with a real confirmed booking.
+
+### What stops a moderator reading another airline's passengers by changing the id in the URL?
+
+The backend, not the page. `assertModeratorAssignment` compares the flight's `airlineId` with the one airline on
+the moderator's account and answers 403 for both the list and the CSV. The page only shows that answer.
+
+### Why can a booking list more passengers than seats?
+
+Infants travel on an adult's lap and take no seat (FLT-12), so one adult with an infant is two passengers and one
+seat.
+
+### Why does the CSV contain more rows than the table?
+
+The table is paginated and has one row per booking. The CSV is the passenger list of the whole flight: one row per
+passenger, all pages, always newest booking first.

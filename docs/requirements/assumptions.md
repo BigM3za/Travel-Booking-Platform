@@ -1177,3 +1177,22 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - A test card that needs 3-D Secure is handled with Stripe's `handleNextAction`; the webhook still decides the outcome.
 - **Owner:** Member 6 (Mohamed Reyad Mohamed)
 - **Status:** implemented (Milestone 2 frontend)
+
+### A-425: What the airline moderator's bookings page shows
+- **Sources:** FLT-29, GEN-05, A-415, A-416, `backend/src/flight-bookings/dto/flight-moderator-booking.dto.ts`, `backend/src/flight-bookings/flight-bookings.service.ts` (`listForFlight`, `exportPassengers`)
+- **Ambiguity:** FLT-29 names the booking fields, the seats remaining and the CSV, but not the order of the list, whether the CSV follows the page on screen, or how the flight is identified on the page.
+- **Interpretation:**
+  - The table shows exactly the fields FLT-29 names: reference, passenger names (with adult, child or infant), cabin, seats and status. The backend sends no price, booking time or booking id for this view, and FLT-29 asks for none.
+  - "Seats remaining per cabin" is shown for every flight, also one without bookings. "Seats" in a row counts adults and children only, because infants have no seat.
+  - The list is sorted newest first (the backend default), by reference or by status. An unknown `?sort=` falls back to newest first. Page links keep the sort; a new sort starts at page 1.
+  - The CSV is always the whole flight, one row per passenger, whatever page or sort is on screen. The page says so.
+  - The title (flight number, route, local departure time, flight status) comes from the public `GET /api/flights/:id`. If that request fails, the page keeps a plain title and still shows the bookings.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `app/airline/flights/[id]/bookings/`, `components/flight-bookings/moderator-bookings-utils.ts`); unit-tested
+
+### A-426: A moderator opening another airline's flight
+- **Sources:** FLT-29, ACC-13, GEN-13, GEN-16, A-65, `backend/src/accounts/access.ts` (`assertModeratorAssignment`)
+- **Ambiguity:** the flight id is in the URL, so an airline moderator can open the bookings page of a flight that is not their airline's. The requirements say the request is rejected, not what the page shows.
+- **Interpretation:** the page requires an airline moderator (`requireModerator('AIRLINE')`: guests go to login, other roles to `/forbidden`), and the backend compares the flight's airline with the account's one assigned airline. On its 403 `PROVIDER_NOT_ASSIGNED` the page shows the backend's message, with no data and no "Try again". It does not redirect to `/forbidden`, whose text is about another type of account. An unknown flight (404) and a malformed id both show "Flight not found".
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `app/airline/flights/[id]/bookings/page.tsx`); unit-tested

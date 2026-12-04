@@ -1102,7 +1102,7 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - **Booking hand-over:** "Book" opens `/hotels/{id}/book?checkIn=…&checkOut=…&guests=N&roomIds=<roomId>,<roomId>`, with the ids of the ticked rooms comma-separated. Member 6's page reads them, assigns adults and children per room (HTL-16) and holds the rooms. The backend checks the rooms again.
   - **Itinerary search (ITN-25):** Member 7 uses `HotelSearchForm` with `variant="filters"` (no destination or dates; the city group sets them) and `HotelResults`, with the same filter names on its own page.
 - **Owner:** Member 5 (Eyad Alsayed), with Member 6 (booking page) and Member 7 (itinerary search)
-- **Status:** proposed (needs Member 6's agreement on `roomIds`); unit-tested in `frontend/tests/unit/hotels-search-params.test.ts`
+- **Status:** agreed: Member 6's `/hotels/[id]/book` (PR #93) reads exactly these parameters; unit-tested in `frontend/tests/unit/hotels-search-params.test.ts`
 
 ### A-418: Editing passengers re-enters document numbers
 - **Sources:** FLT-19, FLT-21, A-402, `backend/src/flight-bookings/flight-bookings.service.ts` (`getForUser` projection)
@@ -1226,3 +1226,13 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** the page requires an airline moderator (`requireModerator('AIRLINE')`: guests go to login, other roles to `/forbidden`), and the backend compares the flight's airline with the account's one assigned airline. On its 403 `PROVIDER_NOT_ASSIGNED` the page shows the backend's message, with no data and no "Try again". It does not redirect to `/forbidden`, whose text is about another type of account. An unknown flight (404) and a malformed id both show "Flight not found".
 - **Owner:** Member 4 (Mohamed Nasr)
 - **Status:** implemented (Milestone 2 frontend, `app/airline/flights/[id]/bookings/page.tsx`); unit-tested
+
+### A-508: Reading my review of a reservation, and the author's id on reviews
+- **Sources:** HTL-23, GEN-09, docs/team-work-plan-m2.pdf (Member 5's ReviewForm on Member 6's completed reservations, "plus edit and delete"; Member 8's report button on reviews)
+- **Ambiguity:** HTL-23 lets the traveller edit and delete their review, but the API had no way to read the review of a reservation, so a reservation page could not show it (or its id, needed to edit or delete it) after a reload. Member 8's report button hides itself on the user's own content when it gets the owner's id, but reviews didn't carry one.
+- **Interpretation:**
+  - `GET /api/hotel-bookings/:id/review` (role USER) returns `{ review }`: the traveller's review of that reservation, or `null` before they write one (also for a reservation that isn't Completed yet). Another user's reservation is 404 `BOOKING_NOT_FOUND`, like the other review endpoints (ACC-11).
+  - Every review view (`POST`, `PATCH`, the hotel's list and the hotel page) includes `userId`, the author's id, so `<ReportButton ownerId>` is hidden on the user's own review. The backend still refuses a report of your own review.
+  - The frontend `<BookingReview bookingId status>` shows the form or the review (with Edit and Delete) on a Completed reservation, a note on a Confirmed one, and nothing otherwise.
+- **Owner:** Member 5 (Eyad Alsayed); Member 6 places `<BookingReview>` on `/bookings/hotels/[id]`
+- **Status:** implemented; e2e `backend/test/e2e/hotels-reviews.e2e-spec.ts`, unit `frontend/tests/unit/hotels-review.test.ts`

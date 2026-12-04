@@ -223,6 +223,66 @@ describe('Hotels: reviews and ratings (HTL-23, HTL-24)', () => {
     });
   });
 
+  describe('GET /api/hotel-bookings/:id/review (HTL-23)', () => {
+    it('returns null before the review, the review after it, and null again after a delete', async () => {
+      const alice = await makeUser('Alice');
+      const hotel = await makeHotel();
+      const bookingId = await booking(alice, hotel);
+      const mine = () =>
+        t.http
+          .get(`/api/hotel-bookings/${bookingId}/review`)
+          .set(...asUser(alice))
+          .expect(200);
+      expect((await mine()).body).toEqual({ review: null });
+      const created = await review(alice, bookingId, { rating: 5, text: 'Lovely' }).expect(201);
+      const found = (await mine()).body.review;
+      expect(found).toMatchObject({
+        _id: created.body._id,
+        bookingId,
+        userId: alice.id,
+        rating: 5,
+        text: 'Lovely',
+        authorName: 'Alice',
+      });
+      await t.http
+        .delete(`/api/reviews/${created.body._id}`)
+        .set(...asUser(alice))
+        .expect(204);
+      expect((await mine()).body).toEqual({ review: null });
+    });
+
+    it('a reservation that is not Completed yet has no review (null)', async () => {
+      const alice = await makeUser('Alice');
+      const bookingId = await booking(alice, await makeHotel(), BookingStatus.CONFIRMED);
+      const res = await t.http
+        .get(`/api/hotel-bookings/${bookingId}/review`)
+        .set(...asUser(alice))
+        .expect(200);
+      expect(res.body).toEqual({ review: null });
+    });
+
+    it("only the reservation's owner: another user gets 404, other roles 403, guests 401", async () => {
+      const alice = await makeUser('Alice');
+      const bob = await makeUser('Bob');
+      const bookingId = await booking(alice, await makeHotel());
+      await review(alice, bookingId, { rating: 4 }).expect(201);
+      const res = await t.http
+        .get(`/api/hotel-bookings/${bookingId}/review`)
+        .set(...asUser(bob))
+        .expect(404);
+      expect(res.body.code).toBe('BOOKING_NOT_FOUND');
+      await t.http
+        .get('/api/hotel-bookings/not-an-id/review')
+        .set(...asUser(alice))
+        .expect(400);
+      await t.http
+        .get(`/api/hotel-bookings/${bookingId}/review`)
+        .set(...asUser(admin))
+        .expect(403);
+      await t.http.get(`/api/hotel-bookings/${bookingId}/review`).expect(401);
+    });
+  });
+
   describe('PATCH and DELETE /api/reviews/:id (HTL-23)', () => {
     it('the author edits the rating and text, and the average is recalculated', async () => {
       const alice = await makeUser('Alice');

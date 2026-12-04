@@ -14,9 +14,12 @@ import { EmptyState } from '@/components/ui/states';
 import { useToast } from '@/components/ui/toast';
 import { apiClient } from '@/lib/api/api-client';
 import { errorMessage } from '@/lib/api/errors';
+import { referenceData } from '@/lib/api/reference';
 import { ImageUpload } from '@/components/ui/image-upload';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import type { BudgetCategory, Itinerary, ItineraryActivity, ItineraryBudgetEntry, ItineraryBudgetSummary, ItineraryDay, ItineraryTransportCost, Visibility } from './types';
+import { cityLabel, cityNameMap, type CityNames } from './city-names';
+import { activitySchema } from './activity-form';
 
 type MutationMethod = 'post' | 'patch' | 'delete';
 const categories: { value: BudgetCategory; label: string }[] = [
@@ -26,13 +29,34 @@ const categories: { value: BudgetCategory; label: string }[] = [
   { value: 'ACTIVITIES', label: 'Activities' },
 ];
 
-export function ItineraryEditor({ initial, initialSummary }: { initial: Itinerary; initialSummary: ItineraryBudgetSummary }) {
+export function ItineraryEditor({ initial, initialSummary, initialCityNames }: { initial: Itinerary; initialSummary: ItineraryBudgetSummary; initialCityNames: CityNames }) {
   const router = useRouter();
   const toast = useToast();
   const [itinerary, setItinerary] = useState(initial);
   const [summary, setSummary] = useState(initialSummary);
   const [summaryError, setSummaryError] = useState('');
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [cityNames, setCityNames] = useState(initialCityNames);
+  const [cityNamesError, setCityNamesError] = useState('');
+
+  async function refreshMissingCityNames(next: Itinerary) {
+    const cityIds = [...new Set([
+      ...next.days.map((day) => day.cityId),
+      ...next.cityGroups.map((group) => group.cityId),
+      ...next.transportCosts.flatMap((cost) => [cost.fromCityId, cost.toCityId]),
+    ])];
+    const missing = cityIds.filter((cityId) => !cityNames[cityId]);
+    if (missing.length === 0) return;
+    try {
+      const cities = (await Promise.all([...new Set(next.countries)].map((country) => referenceData.cities(country)))).flat();
+      const resolved = cityNameMap(cities, missing);
+      setCityNames((current) => ({ ...current, ...resolved }));
+      const unresolved = missing.filter((cityId) => !resolved[cityId]);
+      setCityNamesError(unresolved.length ? `Could not resolve city names for ${unresolved.join(', ')}.` : '');
+    } catch (error) {
+      setCityNamesError(`City names could not be refreshed: ${errorMessage(error)}`);
+    }
+  }
 
   async function refreshSummary(currency = summary.currency) {
     setSummaryLoading(true);
@@ -54,6 +78,7 @@ export function ItineraryEditor({ initial, initialSummary }: { initial: Itinerar
     else if (method === 'patch') next = await apiClient.patch<Itinerary>(path, options);
     else next = await apiClient.delete<Itinerary>(path);
     setItinerary(next);
+    void refreshMissingCityNames(next);
     void refreshSummary(summary.currency);
     return next;
   }
@@ -70,6 +95,7 @@ export function ItineraryEditor({ initial, initialSummary }: { initial: Itinerar
 
   return (
     <div className="space-y-8">
+      {cityNamesError && <p role="alert" className="rounded-md border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{cityNamesError}</p>}
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -121,7 +147,7 @@ export function ItineraryEditor({ initial, initialSummary }: { initial: Itinerar
           <div className="mt-5">
             <h3 className="font-semibold">By city group</h3>
             <ul className="mt-2 divide-y divide-border">
-              {summary.cityGroups.map((group) => <li key={`${group.cityId}-${group.firstDay}`} className="flex justify-between gap-3 py-2 text-sm"><span>{group.cityId} · Days {group.firstDay}–{group.lastDay}</span><Money amount={group.subtotal} currency={summary.currency} /></li>)}
+              {summary.cityGroups.map((group) => <li key={`${group.cityId}-${group.firstDay}`} className="flex justify-between gap-3 py-2 text-sm"><span>{cityLabel(cityNames, group.cityId)} · Days {group.firstDay}–{group.lastDay}</span><Money amount={group.subtotal} currency={summary.currency} /></li>)}
             </ul>
           </div>
         )}
@@ -140,6 +166,7 @@ export function ItineraryEditor({ initial, initialSummary }: { initial: Itinerar
                   itineraryId={itinerary.id}
                   day={day}
                   dayCount={itinerary.days.length}
+                  cityNames={cityNames}
                   onMutate={mutate}
                   onItineraryChange={setItinerary}
                 />
@@ -150,7 +177,7 @@ export function ItineraryEditor({ initial, initialSummary }: { initial: Itinerar
         <AddDayForm onAdd={(body) => mutate('post', `/itineraries/${itinerary.id}/days`, body)} />
       </section>
 
-      <TransportCostsEditor itinerary={itinerary} onMutate={mutate} />
+      <TransportCostsEditor itinerary={itinerary} cityNames={cityNames} onMutate={mutate} />
     </div>
   );
 }
@@ -199,13 +226,13 @@ function AddDayForm({ onAdd }: { onAdd: (body: { cityId: string; notes?: string 
   );
 }
 
-function DayEditor({ itineraryId, day, dayCount, onMutate, onItineraryChange }: { itineraryId: string; day: ItineraryDay; dayCount: number; onMutate: (method: MutationMethod, path: string, body?: unknown) => Promise<Itinerary>; onItineraryChange: (itinerary: Itinerary) => void }) {
+function DayEditor({ itineraryId, day, dayCount, cityNames, onMutate, onItineraryChange }: { itineraryId: string; day: ItineraryDay; dayCount: number; cityNames: CityNames; onMutate: (method: MutationMethod, path: string, body?: unknown) => Promise<Itinerary>; onItineraryChange: (itinerary: Itinerary) => void }) {
   const schema = z.object({ cityId: z.string().min(1, 'Choose a city'), notes: z.string().max(2000) });
   const form = useApiForm({ schema, defaultValues: { cityId: day.cityId, notes: day.notes }, onSubmit: (values) => onMutate('patch', `/itineraries/${itineraryId}/days/${day.id}`, values) });
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><CardTitle>Day {day.dayNumber}</CardTitle><p className="mt-1 text-sm text-muted"><DateOnly value={day.date} /></p></div>
+        <div><CardTitle>Day {day.dayNumber} · {cityLabel(cityNames, day.cityId)}</CardTitle><p className="mt-1 text-sm text-muted"><DateOnly value={day.date} /></p></div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="secondary" disabled={day.dayNumber <= 1} aria-label={`Move day ${day.dayNumber} earlier`} onClick={() => void onMutate('patch', `/itineraries/${itineraryId}/days/reorder`, { dayId: day.id, position: day.dayNumber - 1 })}>Move up</Button>
           <Button type="button" size="sm" variant="secondary" disabled={day.dayNumber >= dayCount} aria-label={`Move day ${day.dayNumber} later`} onClick={() => void onMutate('patch', `/itineraries/${itineraryId}/days/reorder`, { dayId: day.id, position: day.dayNumber + 1 })}>Move down</Button>
@@ -234,8 +261,6 @@ function DayEditor({ itineraryId, day, dayCount, onMutate, onItineraryChange }: 
   );
 }
 
-const activitySchema = z.object({ name: z.string().trim().min(1, 'Enter an activity').max(150), description: z.string().max(2000), time: z.string().refine((value) => value === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(value), 'Use 24-hour time, HH:mm'), amount: z.string(), currency: z.string() }).transform(({ amount, currency, time, ...values }) => ({ ...values, ...(time.trim() ? { time: time.trim() } : {}), ...(amount.trim() ? { cost: { amount: Number(amount), currency } } : { cost: null }) }));
-
 function ActivityEditor({ activity, onMutate, onItineraryChange }: { activity: ItineraryActivity; onMutate: (method: MutationMethod, path: string, body?: unknown) => Promise<Itinerary>; onItineraryChange: (itinerary: Itinerary) => void }) {
   const form = useApiForm({ schema: activitySchema, defaultValues: { name: activity.name, description: activity.description, time: activity.time ?? '', amount: activity.cost ? String(activity.cost.amount) : '', currency: activity.cost?.currency ?? 'USD' }, onSubmit: (values) => onMutate('patch', `/activities/${activity.id}`, values) });
   return (
@@ -245,7 +270,7 @@ function ActivityEditor({ activity, onMutate, onItineraryChange }: { activity: I
         <FormField label="Activity name" error={errorAt(form.formState.errors, 'name')} required><Input {...form.register('name')} maxLength={150} /></FormField>
         <FormField label="Description" error={errorAt(form.formState.errors, 'description')}><Textarea {...form.register('description')} rows={2} maxLength={2000} /></FormField>
         <div className="grid gap-3 sm:grid-cols-3">
-          <FormField label="Time" error={errorAt(form.formState.errors, 'time')} hint="24-hour clock"><Input type="time" {...form.register('time')} /></FormField>
+          <Controller name="time" control={form.control} render={({ field }) => <FormField label="Time" error={errorAt(form.formState.errors, 'time')} hint="24-hour clock"><Input type="time" {...field} onChange={(event) => field.onChange(event.currentTarget.value)} value={field.value ?? ''} /></FormField>} />
           <FormField label="Cost" error={errorAt(form.formState.errors, 'amount')}><Input type="number" min={0} step="0.01" {...form.register('amount')} /></FormField>
           <Controller name="currency" control={form.control} render={({ field }) => <FormField label="Currency"><CurrencyPicker {...field} /></FormField>} />
         </div>
@@ -276,21 +301,21 @@ function BudgetEntryEditor({ entry, onMutate }: { entry: ItineraryBudgetEntry; o
 
 const transportSchema = z.object({ mode: z.string().trim().min(1, 'Enter a transport mode').max(50), fromCityId: z.string().min(1, 'Choose the origin city'), toCityId: z.string().min(1, 'Choose the destination city'), amount: z.coerce.number().finite().min(0, 'Enter 0 or more'), currency: z.string().min(1), dayId: z.string().min(1, 'Choose the itinerary day') });
 
-function TransportCostsEditor({ itinerary, onMutate }: { itinerary: Itinerary; onMutate: (method: MutationMethod, path: string, body?: unknown) => Promise<Itinerary> }) {
+function TransportCostsEditor({ itinerary, cityNames, onMutate }: { itinerary: Itinerary; cityNames: CityNames; onMutate: (method: MutationMethod, path: string, body?: unknown) => Promise<Itinerary> }) {
   const form = useApiForm({ schema: transportSchema, defaultValues: { mode: 'Train', fromCityId: '', toCityId: '', amount: 0, currency: 'USD', dayId: itinerary.days[0]?.id ?? '' }, onSubmit: async (values) => { await onMutate('post', `/itineraries/${itinerary.id}/transport-costs`, values); form.reset({ mode: 'Train', fromCityId: '', toCityId: '', amount: 0, currency: 'USD', dayId: itinerary.days[0]?.id ?? '' }); } });
   return (
     <Card>
       <CardTitle>Between-city transport</CardTitle>
-      {itinerary.transportCosts.length ? <ul className="mt-4 space-y-3">{itinerary.transportCosts.map((cost) => <TransportCostRow key={cost.id} cost={cost} days={itinerary.days} onMutate={onMutate} />)}</ul> : <p className="mt-2 text-sm text-muted">No intercity transport costs added.</p>}
+      {itinerary.transportCosts.length ? <ul className="mt-4 space-y-3">{itinerary.transportCosts.map((cost) => <TransportCostRow key={cost.id} cost={cost} days={itinerary.days} cityNames={cityNames} onMutate={onMutate} />)}</ul> : <p className="mt-2 text-sm text-muted">No intercity transport costs added.</p>}
       {itinerary.days.length === 0 ? <p className="mt-4 text-sm text-muted">Add a day before adding transport costs.</p> : (
-        <form onSubmit={form.submit} noValidate className="mt-5 space-y-3 border-t border-border pt-4"><h3 className="font-medium">Add transport cost</h3><FormError form={form} /><div className="grid gap-3 sm:grid-cols-3"><FormField label="Mode" error={errorAt(form.formState.errors, 'mode')} required><Input {...form.register('mode')} maxLength={50} /></FormField><Controller name="fromCityId" control={form.control} render={({ field }) => <FormField label="From city" error={errorAt(form.formState.errors, 'fromCityId')} required><CityPicker {...field} /></FormField>} /><Controller name="toCityId" control={form.control} render={({ field }) => <FormField label="To city" error={errorAt(form.formState.errors, 'toCityId')} required><CityPicker {...field} /></FormField>} /></div><div className="grid gap-3 sm:grid-cols-3"><FormField label="Amount" error={errorAt(form.formState.errors, 'amount')} required><Input type="number" min={0} step="0.01" {...form.register('amount', { valueAsNumber: true })} /></FormField><Controller name="currency" control={form.control} render={({ field }) => <FormField label="Currency" error={errorAt(form.formState.errors, 'currency')}><CurrencyPicker {...field} /></FormField>} /><FormField label="Assign to day" error={errorAt(form.formState.errors, 'dayId')}><Select {...form.register('dayId')}>{itinerary.days.map((day) => <option key={day.id} value={day.id}>Day {day.dayNumber} · {day.cityId}</option>)}</Select></FormField></div><SubmitButton form={form}>Add transport cost</SubmitButton></form>
+        <form onSubmit={form.submit} noValidate className="mt-5 space-y-3 border-t border-border pt-4"><h3 className="font-medium">Add transport cost</h3><FormError form={form} /><div className="grid gap-3 sm:grid-cols-3"><FormField label="Mode" error={errorAt(form.formState.errors, 'mode')} required><Input {...form.register('mode')} maxLength={50} /></FormField><Controller name="fromCityId" control={form.control} render={({ field }) => <FormField label="From city" error={errorAt(form.formState.errors, 'fromCityId')} required><CityPicker {...field} /></FormField>} /><Controller name="toCityId" control={form.control} render={({ field }) => <FormField label="To city" error={errorAt(form.formState.errors, 'toCityId')} required><CityPicker {...field} /></FormField>} /></div><div className="grid gap-3 sm:grid-cols-3"><FormField label="Amount" error={errorAt(form.formState.errors, 'amount')} required><Input type="number" min={0} step="0.01" {...form.register('amount', { valueAsNumber: true })} /></FormField><Controller name="currency" control={form.control} render={({ field }) => <FormField label="Currency" error={errorAt(form.formState.errors, 'currency')}><CurrencyPicker {...field} /></FormField>} /><FormField label="Assign to day" error={errorAt(form.formState.errors, 'dayId')}><Select {...form.register('dayId')}>{itinerary.days.map((day) => <option key={day.id} value={day.id}>Day {day.dayNumber} · {cityLabel(cityNames, day.cityId)}</option>)}</Select></FormField></div><SubmitButton form={form}>Add transport cost</SubmitButton></form>
       )}
     </Card>
   );
 }
 
-function TransportCostRow({ cost, days, onMutate }: { cost: ItineraryTransportCost; days: ItineraryDay[]; onMutate: (method: MutationMethod, path: string, body?: unknown) => Promise<Itinerary> }) {
+function TransportCostRow({ cost, days, cityNames, onMutate }: { cost: ItineraryTransportCost; days: ItineraryDay[]; cityNames: CityNames; onMutate: (method: MutationMethod, path: string, body?: unknown) => Promise<Itinerary> }) {
   const form = useApiForm({ schema: transportSchema, defaultValues: { mode: cost.mode, fromCityId: cost.fromCityId, toCityId: cost.toCityId, amount: cost.amount, currency: cost.currency, dayId: cost.dayId }, onSubmit: (values) => onMutate('patch', `/transport-costs/${cost.id}`, values) });
-  return <li className="rounded-md border border-border p-3"><p className="mb-3 text-sm text-muted">Day {days.find((day) => day.id === cost.dayId)?.dayNumber ?? '—'}</p><form onSubmit={form.submit} noValidate className="space-y-3"><FormError form={form} /><div className="grid gap-3 sm:grid-cols-3"><FormField label="Mode" error={errorAt(form.formState.errors, 'mode')} required><Input {...form.register('mode')} maxLength={50} /></FormField><Controller name="fromCityId" control={form.control} render={({ field }) => <FormField label="From city" error={errorAt(form.formState.errors, 'fromCityId')} required><CityPicker {...field} /></FormField>} /><Controller name="toCityId" control={form.control} render={({ field }) => <FormField label="To city" error={errorAt(form.formState.errors, 'toCityId')} required><CityPicker {...field} /></FormField>} /></div><div className="grid gap-3 sm:grid-cols-3"><FormField label="Amount" error={errorAt(form.formState.errors, 'amount')} required><Input type="number" min={0} step="0.01" {...form.register('amount', { valueAsNumber: true })} /></FormField><Controller name="currency" control={form.control} render={({ field }) => <FormField label="Currency"><CurrencyPicker {...field} /></FormField>} /><FormField label="Assign to day"><Select {...form.register('dayId')}>{days.map((day) => <option key={day.id} value={day.id}>Day {day.dayNumber} · {day.cityId}</option>)}</Select></FormField></div><div className="flex gap-2"><SubmitButton form={form}>Save transport</SubmitButton><ConfirmButton title="Remove this transport cost?" confirmLabel="Remove transport" onConfirm={() => onMutate('delete', `/transport-costs/${cost.id}`)}>Delete</ConfirmButton></div></form></li>;
+  return <li className="rounded-md border border-border p-3"><p className="mb-3 text-sm text-muted">Day {days.find((day) => day.id === cost.dayId)?.dayNumber ?? '—'}</p><form onSubmit={form.submit} noValidate className="space-y-3"><FormError form={form} /><div className="grid gap-3 sm:grid-cols-3"><FormField label="Mode" error={errorAt(form.formState.errors, 'mode')} required><Input {...form.register('mode')} maxLength={50} /></FormField><Controller name="fromCityId" control={form.control} render={({ field }) => <FormField label="From city" error={errorAt(form.formState.errors, 'fromCityId')} required><CityPicker {...field} /></FormField>} /><Controller name="toCityId" control={form.control} render={({ field }) => <FormField label="To city" error={errorAt(form.formState.errors, 'toCityId')} required><CityPicker {...field} /></FormField>} /></div><div className="grid gap-3 sm:grid-cols-3"><FormField label="Amount" error={errorAt(form.formState.errors, 'amount')} required><Input type="number" min={0} step="0.01" {...form.register('amount', { valueAsNumber: true })} /></FormField><Controller name="currency" control={form.control} render={({ field }) => <FormField label="Currency"><CurrencyPicker {...field} /></FormField>} /><FormField label="Assign to day"><Select {...form.register('dayId')}>{days.map((day) => <option key={day.id} value={day.id}>Day {day.dayNumber} · {cityLabel(cityNames, day.cityId)}</option>)}</Select></FormField></div><div className="flex gap-2"><SubmitButton form={form}>Save transport</SubmitButton><ConfirmButton title="Remove this transport cost?" confirmLabel="Remove transport" onConfirm={() => onMutate('delete', `/transport-costs/${cost.id}`)}>Delete</ConfirmButton></div></form></li>;
 }
 

@@ -27,6 +27,23 @@ test('a traveller creates an itinerary, adds a day and plans an activity', async
 
   await page.locator('summary', { hasText: 'Add activity' }).click();
   await page.getByLabel('Activity name').fill('Visit the Citadel');
+  await page.getByLabel('Time').last().fill('09:30');
   await page.getByRole('button', { name: 'Add activity', exact: true }).click();
   await expect(page.getByLabel('Activity name').first()).toHaveValue('Visit the Citadel');
+
+  const editActivityForm = page.getByRole('button', { name: 'Save activity' }).locator('xpath=ancestor::form');
+  const savedTime = editActivityForm.getByLabel('Time');
+  await expect(savedTime).toHaveValue('09:30');
+  await savedTime.fill('');
+  await expect(savedTime).toHaveValue('');
+  const update = page.waitForResponse((response) =>
+    response.request().method() === 'PATCH' && response.url().includes('/api/activities/'),
+  );
+  await editActivityForm.getByRole('button', { name: 'Save activity' }).click();
+  const updateResponse = await update;
+  expect(updateResponse.ok()).toBeTruthy();
+  expect(updateResponse.request().postDataJSON().time).toBeNull();
+  await page.reload();
+  await expect(page.getByLabel('Activity name').first()).toHaveValue('Visit the Citadel');
+  await expect(page.getByLabel('Time').first()).toHaveValue('');
 });

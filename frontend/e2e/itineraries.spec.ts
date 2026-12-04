@@ -1,9 +1,12 @@
+// Owner: Member 7. ITN-01, ITN-03, ITN-05, ITN-10: create a trip and add a day and activity.
 import { expect, test } from '@playwright/test';
+
+const password = process.env.E2E_SEED_PASSWORD ?? 'Travel2026!';
 
 test('a traveller creates an itinerary, adds a day and plans an activity', async ({ page }) => {
   test.setTimeout(90_000);
   const login = await page.request.post('/api/auth/login', {
-    data: { email: 'user1@travel.test', password: 'Travel2026!' },
+    data: { email: 'user1@travel.test', password },
   });
   expect(login.ok()).toBeTruthy();
 

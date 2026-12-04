@@ -83,3 +83,13 @@ Continue and verify the Member 7 Milestone 2 frontend itinerary pages (/itinerar
 How the output was used:
 Implemented the private itinerary list, creation form, overview, and full editor (details, day add/edit/reorder/delete, activities and image uploads, daily budgets, intercity transport, currency-converted budget summary with rate date and stale-rate notice, Member 5 hotel search integration, and temporary itinerary-specific flight search against GET /api/itineraries/:id/flights with the Member 3 shared component gap documented; Explore/public pages out of scope). During E2E testing, fixed FormField/Controller label association on picker fields (CityPicker, CurrencyPicker, AirportPicker) and omitted empty optional activity time in activitySchema so the backend accepts activities without a time. Verified in frontend/: npm run typecheck passed, npm run lint passed, npm test passed (166 tests), npm run build passed, and npx playwright test -c playwright.itinerary.config.ts passed (1 test in frontend/e2e/itineraries.spec.ts) before removing the temporary playwright.itinerary.config.ts. Updated docs/frontend/rendering.md, docs/explanations/itineraries.md, and docs/requirements/traceability.md.
 ================================================
+================================================
+Date: 2026-12-04
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-25, ITN-26
+Prompt:
+Bring my open Milestone 2 itinerary PR up to date with develop, preserve both sides of the frontend rendering documentation conflict, address the review's E2E fixture nits, and run the required frontend checks.
+How the output was used:
+Merged the latest origin/develop into feature/ITN-01-itinerary-pages and resolved docs/frontend/rendering.md by keeping Member 6's hotel-booking rows in their section and the Member 7 itinerary rows after them. Added the Member 7 ownership header to the itinerary Playwright spec and read the seeded traveller password from E2E_SEED_PASSWORD with the documented fallback. Frontend lint and typecheck passed, all 193 unit tests passed, and the production build passed. The build printed a non-blocking Turbopack workspace-root warning.
+================================================

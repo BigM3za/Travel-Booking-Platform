@@ -52,4 +52,5 @@
 | `/itineraries/new` | SSR + client | The server checks the traveller role; the client validates the title, country list and first date, then creates a private itinerary through `apiClient`. |
 | `/itineraries/[id]` | SSR | The itinerary and its day, activity and city-group data are private and backend-derived. `serverFetch` reads the current owner's version on every request; a missing or non-owned itinerary becomes not-found. |
 | `/itineraries/[id]/edit` | SSR + client | The server authorizes and loads the private itinerary, budget summary, and URL-selected hotel/flight results on each request. Client islands submit trip, day, activity, image, budget and transport changes; day order and dates remain backend-derived. |
-| `/explore` | SSR | Search filters and pagination live in the URL, and public results are requested without cookies on every request so travellers can share a current search. |
+| `/explore` | SSR | Search filters and pagination live in the URL, and public search results are requested without cookies on every request so travellers can share a current, filterable search. |
+| `/explore/[id]` | ISR (60s) | A public itinerary is identical for every visitor, so `publicFetch` caches it for one minute; missing, private or hidden itineraries become not-found. Clone and report actions run in client components using the authenticated API. |

@@ -111,5 +111,15 @@ Related Requirement: ITN-21
 Prompt:
 Build Member 7's public itinerary search page according to the Milestone 2 work plan: SSR, URL-backed keyword/country/city/duration filters and pagination, metadata, and loading/error/empty states. Add focused tests, document the rendering choice, and run the frontend checks.
 How the output was used:
-Added `/explore` with search parameters preserved by URL submission and pagination, public uncached SSR data, author/destination/date summaries, metadata and the required loading/error/empty states. Country and city choices use shared reference pickers; changing country clears the city filter. Added URL parser tests and the SSR rationale to the rendering table. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), and `npm run build` passed. The private itinerary Playwright flow passed with the in-memory backend; public search-to-detail/report/clone browser coverage is being completed with the detail page.
+Added `/explore` with search parameters preserved by URL submission and pagination, public uncached SSR data, author/destination/date summaries, metadata and the required loading/error/empty states. Country and city choices use shared reference pickers; changing country clears the city filter. Added URL parser tests and the SSR rationale to the rendering table. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), and `npm run build` passed. The private itinerary Playwright flow passed with the in-memory backend; public search-to-detail/report/clone browser coverage was added in the subsequent ITN-21 detail change and passed.
+================================================
+
+Date: 2026-12-04
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-21, GEN-09
+Prompt:
+Complete the Member 7 public itinerary pages from the work plan: an ISR public detail page with SEO metadata and author credit, the Member 8 report button, and a private clone flow. Verify search, report and clone together against the in-memory backend, then update traceability, rendering and explanation docs.
+How the output was used:
+Added `/explore/[id]` as a 60-second ISR page using `publicFetch` without cookies; private, missing and hidden plans resolve to not-found. The read-only detail displays the author, backend-derived days/dates, activities, images, daily budgets and transport costs. Added author links, Member 8's `ReportButton`, and a traveller-only clone action that opens the independent private copy. Added loading/error states, metadata, and a Playwright flow in which a second user discovers, reports and clones the owner's public plan. Updated ITN-20/21 traceability, the rendering table and itinerary explanation. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), `npm run build`, and both in-memory itinerary browser E2E tests passed. The build printed the non-blocking Turbopack workspace-root warning.
 ================================================

@@ -3,8 +3,7 @@
 
 /**
  * The `[type]` segment of Member 6's checkout route (/checkout/[type]/[id]). It matches the backend
- * BookingType enum value for flights. Member 6's route is not merged yet: if it uses another value, change
- * it here only.
+ * BookingType enum value for flights (A-419); e2e/flight-booking.spec.ts follows the link to that page.
  */
 export const CHECKOUT_BOOKING_TYPE = 'FLIGHT';
 
@@ -39,6 +38,8 @@ export interface FlightAirport {
 export interface FlightDetails {
   id: string;
   flightNumber: string;
+  /** FLT-30: SCHEDULED, CANCELLED or DEPARTED. */
+  status?: string;
   bookable: boolean;
   airline?: { id: string; name: string; code: string };
   departure: { airport: FlightAirport; at: string; local: string };

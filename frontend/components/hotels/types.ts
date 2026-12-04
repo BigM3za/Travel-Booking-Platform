@@ -70,6 +70,8 @@ export interface Review {
   id: string;
   hotelId: string;
   bookingId: string;
+  /** The author: the Report button is hidden on the user's own review (GEN-09). */
+  userId: string;
   rating: number;
   text: string;
   authorName: string;
@@ -80,6 +82,11 @@ export interface Review {
 }
 
 /** GET /api/hotels/:id/reviews: the page envelope plus the hotel's average and count. */
+/** GET /api/hotel-bookings/:id/review (HTL-23): the traveller's review of that reservation, or null. */
+export interface MyReview {
+  review: Review | null;
+}
+
 export interface HotelReviewsPage extends Paginated<Review> {
   ratingAvg: number | null;
   ratingCount: number;

@@ -8,6 +8,7 @@ import { HotelBookingJobs } from './hotel-booking-jobs';
 import { HotelBookingsController } from './hotel-bookings.controller';
 import { HotelReservationsController } from './hotel-bookings.controller';
 import { HotelBookingsService } from './hotel-bookings.service';
+import { User, UserSchema } from '../accounts/schemas/user.schema';
 import { Payment, PaymentSchema } from '../payments/schemas/payment.schema';
 import { Refund, RefundSchema } from '../payments/schemas/refund.schema';
 import { HotelBooking, HotelBookingSchema } from './schemas/hotel-booking.schema';
@@ -22,6 +23,8 @@ import { HotelBooking, HotelBookingSchema } from './schemas/hotel-booking.schema
       // importing PaymentsModule) because PaymentsModule already imports this module.
       { name: Payment.name, schema: PaymentSchema },
       { name: Refund.name, schema: RefundSchema },
+      // HTL-22: read-only, for the guest's name in the moderator's reservations list.
+      { name: User.name, schema: UserSchema },
     ]),
   ],
   controllers: [HotelBookingsController, HotelReservationsController],

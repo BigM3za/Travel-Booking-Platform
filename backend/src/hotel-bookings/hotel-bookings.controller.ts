@@ -7,7 +7,7 @@ import { ProviderType, Role } from '../common/enums';
 import { ApiPaginatedResponse, ApiStandardErrors } from '../common/swagger/decorators';
 import { CreateHotelBookingDto } from './dto/create-hotel-booking.dto';
 import { HotelBookingIdParamDto, HotelBookingListQueryDto } from './dto/hotel-booking-query.dto';
-import { HotelBookingDetailDto, HotelBookingDto, HotelBookingListItemDto } from './dto/hotel-booking-response.dto';
+import { HotelBookingDetailDto, HotelBookingDto, HotelBookingListItemDto, HotelReservationItemDto } from './dto/hotel-booking-response.dto';
 import { HotelBookingsService } from './hotel-bookings.service';
 
 @ApiTags('Hotel bookings')
@@ -52,8 +52,8 @@ export class HotelReservationsController {
 
   @Get(':id/reservations')
   @Roles(Role.HOTEL_MODERATOR)
-  @ApiOperation({ summary: 'HTL-22: List hotel reservations', description: 'Only the assigned moderator can view guest and stay details for their hotel.' })
-  @ApiPaginatedResponse(HotelBookingDto, 'A paginated page of reservations for the selected hotel.')
+  @ApiOperation({ summary: 'HTL-22: List hotel reservations', description: 'Only the assigned moderator can view guest and stay details for their hotel. Each reservation includes the guest’s name (not their email).' })
+  @ApiPaginatedResponse(HotelReservationItemDto, 'A paginated page of reservations for the selected hotel, with each guest’s name.')
   @ApiStandardErrors(400, 401, 403, 404)
   list(@Param('id') hotelId: string, @Query() query: HotelBookingListQueryDto, @CurrentUser() user: AuthUser) {
     if (user.moderatorAssignment?.providerType !== ProviderType.HOTEL || user.moderatorAssignment.providerId !== hotelId) {

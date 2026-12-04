@@ -48,6 +48,11 @@ export class ReviewDto {
   @ApiProperty({ example: '6720f1c2a1b2c3d4e5f60750' }) _id: string;
   @ApiProperty({ example: '6720f1c2a1b2c3d4e5f60700' }) hotelId: string;
   @ApiProperty({ example: '6720f1c2a1b2c3d4e5f60730' }) bookingId: string;
+  @ApiProperty({
+    example: '6720f1c2a1b2c3d4e5f60100',
+    description: "The author's user id, so a page can hide the Report button on the user's own review (GEN-09).",
+  })
+  userId: string;
   @ApiProperty({ example: 5 }) rating: number;
   @ApiProperty({ example: 'Lovely staff.' }) text: string;
   @ApiProperty({ example: 'Alice', description: '"Deleted user" if the author deactivated their account (ACC-12).' })
@@ -56,6 +61,12 @@ export class ReviewDto {
   isHidden: boolean;
   @ApiProperty() createdAt: Date;
   @ApiProperty() updatedAt: Date;
+}
+
+/** HTL-23: the traveller's review of one of their reservations, or null before they write one. */
+export class MyReviewDto {
+  @ApiProperty({ type: ReviewDto, nullable: true, description: 'null while the reservation has no review.' })
+  review: ReviewDto | null;
 }
 
 export class HotelReviewsDto {

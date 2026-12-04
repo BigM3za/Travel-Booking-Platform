@@ -8,6 +8,7 @@ import { HotelBookingsService } from '../../src/hotel-bookings/hotel-bookings.se
 import { Hotel, HotelDocument } from '../../src/hotels/schemas/hotel.schema';
 import { Room, RoomDocument } from '../../src/hotels/schemas/room.schema';
 import { RoomNight, RoomNightDocument } from '../../src/hotels/schemas/room-night.schema';
+import { User } from '../../src/accounts/schemas/user.schema';
 import { Payment } from '../../src/payments/schemas/payment.schema';
 import { Refund } from '../../src/payments/schemas/refund.schema';
 import { City } from '../../src/reference-data/schemas/city.schema';
@@ -22,6 +23,7 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
   let cities: Model<City>;
   let payments: Model<Payment>;
   let refunds: Model<Refund>;
+  let users: Model<User>;
   let hotelCounter = 0;
   const alice: AuthUser = { id: new Types.ObjectId().toString(), email: 'alice@travel.test', role: Role.USER };
   const bob: AuthUser = { id: new Types.ObjectId().toString(), email: 'bob@travel.test', role: Role.USER };
@@ -35,6 +37,7 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     cities = t.app.get(getModelToken(City.name));
     payments = t.app.get(getModelToken(Payment.name));
     refunds = t.app.get(getModelToken(Refund.name));
+    users = t.app.get(getModelToken(User.name));
     await Promise.all([hotels.init(), rooms.init(), bookings.init(), roomNights.init(), payments.init(), refunds.init()]);
   });
 
@@ -42,6 +45,7 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
 
   beforeEach(async () => {
     await refunds.deleteMany({});
+    await users.deleteMany({});
     await payments.deleteMany({});
     await roomNights.deleteMany({});
     await bookings.deleteMany({});
@@ -204,7 +208,7 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     expect(schemaOf('/api/hotel-bookings', 'post', '201')).toEqual({ $ref: '#/components/schemas/HotelBookingDto' });
     expect(schemaOf('/api/hotel-bookings/{id}', 'get', '200').$ref).toMatch(/^#\/components\/schemas\/HotelBooking/);
     expect(JSON.stringify(schemaOf('/api/hotel-bookings', 'get', '200'))).toContain('HotelBookingListItemDto');
-    expect(JSON.stringify(schemaOf('/api/hotels/{id}/reservations', 'get', '200'))).toContain('HotelBookingDto');
+    expect(JSON.stringify(schemaOf('/api/hotels/{id}/reservations', 'get', '200'))).toContain('HotelReservationItemDto');
     expect(Object.keys(doc.components.schemas.HotelBookingDto.properties)).toEqual(expect.arrayContaining(['status', 'rooms', 'total', 'expiresAt', 'policySnapshot']));
   });
 
@@ -391,6 +395,7 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     const { hotel: otherHotel, roomA: otherRoom } = await createHotelWithRooms();
     const moderator: AuthUser = { id: new Types.ObjectId().toString(), email: 'mod-own@travel.test', role: Role.HOTEL_MODERATOR, moderatorAssignment: { providerType: ProviderType.HOTEL, providerId: hotel._id.toString() } };
     const airlineModerator: AuthUser = { id: new Types.ObjectId().toString(), email: 'mod-air@travel.test', role: Role.AIRLINE_MODERATOR, moderatorAssignment: { providerType: ProviderType.AIRLINE, providerId: hotel._id.toString() } };
+    await users.create({ _id: new Types.ObjectId(alice.id), name: 'Alice Guest', email: alice.email, passwordHash: 'x', role: Role.USER });
     const template = await createTemplateBooking(hotel, roomA);
     for (let i = 0; i < 10; i++) await cloneBooking(template, { status: BookingStatus.CONFIRMED, reference: `HB-MD${String(i).padStart(4, '0')}` });
     await t.http.post('/api/hotel-bookings').set(...asUser(bob)).send(holdBody(otherHotel, [otherRoom])).expect(201);
@@ -402,7 +407,8 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     expect(second.body.items).toHaveLength(1);
     for (const item of [...first.body.items, ...second.body.items]) {
       expect(String(item.hotelId)).toBe(hotel._id.toString());
-      expect(item).toMatchObject({ userId: alice.id, rooms: [{ adults: 1 }] });
+      expect(item).toMatchObject({ userId: alice.id, rooms: [{ adults: 1 }], guestName: 'Alice Guest', id: String(item._id) });
+      expect(item).not.toHaveProperty('email');
       expect(item).toHaveProperty('checkIn');
       expect(item).toHaveProperty('checkOut');
       expect(item).toHaveProperty('status');

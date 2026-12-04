@@ -574,7 +574,11 @@ cookie lasts 15 minutes and `/api` requests are not refreshed by `proxy.ts`), th
    filter keeps only code, message and details).
 5. On success the page is refreshed from the server and shows Cancelled with its refund.
 
-The e-ticket and cancel flows are unit-tested; they are still to be tested by hand with a confirmed booking.
+The e-ticket and cancel flows are unit-tested. They were also run once with a scripted browser on the in-memory
+backend, on bookings set to Confirmed directly in that database: PDF download, refund preview, "Keep booking",
+cancellation with the seat released, and a quote that changed before confirming. The in-memory backend has no
+Stripe keys, so that refund ended as "Refund failed". A booking paid and refunded through Stripe is still to be
+checked.
 
 ### Why preview the refund again after a 409 instead of using the error's numbers?
 
@@ -592,3 +596,65 @@ silently applying a different refund.
 
 The button calls Member 1's `refreshSession()` before opening `/api/flight-bookings/:id/e-ticket`. If the
 refresh fails, the session is over and the page asks the user to sign in again instead of opening a raw 401.
+
+## Frontend: the airline moderator's bookings `/airline/flights/[id]/bookings` (Milestone 2)
+
+One flight's bookings for the moderator of its airline (FLT-29), from `GET /api/flights/:id/bookings`. SSR +
+client: the server reads the list with the moderator's cookies on every request; only the CSV link runs in the
+browser.
+
+**What it shows** (A-425). Seats remaining per cabin (always, even with no bookings), then a table with
+reference, passenger names and types, cabin, seats and status. The items have no id, so the unique reference is
+the row key. On a phone the table scrolls sideways inside its own box. The title comes from the public
+`GET /api/flights/:id`, requested in parallel; if it fails, the page uses a plain title.
+
+**Sort and pages.** `?sort=` and `?page=` are in the URL. `readModeratorSort` only lets through the three sorts
+the page offers, because the backend answers 400 for others. Page links keep the sort; sort links go to page 1.
+
+**Who gets in** (A-426). `requireModerator('AIRLINE')` sends guests to login and other roles to `/forbidden`. The
+backend then checks that the flight belongs to the moderator's one airline: 403 shows its message, 404 and a
+malformed id show `not-found.tsx`, anything else goes to `error.tsx`.
+
+**CSV export** (`export-passengers-link.tsx`). A plain `<a href download>` to
+`/api/flights/:id/passengers/export`. It is not a Next.js `Link`, which would prefetch the API route. A click
+refreshes the session first, then opens the URL.
+
+The filled table is covered by unit tests and was looked at with made-up rows; it is still to be checked with a
+booking paid through Stripe.
+
+### What stops a moderator reading another airline's passengers by changing the id in the URL?
+
+The backend, not the page. `assertModeratorAssignment` compares the flight's `airlineId` with the one airline on
+the moderator's account and answers 403 for both the list and the CSV. The page only shows that answer.
+
+### Why can a booking list more passengers than seats?
+
+Infants travel on an adult's lap and take no seat (FLT-12), so one adult with an infant is two passengers and one
+seat.
+
+### Why does the CSV contain more rows than the table?
+
+The table is paginated and has one row per booking. The CSV is the passenger list of the whole flight: one row per
+passenger, all pages, always newest booking first.
+
+## Frontend: Playwright tests `frontend/e2e/flight-booking.spec.ts` (Milestone 2)
+
+Three tests on the in-memory, seeded backend (never Atlas):
+
+1. **Main flow:** a new traveller opens `/flights/[id]/book`, sees the "more infants than adults" error, holds
+   seats for an adult and an infant, gets the backend's age error for a wrong date of birth, corrects it, adds a
+   bag, checks the prices on the summary and follows "Continue to payment" to `/checkout/FLIGHT/<id>`.
+2. **Held booking:** it is listed in `/bookings/flights`, its details show "Not paid yet" without e-ticket or
+   cancel buttons, "Continue booking" resumes the same hold, and another traveller gets "Booking not found".
+3. **Airline moderator:** after a hold, the flight's seats remaining go down by one, the CSV downloads, another
+   airline's flight is refused, and a traveller is sent to the forbidden page.
+
+### Why do the tests stop at checkout?
+
+The in-memory backend has no Stripe keys, so no payment can succeed and no booking can become Confirmed through the
+real flow. Faking a payment in the test would prove nothing. The payment is shown live with `stripe listen`.
+
+### How do parallel tests avoid each other on one shared database?
+
+Every test registers its own traveller and uses a seeded daily flight on a random day. The moderator test, which
+counts seats, has a route of its own (SPX301).

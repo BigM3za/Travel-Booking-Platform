@@ -103,3 +103,13 @@ Address the non-blocking private-page review follow-ups: resolve city IDs to nam
 How the output was used:
 Added a server-side city-name resolver that requests reference pages until all itinerary city IDs are found, and reused the resolved names in the private list, detail, editor, budget summary, transport-day selectors and embedded travel-search context. After a successful editor mutation, the client resolves newly selected city IDs using the existing cached reference-data loader and surfaces lookup errors. Activity form submissions now send `time: null` when the optional field is blank; the backend DTO accepts null and the service assigns it, while leaving an omitted field unchanged. Added unit tests for lookup beyond page 1 and the explicit-null activity payload, and expanded the Playwright flow to verify clearing an existing activity time through the actual edit form and confirming the persisted result after reload. Updated the Member 7 traceability and explanation notes. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), `npm run build`, and both itinerary browser E2E tests passed using a temporary local-only Playwright config with the in-memory backend. The build printed the existing non-blocking Turbopack workspace-root warning.
 ================================================
+
+Date: 2026-12-04
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-21
+Prompt:
+Build Member 7's public itinerary search page according to the Milestone 2 work plan: SSR, URL-backed keyword/country/city/duration filters and pagination, metadata, and loading/error/empty states. Add focused tests, document the rendering choice, and run the frontend checks.
+How the output was used:
+Added `/explore` with search parameters preserved by URL submission and pagination, public uncached SSR data, author/destination/date summaries, metadata and the required loading/error/empty states. Country and city choices use shared reference pickers; changing country clears the city filter. Added URL parser tests and the SSR rationale to the rendering table. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), and `npm run build` passed. The private itinerary Playwright flow passed with the in-memory backend; public search-to-detail/report/clone browser coverage is being completed with the detail page.
+================================================

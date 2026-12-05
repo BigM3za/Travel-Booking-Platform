@@ -20,6 +20,7 @@ import { Input, Select, Textarea } from '@/components/ui/input';
 import type { BudgetCategory, Itinerary, ItineraryActivity, ItineraryBudgetEntry, ItineraryBudgetSummary, ItineraryDay, ItineraryTransportCost, Visibility } from './types';
 import { cityLabel, cityNameMap, type CityNames } from './city-names';
 import { activitySchema } from './activity-form';
+import { revalidateItineraryPages } from './revalidate';
 
 type MutationMethod = 'post' | 'patch' | 'delete';
 const categories: { value: BudgetCategory; label: string }[] = [
@@ -85,13 +86,21 @@ export function ItineraryEditor({ initial, initialSummary, initialCityNames }: {
 
   async function removeItinerary() {
     await apiClient.delete(`/itineraries/${itinerary.id}`);
+    const refreshed = await revalidateItineraryPages(itinerary.id, itinerary.ownerId);
+    if (!refreshed) throw new Error('Could not refresh the public itinerary cache. Please reload and try again.');
     toast.success('Itinerary deleted');
     router.replace('/itineraries');
     router.refresh();
   }
 
-  const updateItinerary = (body: Partial<Pick<Itinerary, 'title' | 'countries' | 'startDate' | 'visibility'>>) =>
-    mutate('patch', `/itineraries/${itinerary.id}`, body);
+  const updateItinerary = async (body: Partial<Pick<Itinerary, 'title' | 'countries' | 'startDate' | 'visibility'>>) => {
+    const updated = await mutate('patch', `/itineraries/${itinerary.id}`, body);
+    if (itinerary.visibility === 'PUBLIC' || updated.visibility === 'PUBLIC') {
+      const refreshed = await revalidateItineraryPages(updated.id, updated.ownerId);
+      if (!refreshed) throw new Error('Could not refresh the public itinerary cache. Please reload and try again.');
+    }
+    return updated;
+  };
 
   return (
     <div className="space-y-8">

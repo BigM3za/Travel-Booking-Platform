@@ -1,9 +1,8 @@
-// Owner: Member 7. ITN-21: cached, read-only public itinerary, author credit and clone (ISR).
+// Owner: Member 7. ITN-21: read-only public itinerary, author credit and clone (request-time SSR).
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { cache } from 'react';
 import { PageContainer } from '@/components/layout/page';
 import { Badge } from '@/components/ui/badge';
 import { ButtonLink } from '@/components/ui/button';
@@ -16,19 +15,13 @@ import { CloneItineraryButton } from '@/components/itineraries/clone-itinerary-b
 import type { PublicItinerary } from '@/components/itineraries/public-types';
 import { publicFetch } from '@/lib/api/public-fetch';
 
-export const revalidate = 60;
-
 function isObjectId(value: string): boolean {
   return /^[a-f\d]{24}$/i.test(value);
 }
 
-const getPublicItinerary = cache(async (id: string): Promise<PublicItinerary> => {
+async function getPublicItinerary(id: string): Promise<PublicItinerary> {
   if (!isObjectId(id)) notFound();
-  return publicFetch<PublicItinerary>(`/itineraries/public/${id}`, { revalidate: 60, notFoundOn404: true });
-});
-
-export async function generateStaticParams(): Promise<{ id: string }[]> {
-  return [];
+  return publicFetch<PublicItinerary>(`/itineraries/public/${id}`, { notFoundOn404: true });
 }
 
 export async function generateMetadata({ params }: PageProps<'/explore/[id]'>): Promise<Metadata> {

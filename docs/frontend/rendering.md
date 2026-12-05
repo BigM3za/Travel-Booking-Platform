@@ -43,3 +43,12 @@
 | `/bookings/hotels` | SSR | The traveller's reservations are private and change with every hold, payment, cancellation and expiry, so they are read with the user's cookies on each request and never cached. The tab and page live in the URL (`?group=&page=`), so the list is shareable and the tabs and pagination are plain links with no client JS. |
 | `/bookings/hotels/[id]` | SSR + client | The reservation, its payment and its refund are private and change with payment, cancellation and refund processing, so the server reads them with the user's cookies on every request (never cached) and answers "not found" for another user's reservation. The cancel dialog (refund preview, then confirmation) is a client island. |
 | `/hotel/reservations` | SSR | The hotel's reservations are private to its moderator and change with every hold, payment and cancellation, so they are read with the moderator's cookies on each request and never cached. The hotel comes from the moderator's account, not the URL; the page number lives in the URL so pagination is plain links. |
+
+## Itineraries and budgets (Member 7)
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/itineraries` | SSR | Itineraries are private and owner-specific, and the list changes after every create, edit or delete. The server checks the traveller role and uses `serverFetch` on every request. Page and sort live in the URL. |
+| `/itineraries/new` | SSR + client | The server checks the traveller role; the client validates the title, country list and first date, then creates a private itinerary through `apiClient`. |
+| `/itineraries/[id]` | SSR | The itinerary and its day, activity and city-group data are private and backend-derived. `serverFetch` reads the current owner's version on every request; a missing or non-owned itinerary becomes not-found. |
+| `/itineraries/[id]/edit` | SSR + client | The server authorizes and loads the private itinerary, budget summary, and URL-selected hotel/flight results on each request. Client islands submit trip, day, activity, image, budget and transport changes; day order and dates remain backend-derived. |

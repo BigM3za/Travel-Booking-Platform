@@ -7,11 +7,12 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { DateOnly, Money } from '@/components/ui/format';
 import { EmptyState } from '@/components/ui/states';
-import type { City } from '@/lib/api/types';
 import { isApiError } from '@/lib/api/errors';
 import { serverFetch } from '@/lib/api/server-fetch';
 import { requireRole } from '@/lib/auth/current-user';
 import type { Itinerary } from '@/components/itineraries/types';
+import { cityLabel } from '@/components/itineraries/city-names';
+import { getItineraryCityNames } from '@/components/itineraries/city-names.server';
 
 export default async function ItineraryPage({ params }: PageProps<'/itineraries/[id]'>) {
   await requireRole('USER');
@@ -24,12 +25,12 @@ export default async function ItineraryPage({ params }: PageProps<'/itineraries/
     throw error;
   }
 
-  const cities = await Promise.all(itinerary.countries.map(async (countryCode) => {
-    const response = await serverFetch<{ items: City[] }>('/cities', { query: { countryCode, limit: 50 } });
-    return response.items;
-  }));
-  const cityNames = new Map(cities.flat().map((city) => [city.cityId, city.name]));
-  const cityName = (id: string) => cityNames.get(id) ?? id;
+  const cityIds = [
+    ...itinerary.days.map((day) => day.cityId),
+    ...itinerary.cityGroups.map((group) => group.cityId),
+    ...itinerary.transportCosts.flatMap((cost) => [cost.fromCityId, cost.toCityId]),
+  ];
+  const cityNames = await getItineraryCityNames(itinerary.countries, cityIds);
 
   return (
     <PageContainer>
@@ -49,7 +50,7 @@ export default async function ItineraryPage({ params }: PageProps<'/itineraries/
           <ol className="flex flex-wrap gap-3">
             {itinerary.cityGroups.map((group, index) => (
               <li key={`${group.cityId}-${group.firstDay}`} className="rounded-lg border border-border bg-surface px-4 py-3">
-                <p className="font-medium">{index + 1}. {cityName(group.cityId)}</p>
+                <p className="font-medium">{index + 1}. {cityLabel(cityNames, group.cityId)}</p>
                 <p className="text-sm text-muted">Days {group.firstDay}–{group.lastDay} · <DateOnly value={group.startDate} /> to <DateOnly value={group.endDate} /></p>
               </li>
             ))}
@@ -66,7 +67,7 @@ export default async function ItineraryPage({ params }: PageProps<'/itineraries/
               <Card>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <CardTitle>Day {day.dayNumber} · {cityName(day.cityId)}</CardTitle>
+                    <CardTitle>Day {day.dayNumber} · {cityLabel(cityNames, day.cityId)}</CardTitle>
                     <p className="mt-1 text-sm text-muted"><DateOnly value={day.date} /></p>
                   </div>
                   <ButtonLink href={`/itineraries/${id}/edit#day-${day.id}`} variant="secondary" size="sm">Edit this day</ButtonLink>

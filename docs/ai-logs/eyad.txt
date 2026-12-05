@@ -93,3 +93,13 @@ Bring my open Milestone 2 itinerary PR up to date with develop, preserve both si
 How the output was used:
 Merged the latest origin/develop into feature/ITN-01-itinerary-pages and resolved docs/frontend/rendering.md by keeping Member 6's hotel-booking rows in their section and the Member 7 itinerary rows after them. Added the Member 7 ownership header to the itinerary Playwright spec and read the seeded traveller password from E2E_SEED_PASSWORD with the documented fallback. Frontend lint and typecheck passed, all 193 unit tests passed, and the production build passed. The build printed a non-blocking Turbopack workspace-root warning.
 ================================================
+================================================
+Date: 2026-12-04
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-03, ITN-09, ITN-10, ITN-14, ITN-16
+Prompt:
+Address the non-blocking private-page review follow-ups: resolve city IDs to names across paginated reference data in every itinerary view, and make clearing an activity's optional time persist correctly. Add focused unit coverage and update my explanation and traceability notes.
+How the output was used:
+Added a server-side city-name resolver that requests reference pages until all itinerary city IDs are found, and reused the resolved names in the private list, detail, editor, budget summary, transport-day selectors and embedded travel-search context. After a successful editor mutation, the client resolves newly selected city IDs using the existing cached reference-data loader and surfaces lookup errors. Activity form submissions now send `time: null` when the optional field is blank; the backend DTO accepts null and the service assigns it, while leaving an omitted field unchanged. Added unit tests for lookup beyond page 1 and the explicit-null activity payload, and expanded the Playwright flow to verify clearing an existing activity time through the actual edit form and confirming the persisted result after reload. Updated the Member 7 traceability and explanation notes. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), `npm run build`, and both itinerary browser E2E tests passed using a temporary local-only Playwright config with the in-memory backend. The build printed the existing non-blocking Turbopack workspace-root warning.
+================================================

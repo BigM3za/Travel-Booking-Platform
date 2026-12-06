@@ -233,6 +233,40 @@ The manual check simulated the change by sending the cookies on page requests:
 
 ---
 
+## Phase 4: Notifications (GEN-01)
+
+### How it works
+- **The bell.** Every logged-in role sees a bell in the header (`components/notifications/notification-bell.tsx`), on phones too. Its badge is the `unreadCount` from `GET /api/notifications?unread=true&limit=1`: the backend counts all of the user's unread notifications, not just one page. The badge shows up to 99, then "99+", and the link's accessible name says the number ("Notifications, 2 unread").
+- **When the count reloads.** On every page change, when the tab becomes visible again, and right after "Mark as read" (the button fires a `notifications:changed` browser event). There is no timer, so an idle tab sends no requests.
+- **The page.** `/notifications` (SSR) reads `GET /api/notifications?page=&unread=` with the user's cookies on every request. It shows the newest first, with an All / Unread tab and pagination in the URL, a "New" badge on unread items, and "Mark as read" (`PATCH /api/notifications/:id/read`), after which the server page re-renders.
+- **Links.** `notificationHref` (unit-tested) links booking notifications to `/bookings/flights/<id>` or `/bookings/hotels/<id>` and flight changes to `/flights/<id>`. Refund and account notifications have no page of their own, so they show without a link. The id is URL-encoded, so a malformed id can't change the path.
+- **States.** `loading.tsx` (skeletons), `error.tsx` (retry), the backend's own message if the list can't be read, and two empty states: "No notifications yet" and "No unread notifications".
+
+### Key decisions and why
+| Decision | Why |
+|---|---|
+| The bell is a client part of the header | The root layout never reads cookies, so static and ISR pages stay static. The count is per user and is read in the browser. |
+| Reload on navigation and focus, no polling | Notifications follow the user's own actions (paying, cancelling) or an admin's. A page change or coming back to the tab catches them without a request every few seconds. |
+| The background count uses `auth: 'probe'` | A failed count must never log the user out or move them to another page. The bell keeps its last count, and the page itself shows any error. |
+| Mark as read refreshes the server page | The list and count always come from the backend after the change, never from a guess in the browser. |
+| No "mark all as read" | The backend has only the per-notification endpoint (PDF section 8); we don't fake a bulk action with a loop of requests. |
+
+### Likely TA questions
+1. **Where does the unread count come from?**
+   From the backend: `GET /api/notifications` returns `unreadCount` with every page, counted over all of the user's notifications. The browser never counts.
+2. **Can a user read or mark someone else's notification?**
+   No. The backend only lists the logged-in user's notifications and only marks one if it belongs to them; another id answers 404. The page is also behind `requireUser()` and the proxy, but those are convenience only.
+3. **Which events create a notification?**
+   Booking confirmed, booking cancelled (with or without a refund), payment failed, refund created or changed, flight schedule change, flight cancelled, account suspended or reactivated, and provider deactivated or reactivated. Each module calls the shared `NotificationsService`.
+4. **Why is `/notifications` SSR and not ISR?**
+   It is private and changes with every event, so a cached copy would be wrong or, worse, someone else's. It is read with the user's cookies on every request.
+5. **How does the bell update right after "Mark as read"?**
+   The button fires a `notifications:changed` event in the browser; the bell listens and reloads its count from the backend.
+6. **How is it tested?**
+   Unit tests for the links and the badge, and a Playwright test where an admin suspends and reactivates a fresh traveller: the traveller sees "2 unread" on the bell, opens the page, marks one as read, and the page, the Unread tab and the bell all show 1.
+
+---
+
 ## Phase 5: e2e tests and docs
 
 ### How it works

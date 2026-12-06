@@ -520,7 +520,7 @@ See section 17 for a complete example.
 
 ## 17. Worked example: the /notifications page
 
-A complete page, from the work plan's Member 1 row: **`/notifications`, SSR, GEN-01**. It shows all of a user's notifications with an All / Unread tab, pagination, and "Mark as read". It uses only the backend endpoints that exist:
+A complete page, from the work plan's Member 1 row: **`/notifications`, SSR, GEN-01**. The page is now in the repo; the real files add the header bell, a `notifications:changed` event for it and a unit-tested badge helper, and are worth reading next to this simplified version. It shows all of a user's notifications with an All / Unread tab, pagination, and "Mark as read". It uses only the backend endpoints that exist:
 
 - `GET /api/notifications?page=&unread=`, which answers `NotificationPage` (the list envelope plus `unreadCount`);
 - `PATCH /api/notifications/:id/read`.

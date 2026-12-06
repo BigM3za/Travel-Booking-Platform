@@ -1236,3 +1236,28 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - The frontend `<BookingReview bookingId status>` shows the form or the review (with Edit and Delete) on a Completed reservation, a note on a Confirmed one, and nothing otherwise.
 - **Owner:** Member 5 (Eyad Alsayed); Member 6 places `<BookingReview>` on `/bookings/hotels/[id]`
 - **Status:** implemented; e2e `backend/test/e2e/hotels-reviews.e2e-spec.ts`, unit `frontend/tests/unit/hotels-review.test.ts`
+
+### A-315: Times in the flight forms are the airport's local time
+- **Sources:** FLT-03, FLT-05, GEN-06, A-300
+- **Ambiguity:** FLT-03 says the times are entered in each airport's local time, but a browser form could read them in the moderator's own zone.
+- **Interpretation:** the forms use `datetime-local` inputs, labelled with the airport they belong to, and send the text (`YYYY-MM-DDTHH:mm`) unchanged. The browser never converts it; the backend converts it to UTC with the airport's IANA zone. The edit page fills the form from the `local` strings of `GET /api/flights/:id`.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-316: Editing a flight or a cabin sends only what changed
+- **Sources:** FLT-05, A-300, `backend/src/flights/flights.service.ts` (`NOTHING_TO_UPDATE`, `AIRPORTS_LOCKED`)
+- **Ambiguity:** FLT-05 lets the moderator edit times, prices and seats, and locks airports once the flight has a booking. It does not say what the page sends.
+- **Interpretation:** the page compares the form with the saved values and sends only the differing fields. If nothing differs it shows "Nothing changed" and sends no request. Unchanged airports are therefore never sent, so they cannot trigger the lock.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-317: What the moderator's and the administrator's lists show
+- **Sources:** FLT-30, FLT-01, GEN-04, GEN-05
+- **Ambiguity:** the requirements do not say how the lists are filtered, or what an unknown filter or another airline's flight shows.
+- **Interpretation:**
+  - `/airline/flights` shows every status, with a status tab (All, Scheduled, Cancelled, Departed) and a flight-number search of up to 8 characters, both in the URL. An unknown status in the URL means "all".
+  - `/admin/airlines` has an All, Active and Inactive tab (`isActive`) and a search by name or code, both in the URL.
+  - A moderator who opens another airline's flight, or a malformed id, sees "Flight not found". The backend refuses the change anyway.
+  - An empty list says why: no flights at all, no match for the filter, or a page past the last one.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** implemented (Milestone 2 frontend)

@@ -230,3 +230,37 @@ The manual check simulated the change by sending the cookies on page requests:
    No. Hiding links and the proxy redirect are convenience only. `requireRole` in the role layouts and, above all, the backend's guards and ownership checks decide access (GEN-13, ACC-11).
 8. **Is the home page responsive?**
    Yes. Every layout uses mobile-first Tailwind classes, tap targets are at least 44 px, the header collapses into a menu below 768 px, and a check on a Pixel 7 viewport found no horizontal scrolling.
+
+---
+
+## Phase 5: e2e tests and docs
+
+### How it works
+`npm run e2e` (in `frontend/`) runs every member's Playwright browser tests in `e2e/` with one command. Playwright's `webServer` option (`frontend/playwright.config.ts`) starts both apps itself:
+
+1. **Backend on port 3100.** It runs `npm --prefix ../backend run build`, then `e2e/support/start-backend.mjs`, the same launcher as `npm run backend:memory`. It starts the real compiled backend on a fresh in-memory MongoDB replica set and runs the seed. It never reads `backend/.env` and refuses any database that isn't local, so the tests can't touch Atlas.
+2. **Frontend on port 3101.** It runs `next build`, then `next start`, with `NEXT_DIST_DIR=.next-e2e` (so the dev build in `.next` is left alone) and `BACKEND_URL=http://localhost:3100`. The `/api` rewrites are fixed at build time, and `serverFetch` reads `BACKEND_URL` at runtime, so both need it.
+3. **Playwright** waits until `/api/docs` and the home page answer, then runs the specs against `http://localhost:3101` with 4 workers (2 on CI), keeping a trace and a screenshot of any failure.
+
+The ports differ from dev (3000/3001), so a developer can keep `npm run dev` open while the tests run. Locally, servers already on 3100/3101 are reused, so a second run starts at once.
+
+### Key decisions and why
+| Decision | Why |
+|---|---|
+| A production build, not `next dev` | The tests check what graders run: real rendering strategies (Static, ISR, SSR), real bundling, no dev-only pages (`/ui` is a 404). |
+| Separate ports and dist folder | The runner never clashes with a member's running dev servers or overwrites their `.next` build. `.next-e2e`'s type paths are committed in `tsconfig.json`, because Next.js adds them on every build and would otherwise leave a change in the working tree. |
+| Fresh seeded database per run, shared by the tests | Starting a database per test would take minutes. Instead every test creates the records it changes with a unique name (conventions.md section 16), so the tests run in parallel and in any order. |
+| The tests log in through the API | `page.request.post('/api/auth/login')` stores the real httpOnly cookies in the browser context (ACC-19) in a fraction of a second. Only Member 2's tests use the login form, because the form is what they test. |
+| No Stripe keys in the e2e backend | Tests never charge a card or call Stripe. They go up to the payment step; the payment itself is shown live with `stripe listen`. |
+
+### Likely TA questions
+1. **Do your browser tests touch the real database?**
+   No. The launcher builds a `mongodb://127.0.0.1…` in-memory replica set, checks the URI before starting, sets `NODE_ENV=test` so `backend/.env` is ignored, and deletes the Stripe and FX keys from its environment.
+2. **How do you run the tests?**
+   `cd frontend && npm run e2e`. It builds the backend and Next.js, starts both, runs every spec and stops them. `npm run e2e -- e2e/<file>.spec.ts` runs one file.
+3. **Why doesn't a test break when another test runs at the same time?**
+   Each test creates its own records with `randomUUID()` names and never depends on another test's data or order. Inventory tests hold their own rooms or seats.
+4. **How do you debug a failing test?**
+   The failure keeps a trace in `test-results/`; `npx playwright show-trace` replays every step with the DOM, network calls and console. `--headed` shows the browser.
+5. **What do the unit tests cover that the browser tests don't?**
+   Pure logic: URL state, schemas, error mapping, formatting, route rules. They run in about a second with `npm test`, without a browser or a server.

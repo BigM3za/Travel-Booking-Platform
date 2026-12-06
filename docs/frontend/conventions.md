@@ -488,9 +488,19 @@ test('links a flight booking notification to its booking', () => {
 
 Each member adds **1 to 3** browser tests for their main workflow in `e2e/<your-module>-*.spec.ts`.
 
-> **Status (1 Dec):** the `npm run e2e` runner (`playwright.config.ts` with its `webServer` entries) is Member 1's foundation Phase 5 and is **not merged yet**. Until it is, `e2e/*.spec.ts` files can't run from a script. Write your tests to the rules below now. They will run unchanged once the runner lands, and this note will be removed.
+What the runner does (`playwright.config.ts`): it builds the backend, starts it on an **in-memory, freshly seeded** database (`e2e/support/start-backend.mjs`, port 3100), builds Next.js into `.next-e2e` (your dev build in `.next` is untouched) and starts it on port 3101, then runs Playwright against it. **It never touches Atlas.** The ports differ from dev, so `npm run dev` can keep running.
 
-What the runner does: it builds the backend, starts it on an **in-memory, freshly seeded** database (`e2e/support/start-backend.mjs`, port 3100), builds and starts Next.js on port 3101, and runs Playwright against it. **It never touches Atlas.**
+```bash
+cd frontend
+npm run e2e                                  # everything (the first run builds both apps: a few minutes)
+npm run e2e -- e2e/notifications.spec.ts     # one file
+npm run e2e -- --headed -g "unread tab"      # watch one test in the browser
+```
+
+- Needs `npm ci` in `backend/` and `frontend/`, and the Playwright browser once: `npx playwright install chromium`.
+- Locally, servers already running on 3100/3101 are reused, so a second run starts at once. Stop them (Ctrl+C) after changing code, so the next run rebuilds.
+- The in-memory backend uses the same MongoDB binary as the backend tests. If it is missing and the download is slow, point it at an installed `mongod`: `MONGOMS_SYSTEM_BINARY="C:/Program Files/MongoDB/Server/<version>/bin/mongod.exe" npm run e2e` (PowerShell: `$env:MONGOMS_SYSTEM_BINARY = "..."` first).
+- A failed test keeps a trace and a screenshot in `test-results/`; open the trace with `npx playwright show-trace <file>`.
 
 Rules:
 

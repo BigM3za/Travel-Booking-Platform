@@ -133,8 +133,11 @@ npm run lint
 npm run typecheck
 npm run build
 npm test            # unit tests (tests/unit/), no browser, no server
+npm run e2e         # Playwright browser tests (e2e/): builds and starts both apps on an in-memory, seeded database
 ```
-Each member builds pages only in their own route folders and `components/<module>/`. See the frontend rules in [CLAUDE.md](CLAUDE.md). The page-building guide is `docs/frontend/conventions.md` and the per-route rendering table is `docs/frontend/rendering.md`; both are published with the foundation on Wed 25 Nov.
+`npm run e2e` starts its own backend on port 3100 (in-memory MongoDB, never Atlas) and its own Next.js production build on 3101, so it can run next to `npm run dev`. Details and troubleshooting: `docs/frontend/conventions.md` section 16.
+
+Each member builds pages only in their own route folders and `components/<module>/`. See the frontend rules in [CLAUDE.md](CLAUDE.md). The page-building guide is `docs/frontend/conventions.md` and the per-route rendering table is `docs/frontend/rendering.md`.
 
 ## 8. Project map
 | Folder (`backend/src/`) | Owner | Area |

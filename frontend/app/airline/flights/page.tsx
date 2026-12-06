@@ -55,7 +55,11 @@ export default async function AirlineFlightsPage({ searchParams }: PageProps<'/a
 
   return (
     <PageContainer>
-      <PageHeader title="My flights" description="Every flight of your airline, with its local times and seats left." />
+      <PageHeader
+        title="My flights"
+        description="Every flight of your airline, with its local times and seats left."
+        actions={<ButtonLink href="/airline/flights/new">New flight</ButtonLink>}
+      />
 
       <TabLinks
         label="Flight status"
@@ -83,7 +87,11 @@ export default async function AirlineFlightsPage({ searchParams }: PageProps<'/a
         )}
       </form>
 
-      {state === 'empty' && <EmptyState title="No flights yet" description="Flights you create for your airline appear here." />}
+      {state === 'empty' && <EmptyState
+          title="No flights yet"
+          description="Flights you create for your airline appear here."
+          action={<ButtonLink href="/airline/flights/new">Create your first flight</ButtonLink>}
+        />}
       {state === 'no-match' && (
         <EmptyState
           title="No flights match"
@@ -144,6 +152,9 @@ export default async function AirlineFlightsPage({ searchParams }: PageProps<'/a
                       </ul>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      <ButtonLink href={`/airline/flights/${flight.id}`} variant="secondary" size="sm">
+                        {flight.status === 'SCHEDULED' ? 'Edit' : 'Details'}
+                      </ButtonLink>
                       <ButtonLink href={`/airline/flights/${flight.id}/bookings`} variant="secondary" size="sm">
                         Bookings
                       </ButtonLink>

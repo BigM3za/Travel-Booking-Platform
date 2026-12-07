@@ -38,6 +38,7 @@
 | `/hotel/rooms` | SSR + client | The rooms (inactive ones too) are read on every request. The add-room form runs in the browser and opens the new room's page. |
 | `/hotel/rooms/[id]` | SSR + client | The room, its date ranges and its night-by-night status change with every booking and block, so they are read on every request; the dates shown live in the URL. Editing, ranges, blocks, deactivation and deletion run in the browser and refresh the page. |
 | `/hotel/availability` | SSR | Reservations change all the time, so the room status view is read with the moderator's cookies on every request. The dates and room are in the URL (`?from=&to=&roomId=`), so the view can be reloaded or shared; only the date form runs in the browser. |
+| `/admin/hotels` | SSR | Admin data that changes whenever a hotel is created, edited by its moderator or switched off, so it is read with the admin's cookies on every request (never cached); deactivated hotels are only returned to admins. The status tab, filters, sort and page live in the URL, so lists can be reloaded and shared. Only the filter form, the New hotel form and the Deactivate/Reactivate dialog run in the browser. |
 
 ## Checkout, payments and hotel bookings (Member 6)
 

@@ -1246,3 +1246,13 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - No backend change was needed: `GET /api/hotels/:id` already returns inactive rooms and their date ranges to the hotel's moderator.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** implemented; unit-tested in `frontend/tests/unit/hotels-manage.test.ts`
+
+### A-510: What the admin hotels page does, and how the hotel browser tests choose their data
+- **Sources:** HTL-01, ACC-13, ACC-15, docs/team-work-plan-m2.pdf (Member 5 `/admin/hotels`: "Hotel list and create form"), docs/frontend/conventions.md section 16 (browser tests)
+- **Ambiguity:** The plan doesn't say whether `/admin/hotels` also assigns moderators or which filters it offers. The browser tests share one seeded database with every other member's tests, and some of those take the first hotel of `GET /api/hotels`.
+- **Interpretation:**
+  - `/admin/hotels` lists every hotel (deactivated ones too, ACC-15) with the filters the backend already offers (status, part of the name, country, city, sort), creates a hotel with the same fields and checks as the moderator's profile form, and deactivates or reactivates a hotel through Member 2's provider action. Assigning a moderator stays on Member 2's New moderator page (ACC-13); the page points there after creating a hotel.
+  - The New hotel form starts with no star class chosen, so the admin picks one on purpose.
+  - Each browser test creates its own hotel (and moderator) and never changes seeded data. The test hotels' names start with "Z" and they are in Riyadh or Tokyo, which have no seeded hotel, so they never come first in the name-sorted hotel list or appear in other tests' city searches.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** implemented; unit-tested in `frontend/tests/unit/hotels-admin.test.ts`, browser-tested in `frontend/e2e/hotels-dashboard.spec.ts`

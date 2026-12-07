@@ -1236,3 +1236,13 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - The frontend `<BookingReview bookingId status>` shows the form or the review (with Edit and Delete) on a Completed reservation, a note on a Confirmed one, and nothing otherwise.
 - **Owner:** Member 5 (Eyad Alsayed); Member 6 places `<BookingReview>` on `/bookings/hotels/[id]`
 - **Status:** implemented; e2e `backend/test/e2e/hotels-reviews.e2e-spec.ts`, unit `frontend/tests/unit/hotels-review.test.ts`
+
+### A-509: How the hotel dashboard finds a room's blocks, and the status view's default dates
+- **Sources:** HTL-06, HTL-08, docs/team-work-plan-m2.pdf (Member 5 `/hotel/rooms/[id]`: "availability ranges and blocked dates"; `/hotel/availability`: "Available/Booked/Blocked")
+- **Ambiguity:** The room page must show a room's blocked dates so the moderator can lift them, but the API has no endpoint that lists a room's blocks; the status view (`GET /api/hotels/:id/availability`) shows at most 62 nights at a time, and the plan doesn't say which dates it opens on.
+- **Interpretation:**
+  - The room page and `/hotel/availability` read the status view for a window kept in the URL (`?from=&to=`), by default 14 nights from today in the hotel's city. Earlier and Later move the window by its length; the form refuses more than 62 nights.
+  - The room page lists the blocks in that window, grouping consecutive BLOCKED_RANGE nights with the same `blockId`. Lifting a block (UNBLOCK) lifts the whole block, including nights outside the window, and the dialog says so.
+  - No backend change was needed: `GET /api/hotels/:id` already returns inactive rooms and their date ranges to the hotel's moderator.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** implemented; unit-tested in `frontend/tests/unit/hotels-manage.test.ts`

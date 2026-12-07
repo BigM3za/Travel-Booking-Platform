@@ -8,7 +8,9 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 | 2. Rooms availability | HTL-04, HTL-05 (availability), HTL-06, HTL-08 | Done |
 | 3. Hotel search | HTL-11, HTL-12, HTL-15, HTL-02 (available rooms), ITN-25 | Done |
 | 4. Reviews | HTL-23, HTL-24, review moderation (GEN-10) | Done |
-| 5. Search and hotel pages (Milestone 2 frontend) | HTL-11, HTL-12 (`/hotels`), HTL-02, HTL-15, HTL-24 (`/hotels/[id]`), ITN-25 (embeddable search for Member 7) | In review |
+| 5. Search and hotel pages (Milestone 2 frontend) | HTL-11, HTL-12 (`/hotels`), HTL-02, HTL-15, HTL-24 (`/hotels/[id]`), ITN-25 (embeddable search for Member 7) | Done |
+| 6. Review form (Milestone 2) | HTL-23, HTL-24, GEN-09 | Done |
+| 7. Hotel moderator dashboard (Milestone 2) | HTL-01, HTL-03 to HTL-06, HTL-08 to HTL-10 (`/hotel` pages) | In review |
 
 ## How it works
 - **Hotels** (`hotels.controller.ts`, `hotels.service.ts`):
@@ -187,3 +189,33 @@ On a Completed reservation, Member 6's page shows `<BookingReview>`: a star rati
 
 **Q25. What stops a user from reviewing twice, reviewing someone else's stay, or reporting their own review?**
 The backend: one review per reservation (a unique index, 409 `REVIEW_ALREADY_EXISTS`), only the owner of a Completed reservation (404 for anyone else, 409 `BOOKING_NOT_COMPLETED` before check-out), and Member 8's report endpoint refuses reports of your own content. The frontend only mirrors this: the form appears only on Completed stays, and the Report button is hidden on your own review using the review's `userId`.
+
+## Hotel moderator dashboard (Milestone 2)
+Code: `frontend/app/hotel/` (Member 6 owns `reservations/`), `frontend/components/hotels/manage/`. Tests: `frontend/tests/unit/hotels-manage.test.ts`.
+
+### How it works
+- Every page calls `loadMyHotel()`: `requireModerator('HOTEL')` gives the id of the ONE hotel assigned to the account, and `GET /api/hotels/:id` with the moderator's cookies returns its profile, photos, policies and every room, inactive ones too, with their date ranges. The hotel id never comes from the URL, and the backend checks the assignment again on every call (`@AssignedProvider`).
+- **`/hotel`:** the hotel name, stars, rating and status, a warning if the hotel is inactive or a room has no bookable dates, and cards to each page (and Member 6's reservations).
+- **`/hotel/profile` (HTL-01):** name, address, country and city (the city list follows the country), star class, description and amenities (one per line or comma-separated), then `PATCH /api/hotels/:id`. Photos: up to 5 with Member 1's `<ImageUpload>` (`POST /api/hotels/:id/images`) and Delete with confirmation.
+- **`/hotel/policies` (HTL-09, HTL-10):** check-in and check-out times and the refund tiers (add or remove rows, each days-before value once), then `PUT /api/hotels/:id/policies`. A preview shows the tiers as travellers see them.
+- **`/hotel/rooms` (HTL-03):** every room with its type, beds, guests, price, status and date ranges, and an add-room form (`POST /api/hotels/:id/rooms`; a duplicate room number shows the backend's 409 under the field). A new room opens its own page so the moderator can add dates.
+- **`/hotel/rooms/[id]` (HTL-04 to HTL-06, HTL-08):** edit beds, guests and price; deactivate (with confirmation), reactivate or delete (with confirmation); add, change or remove date ranges; block and lift blocks; and the room night by night for the dates in the URL. Every refusal of the backend (a reservation in the way, overlapping ranges) is shown in the form or the dialog.
+- **`/hotel/availability` (HTL-08):** a table of every room (or one room) night by night for up to 62 nights: Available, Booked (with the reference; "awaiting payment" for a hold), Blocked by the moderator, or not open for booking. Each cell has a text label for screen readers, and a list below gives the booked references. Earlier and Later move the window.
+
+### Key decisions
+1. **Same pattern as the airline dashboard.** The pages follow Member 3's `/airline` pages (one loader, `<ErrorState>` with the backend's message, Back to dashboard), so the two moderator areas work the same way.
+2. **No new backend endpoint.** `GET /api/hotels/:id` already returns inactive rooms and their ranges to the hotel's moderator, and blocks come from the status view (`GET /api/hotels/:id/availability`, which gives each blocked night its `blockId`). The room page lists the blocks in the dates shown (A-509).
+3. **The URL holds the dates.** The status view's `from` and `to` are query parameters (default: 14 nights from today in the hotel's city), so Back, Forward, reload and sharing work, and the server renders exactly that window.
+4. **The browser mirrors the backend, the backend decides.** The forms check what the DTOs check (whole numbers, prices with 2 decimals, unique tier days, a block not in the past and at most 366 nights, at most 62 nights in the view). Everything that depends on reservations (deactivating, deleting, removing dates, blocking) is decided by the backend, and its message is shown.
+
+**Q26. How does a hotel moderator only ever see and change their own hotel?**
+The hotel id comes from the account's assignment (`requireModerator`), not from the URL, and `/hotel` only opens for HOTEL_MODERATOR (Member 1's layout). Every backend call is also checked by `@AssignedProvider(HOTEL)`, so a changed request for another hotel gets 403. A room id in the URL that isn't one of this hotel's rooms is a 404.
+
+**Q27. What happens if the moderator deactivates or deletes a room that has reservations?**
+The backend refuses: deactivation and blocking with 409 when a Confirmed or Pending Payment reservation is in the way, deletion with 409 `ROOM_HAS_BEEN_RESERVED` if the room was ever reserved (deactivate it instead). The dialog shows that message and nothing changes. Deactivation also needs a confirmation first (GEN-03).
+
+**Q28. How does the status view work, and why at most 62 nights?**
+`GET /api/hotels/:id/availability?from&to` returns every night of every room as AVAILABLE, BOOKED (with the reference) or BLOCKED (a block, or outside every range). The backend limits one view to 62 nights to keep the answer small; the page offers Earlier and Later to move the window, and the form refuses more than 62 nights before asking.
+
+**Q29. Why are dates entered as "first night" and "until (check-out day)"?**
+Ranges and blocks are half-open, like a stay: the start is the first night and the end is the day after the last night. 10 to 13 December is 3 nights (the 10th, 11th and 12th). Using the same rule everywhere means a range ending on the 13th and one starting on the 13th touch without overlapping.

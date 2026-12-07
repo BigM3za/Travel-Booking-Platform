@@ -29,7 +29,7 @@ describe('Airline lists and audit (FLT-01, FLT-30)', () => {
   async function makeFlight(airlineId: string, number: string, depIso: string, status = FlightStatus.SCHEDULED) {
     const dep = new Date(depIso);
     await t.connection.model('Flight').create({
-      airlineId,
+      airlineId: new Types.ObjectId(airlineId),
       flightNumber: number,
       departureAirport: 'CAI',
       arrivalAirport: arrCode,

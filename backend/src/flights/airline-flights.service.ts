@@ -25,7 +25,7 @@ export class AirlineFlightsService {
     const exists = await this.airlineModel.exists({ _id: airlineId });
     if (!exists) throw new NotFoundException({ code: 'AIRLINE_NOT_FOUND', message: 'Airline not found' });
 
-    const filter: QueryFilter<Flight> = { airlineId: airlineId as unknown as Types.ObjectId };
+    const filter: QueryFilter<Flight> = { airlineId: new Types.ObjectId(airlineId) };
     if (query.status) filter.status = query.status;
     if (query.search) filter.flightNumber = { $regex: escapeRegex(query.search.toUpperCase()) };
 

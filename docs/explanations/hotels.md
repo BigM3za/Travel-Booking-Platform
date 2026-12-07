@@ -11,6 +11,7 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 | 5. Search and hotel pages (Milestone 2 frontend) | HTL-11, HTL-12 (`/hotels`), HTL-02, HTL-15, HTL-24 (`/hotels/[id]`), ITN-25 (embeddable search for Member 7) | Done |
 | 6. Review form (Milestone 2) | HTL-23, HTL-24, GEN-09 | Done |
 | 7. Hotel moderator dashboard (Milestone 2) | HTL-01, HTL-03 to HTL-06, HTL-08 to HTL-10 (`/hotel` pages) | In review |
+| 8. Admin hotels and browser tests (Milestone 2) | HTL-01, ACC-15 (`/admin/hotels`); Playwright tests of the admin and moderator workflows | In review |
 
 ## How it works
 - **Hotels** (`hotels.controller.ts`, `hotels.service.ts`):
@@ -219,3 +220,33 @@ The backend refuses: deactivation and blocking with 409 when a Confirmed or Pend
 
 **Q29. Why are dates entered as "first night" and "until (check-out day)"?**
 Ranges and blocks are half-open, like a stay: the start is the first night and the end is the day after the last night. 10 to 13 December is 3 nights (the 10th, 11th and 12th). Using the same rule everywhere means a range ending on the 13th and one starting on the 13th touch without overlapping.
+
+## Admin hotels and browser tests (Milestone 2)
+Code: `frontend/app/admin/hotels/`, `frontend/components/hotels/admin/`. Tests: `frontend/tests/unit/hotels-admin.test.ts` (unit) and `frontend/e2e/hotels-dashboard.spec.ts` (browser, `npm run e2e`).
+
+### How it works
+- **`/admin/hotels` (HTL-01, ACC-15):** only administrators can open it (Member 1's admin layout and `requireRole('ADMIN')`). It reads `GET /api/hotels` with the admin's cookies, so deactivated hotels are listed too, 20 per page.
+- **Filters in the URL:** All / Active / Inactive tabs (`isActive`), part of the name (`search`), country and city (the city list follows the country), and the sort (name, stars, rating or newest). Every link (tabs, pages, Clear filters) keeps the rest of the filters, and a hand-edited link with unknown values still shows a list.
+- **Each hotel:** first photo, name, Active or Inactive, stars, city and country names, address and rating, with View page (`/hotels/[id]`, which admins can open even when the hotel is deactivated) and Deactivate or Reactivate. That button is Member 2's `ProviderAction` (`PATCH /api/admin/providers/hotel/:id/deactivate`): it asks first and explains what happens to bookings.
+- **New hotel:** a form that opens from the top of the page (open by itself when there is no hotel yet). It is the same form as the moderator's `/hotel/profile` (`HotelDetailsForm`) with the same checks, and it sends `POST /api/hotels`. A city that isn't in the country is refused by the backend and shown under City. After creating, the admin assigns the moderator under New moderator (Member 2's page, ACC-13).
+- **Browser tests (`e2e/hotels-dashboard.spec.ts`):** run by Member 1's `npm run e2e` on the in-memory, seeded backend.
+  1. An admin creates a hotel in the form, finds it with the filters, and deactivates it after confirming.
+  2. A brand-new moderator (created through the API for a new hotel, after replacing the temporary password) adds a room, opens dates for it, blocks a night, sees it in both status views, and lifts the block after confirming.
+  3. A traveller is sent to `/forbidden` from `/hotel/rooms` and `/admin/hotels`.
+
+### Key decisions
+1. **One form for create and edit.** The admin's New hotel form and the moderator's profile form are the same component, so the fields, limits and messages can't drift apart (A-510).
+2. **Moderators stay on Member 2's page.** `/admin/hotels` creates and switches hotels; assigning the moderator is ACC-13 on New moderator, which already lists every hotel. The page says so after creating a hotel.
+3. **Tests create what they change.** Each browser test makes its own hotel (and moderator), named with "Z" and placed in Riyadh or Tokyo, where no seeded hotel is. Other members' booking tests take the first hotel of `GET /api/hotels` (sorted by name) and expect free seeded rooms, so a test hotel must never come first or show up in their searches.
+
+**Q30. Why can an admin see deactivated hotels on this page when travellers can't?**
+The backend decides who asks: `GET /api/hotels` returns deactivated hotels only to an ADMIN (ACC-15) and lets the admin filter with `isActive`; everyone else always gets active hotels only. The page reads the list with the admin's cookies (`serverFetch`), never cached.
+
+**Q31. What happens to existing bookings when the admin deactivates a hotel?**
+Member 2's provider endpoint switches the hotel off and notifies its moderators. New bookings are blocked (the hotel leaves search, and its page is a 404 for travellers), while confirmed bookings stay valid. The dialog says this before the admin confirms, and Reactivate undoes it.
+
+**Q32. Why are the filters in the URL instead of in React state?**
+The page is server-rendered: the server reads the tab, name, place, sort and page from the URL and asks the backend for exactly that. So Back and Forward, reload, and a shared link all show the same list, and the links work without JavaScript. Only the filter form runs in the browser, to make the city list follow the country.
+
+**Q33. How do the browser tests avoid breaking each other on one shared database?**
+They never change seeded data. Each test creates its own hotel (and moderator) with a random suffix, and the hotels are named and placed (Z names, Riyadh and Tokyo) so that other tests' "first hotel" and city searches never meet them. Logins go through the API, as conventions.md asks, and every check is on something visible: a message, a badge, the URL or a row's night counts.

@@ -130,6 +130,6 @@ test('an administrator creates an airline and finds it by name', async ({ page }
   }).toPass({ timeout: 20_000 });
 
   await page.goto(`/admin/airlines?search=${encodeURIComponent(name)}`);
-  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(`Code ${code}`)).toBeVisible();
 });

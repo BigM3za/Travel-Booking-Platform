@@ -19,6 +19,8 @@ export enum AuditAction {
   FLIGHT_CANCELLED = 'FLIGHT_CANCELLED',
   // Member 5 (A-33): hotel creation by an admin, and room changes by the hotel's moderator.
   HOTEL_CREATED = 'HOTEL_CREATED',
+  // Member 3 (A-33): airline creation by an admin.
+  AIRLINE_CREATED = 'AIRLINE_CREATED',
   ROOM_DEACTIVATED = 'ROOM_DEACTIVATED',
   ROOM_REACTIVATED = 'ROOM_REACTIVATED',
   ROOM_DELETED = 'ROOM_DELETED',

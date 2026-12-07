@@ -1261,3 +1261,23 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - An empty list says why: no flights at all, no match for the filter, or a page past the last one.
 - **Owner:** Member 3 (Mohamed Sayed)
 - **Status:** implemented (Milestone 2 frontend)
+
+### A-509: How the hotel dashboard finds a room's blocks, and the status view's default dates
+- **Sources:** HTL-06, HTL-08, docs/team-work-plan-m2.pdf (Member 5 `/hotel/rooms/[id]`: "availability ranges and blocked dates"; `/hotel/availability`: "Available/Booked/Blocked")
+- **Ambiguity:** The room page must show a room's blocked dates so the moderator can lift them, but the API has no endpoint that lists a room's blocks; the status view (`GET /api/hotels/:id/availability`) shows at most 62 nights at a time, and the plan doesn't say which dates it opens on.
+- **Interpretation:**
+  - The room page and `/hotel/availability` read the status view for a window kept in the URL (`?from=&to=`), by default 14 nights from today in the hotel's city. Earlier and Later move the window by its length; the form refuses more than 62 nights.
+  - The room page lists the blocks in that window, grouping consecutive BLOCKED_RANGE nights with the same `blockId`. Lifting a block (UNBLOCK) lifts the whole block, including nights outside the window, and the dialog says so.
+  - No backend change was needed: `GET /api/hotels/:id` already returns inactive rooms and their date ranges to the hotel's moderator.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** implemented; unit-tested in `frontend/tests/unit/hotels-manage.test.ts`
+
+### A-510: What the admin hotels page does, and how the hotel browser tests choose their data
+- **Sources:** HTL-01, ACC-13, ACC-15, docs/team-work-plan-m2.pdf (Member 5 `/admin/hotels`: "Hotel list and create form"), docs/frontend/conventions.md section 16 (browser tests)
+- **Ambiguity:** The plan doesn't say whether `/admin/hotels` also assigns moderators or which filters it offers. The browser tests share one seeded database with every other member's tests, and some of those take the first hotel of `GET /api/hotels`.
+- **Interpretation:**
+  - `/admin/hotels` lists every hotel (deactivated ones too, ACC-15) with the filters the backend already offers (status, part of the name, country, city, sort), creates a hotel with the same fields and checks as the moderator's profile form, and deactivates or reactivates a hotel through Member 2's provider action. Assigning a moderator stays on Member 2's New moderator page (ACC-13); the page points there after creating a hotel.
+  - The New hotel form starts with no star class chosen, so the admin picks one on purpose.
+  - Each browser test creates its own hotel (and moderator) and never changes seeded data. The test hotels' names start with "Z" and they are in Riyadh or Tokyo, which have no seeded hotel, so they never come first in the name-sorted hotel list or appear in other tests' city searches.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** implemented; unit-tested in `frontend/tests/unit/hotels-admin.test.ts`, browser-tested in `frontend/e2e/hotels-dashboard.spec.ts`

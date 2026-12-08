@@ -22,6 +22,7 @@
 - `GET /api/hotels` (hotel list, paginated; admins also see deactivated hotels)
 - `GET /api/hotels/:id/rooms/available`
 - `GET /api/itineraries/:id/hotels`
+- `GET /api/hotel-bookings/:id/review` (my review of this reservation, or null)
 - `POST /api/hotel-bookings/:id/review`
 - `PATCH /api/reviews/:id`
 - `DELETE /api/reviews/:id`

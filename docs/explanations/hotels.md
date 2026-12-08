@@ -8,7 +8,10 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
 | 2. Rooms availability | HTL-04, HTL-05 (availability), HTL-06, HTL-08 | Done |
 | 3. Hotel search | HTL-11, HTL-12, HTL-15, HTL-02 (available rooms), ITN-25 | Done |
 | 4. Reviews | HTL-23, HTL-24, review moderation (GEN-10) | Done |
-| 5. Search and hotel pages (Milestone 2 frontend) | HTL-11, HTL-12 (`/hotels`), HTL-02, HTL-15, HTL-24 (`/hotels/[id]`), ITN-25 (embeddable search for Member 7) | In review |
+| 5. Search and hotel pages (Milestone 2 frontend) | HTL-11, HTL-12 (`/hotels`), HTL-02, HTL-15, HTL-24 (`/hotels/[id]`), ITN-25 (embeddable search for Member 7) | Done |
+| 6. Review form (Milestone 2) | HTL-23, HTL-24, GEN-09 | Done |
+| 7. Hotel moderator dashboard (Milestone 2) | HTL-01, HTL-03 to HTL-06, HTL-08 to HTL-10 (`/hotel` pages) | In review |
+| 8. Admin hotels and browser tests (Milestone 2) | HTL-01, ACC-15 (`/admin/hotels`); Playwright tests of the admin and moderator workflows | In review |
 
 ## How it works
 - **Hotels** (`hotels.controller.ts`, `hotels.service.ts`):
@@ -47,7 +50,9 @@ Code: `backend/src/hotels/`. Tests: `backend/test/e2e/hotels-*.e2e-spec.ts`.
   - Check-in is the group's first day and check-out the day after its last day. The same search then runs for that city.
 - **Reviews** (`reviews.service.ts`, `reviews.controller.ts`, HTL-23 and HTL-24):
   - The owner of a Completed reservation posts one rating (1-5) and optional text (≤ 1000 characters) with `POST /api/hotel-bookings/:id/review`. They can edit it (`PATCH /api/reviews/:id`) or delete it (`DELETE /api/reviews/:id`).
+  - `GET /api/hotel-bookings/:id/review` returns `{ review }`: the traveller's review of that reservation, or `null` before they write one (A-508). The reservation page uses it to show the form or the review after a reload.
   - Each change recalculates the hotel's `ratingAvg` and `ratingCount` in the same transaction.
+  - Every review includes `userId`, the author, so the Report button is hidden on the user's own review (A-508).
   - `GET /api/hotels/:id/reviews` is public. It shows the average, the count and the reviews, newest first and paginated. The hotel page shows the 5 newest.
 - **Review moderation** (`review-moderation.ts`, GEN-10): the REVIEW handler for Member 8's report, hide and delete system.
   - Hiding or deleting a review recalculates the rating, because hidden reviews don't count (A-49).
@@ -146,6 +151,11 @@ Code: `frontend/app/hotels/`, `frontend/components/hotels/`. Tests: `frontend/te
   - The visitor ticks one or more free rooms. The page adds up the total and how many people they sleep, warns if that is less than the guests, and the "Book" link opens Member 6's `/hotels/[id]/book` with the picked rooms (A-507).
   - Without dates it lists the hotel's rooms with their price per night and asks for dates.
   - A stay the backend refuses (a past check-in) still shows the hotel, with the backend's message in the rooms section.
+- **Review form (HTL-23), for Member 6's `/bookings/hotels/[id]`.** `<BookingReview bookingId status />` is a server component: on a Completed reservation it reads the traveller's review (`GET /api/hotel-bookings/:id/review`) and renders `ReviewForm` (client).
+  - No review yet: five star radio buttons (keyboard and screen-reader friendly) and an optional text with a characters-left counter. The checks mirror the backend (a whole number 1-5; at most 1000 characters after trimming), and backend field errors appear under the fields.
+  - A review: its stars, date and text, with **Edit review** (the same form, prefilled) and **Delete review**, which asks first (GEN-03). A review hidden by an admin shows a notice that only the author and admins see it.
+  - A Confirmed reservation shows a note that reviews open after check-out; other statuses show nothing. The backend still decides who may review what.
+- **Report button on reviews (GEN-09).** Each review on `/hotels/[id]` has Member 8's `<ReportButton targetType="REVIEW">`, which only travellers see, and not on their own review.
 - **For Member 7 (ITN-25).** `HotelSearchForm` with `variant="filters"`, `pathname` and `keep` (e.g. `{ group: '2' }`) gives the guests, rooms, price, rating and sort controls without destination and dates. `hotelFilterQuery(readHotelSearch(params))` is the query for `GET /api/itineraries/:id/hotels`, and `HotelResults` renders its answer, with the group's stay passed on to the hotel page.
 
 ### Key decisions
@@ -174,3 +184,69 @@ No. The hotel page forwards the visitor's login cookies, and the backend decides
 
 **Q23. What does the visitor see while a search runs, or when it fails?**
 `loading.tsx` shows a skeleton while the server renders. A search the backend refuses shows its message next to the form, and its field errors under the right fields, so the visitor can fix it. A backend that is down shows the shared error page with "Try again". An empty search says why and offers to remove the filters.
+
+**Q24. How does a traveller review a stay, and why is there a GET endpoint for "my review"?**
+On a Completed reservation, Member 6's page shows `<BookingReview>`: a star rating and an optional text. After saving, the review shows with Edit and Delete. To show the saved review (and its id, which edit and delete need) after a reload, the page must be able to read it, so `GET /api/hotel-bookings/:id/review` returns the traveller's review of that reservation or `null` (A-508). Like the other review endpoints, another user's reservation is a 404.
+
+**Q25. What stops a user from reviewing twice, reviewing someone else's stay, or reporting their own review?**
+The backend: one review per reservation (a unique index, 409 `REVIEW_ALREADY_EXISTS`), only the owner of a Completed reservation (404 for anyone else, 409 `BOOKING_NOT_COMPLETED` before check-out), and Member 8's report endpoint refuses reports of your own content. The frontend only mirrors this: the form appears only on Completed stays, and the Report button is hidden on your own review using the review's `userId`.
+
+## Hotel moderator dashboard (Milestone 2)
+Code: `frontend/app/hotel/` (Member 6 owns `reservations/`), `frontend/components/hotels/manage/`. Tests: `frontend/tests/unit/hotels-manage.test.ts`.
+
+### How it works
+- Every page calls `loadMyHotel()`: `requireModerator('HOTEL')` gives the id of the ONE hotel assigned to the account, and `GET /api/hotels/:id` with the moderator's cookies returns its profile, photos, policies and every room, inactive ones too, with their date ranges. The hotel id never comes from the URL, and the backend checks the assignment again on every call (`@AssignedProvider`).
+- **`/hotel`:** the hotel name, stars, rating and status, a warning if the hotel is inactive or a room has no bookable dates, and cards to each page (and Member 6's reservations).
+- **`/hotel/profile` (HTL-01):** name, address, country and city (the city list follows the country), star class, description and amenities (one per line or comma-separated), then `PATCH /api/hotels/:id`. Photos: up to 5 with Member 1's `<ImageUpload>` (`POST /api/hotels/:id/images`) and Delete with confirmation.
+- **`/hotel/policies` (HTL-09, HTL-10):** check-in and check-out times and the refund tiers (add or remove rows, each days-before value once), then `PUT /api/hotels/:id/policies`. A preview shows the tiers as travellers see them.
+- **`/hotel/rooms` (HTL-03):** every room with its type, beds, guests, price, status and date ranges, and an add-room form (`POST /api/hotels/:id/rooms`; a duplicate room number shows the backend's 409 under the field). A new room opens its own page so the moderator can add dates.
+- **`/hotel/rooms/[id]` (HTL-04 to HTL-06, HTL-08):** edit beds, guests and price; deactivate (with confirmation), reactivate or delete (with confirmation); add, change or remove date ranges; block and lift blocks; and the room night by night for the dates in the URL. Every refusal of the backend (a reservation in the way, overlapping ranges) is shown in the form or the dialog.
+- **`/hotel/availability` (HTL-08):** a table of every room (or one room) night by night for up to 62 nights: Available, Booked (with the reference; "awaiting payment" for a hold), Blocked by the moderator, or not open for booking. Each cell has a text label for screen readers, and a list below gives the booked references. Earlier and Later move the window.
+
+### Key decisions
+1. **Same pattern as the airline dashboard.** The pages follow Member 3's `/airline` pages (one loader, `<ErrorState>` with the backend's message, Back to dashboard), so the two moderator areas work the same way.
+2. **No new backend endpoint.** `GET /api/hotels/:id` already returns inactive rooms and their ranges to the hotel's moderator, and blocks come from the status view (`GET /api/hotels/:id/availability`, which gives each blocked night its `blockId`). The room page lists the blocks in the dates shown (A-509).
+3. **The URL holds the dates.** The status view's `from` and `to` are query parameters (default: 14 nights from today in the hotel's city), so Back, Forward, reload and sharing work, and the server renders exactly that window.
+4. **The browser mirrors the backend, the backend decides.** The forms check what the DTOs check (whole numbers, prices with 2 decimals, unique tier days, a block not in the past and at most 366 nights, at most 62 nights in the view). Everything that depends on reservations (deactivating, deleting, removing dates, blocking) is decided by the backend, and its message is shown.
+
+**Q26. How does a hotel moderator only ever see and change their own hotel?**
+The hotel id comes from the account's assignment (`requireModerator`), not from the URL, and `/hotel` only opens for HOTEL_MODERATOR (Member 1's layout). Every backend call is also checked by `@AssignedProvider(HOTEL)`, so a changed request for another hotel gets 403. A room id in the URL that isn't one of this hotel's rooms is a 404.
+
+**Q27. What happens if the moderator deactivates or deletes a room that has reservations?**
+The backend refuses: deactivation and blocking with 409 when a Confirmed or Pending Payment reservation is in the way, deletion with 409 `ROOM_HAS_BEEN_RESERVED` if the room was ever reserved (deactivate it instead). The dialog shows that message and nothing changes. Deactivation also needs a confirmation first (GEN-03).
+
+**Q28. How does the status view work, and why at most 62 nights?**
+`GET /api/hotels/:id/availability?from&to` returns every night of every room as AVAILABLE, BOOKED (with the reference) or BLOCKED (a block, or outside every range). The backend limits one view to 62 nights to keep the answer small; the page offers Earlier and Later to move the window, and the form refuses more than 62 nights before asking.
+
+**Q29. Why are dates entered as "first night" and "until (check-out day)"?**
+Ranges and blocks are half-open, like a stay: the start is the first night and the end is the day after the last night. 10 to 13 December is 3 nights (the 10th, 11th and 12th). Using the same rule everywhere means a range ending on the 13th and one starting on the 13th touch without overlapping.
+
+## Admin hotels and browser tests (Milestone 2)
+Code: `frontend/app/admin/hotels/`, `frontend/components/hotels/admin/`. Tests: `frontend/tests/unit/hotels-admin.test.ts` (unit) and `frontend/e2e/hotels-dashboard.spec.ts` (browser, `npm run e2e`).
+
+### How it works
+- **`/admin/hotels` (HTL-01, ACC-15):** only administrators can open it (Member 1's admin layout and `requireRole('ADMIN')`). It reads `GET /api/hotels` with the admin's cookies, so deactivated hotels are listed too, 20 per page.
+- **Filters in the URL:** All / Active / Inactive tabs (`isActive`), part of the name (`search`), country and city (the city list follows the country), and the sort (name, stars, rating or newest). Every link (tabs, pages, Clear filters) keeps the rest of the filters, and a hand-edited link with unknown values still shows a list.
+- **Each hotel:** first photo, name, Active or Inactive, stars, city and country names, address and rating, with View page (`/hotels/[id]`, which admins can open even when the hotel is deactivated) and Deactivate or Reactivate. That button is Member 2's `ProviderAction` (`PATCH /api/admin/providers/hotel/:id/deactivate`): it asks first and explains what happens to bookings.
+- **New hotel:** a form that opens from the top of the page (open by itself when there is no hotel yet). It is the same form as the moderator's `/hotel/profile` (`HotelDetailsForm`) with the same checks, and it sends `POST /api/hotels`. A city that isn't in the country is refused by the backend and shown under City. After creating, the admin assigns the moderator under New moderator (Member 2's page, ACC-13).
+- **Browser tests (`e2e/hotels-dashboard.spec.ts`):** run by Member 1's `npm run e2e` on the in-memory, seeded backend.
+  1. An admin creates a hotel in the form, finds it with the filters, and deactivates it after confirming.
+  2. A brand-new moderator (created through the API for a new hotel, after replacing the temporary password) adds a room, opens dates for it, blocks a night, sees it in both status views, and lifts the block after confirming.
+  3. A traveller is sent to `/forbidden` from `/hotel/rooms` and `/admin/hotels`.
+
+### Key decisions
+1. **One form for create and edit.** The admin's New hotel form and the moderator's profile form are the same component, so the fields, limits and messages can't drift apart (A-510).
+2. **Moderators stay on Member 2's page.** `/admin/hotels` creates and switches hotels; assigning the moderator is ACC-13 on New moderator, which already lists every hotel. The page says so after creating a hotel.
+3. **Tests create what they change.** Each browser test makes its own hotel (and moderator), named with "Z" and placed in Riyadh or Tokyo, where no seeded hotel is. Other members' booking tests take the first hotel of `GET /api/hotels` (sorted by name) and expect free seeded rooms, so a test hotel must never come first or show up in their searches.
+
+**Q30. Why can an admin see deactivated hotels on this page when travellers can't?**
+The backend decides who asks: `GET /api/hotels` returns deactivated hotels only to an ADMIN (ACC-15) and lets the admin filter with `isActive`; everyone else always gets active hotels only. The page reads the list with the admin's cookies (`serverFetch`), never cached.
+
+**Q31. What happens to existing bookings when the admin deactivates a hotel?**
+Member 2's provider endpoint switches the hotel off and notifies its moderators. New bookings are blocked (the hotel leaves search, and its page is a 404 for travellers), while confirmed bookings stay valid. The dialog says this before the admin confirms, and Reactivate undoes it.
+
+**Q32. Why are the filters in the URL instead of in React state?**
+The page is server-rendered: the server reads the tab, name, place, sort and page from the URL and asks the backend for exactly that. So Back and Forward, reload, and a shared link all show the same list, and the links work without JavaScript. Only the filter form runs in the browser, to make the city list follow the country.
+
+**Q33. How do the browser tests avoid breaking each other on one shared database?**
+They never change seeded data. Each test creates its own hotel (and moderator) with a random suffix, and the hotels are named and placed (Z names, Riyadh and Tokyo) so that other tests' "first hotel" and city searches never meet them. Logins go through the API, as conventions.md asks, and every check is on something visible: a message, a badge, the URL or a row's night counts.

@@ -1,6 +1,6 @@
-// Owner: Member 5. HTL-23: review a Completed stay, edit or delete my review.
+// Owner: Member 5. HTL-23: review a Completed stay, read, edit or delete my review.
 // (The list of a hotel's reviews, HTL-24, is GET /api/hotels/:id/reviews in hotels.controller.ts.)
-import { Body, Controller, Delete, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiCreatedResponse,
@@ -16,7 +16,7 @@ import { COOKIE_AUTH } from '../app.setup';
 import type { AuthUser } from '../common/auth/auth-user';
 import { Role } from '../common/enums';
 import { ApiStandardErrors } from '../common/swagger/decorators';
-import { CreateReviewDto, ReviewDto, UpdateReviewDto } from './dto/review.dto';
+import { CreateReviewDto, MyReviewDto, ReviewDto, UpdateReviewDto } from './dto/review.dto';
 import { ReviewsService } from './reviews.service';
 
 class BookingIdParamDto {
@@ -37,6 +37,18 @@ class ReviewIdParamDto {
 @Controller('hotel-bookings')
 export class BookingReviewsController {
   constructor(private readonly reviews: ReviewsService) {}
+
+  @Get(':id/review')
+  @ApiOperation({
+    summary: 'HTL-23: My review of this reservation',
+    description:
+      "The review I wrote for this reservation, or { review: null } before I write one (the reservation page then shows the form). Another user's booking is 404.",
+  })
+  @ApiOkResponse({ type: MyReviewDto })
+  @ApiStandardErrors(400, 401, 403, 404)
+  mine(@Param() { id }: BookingIdParamDto, @CurrentUser() user: AuthUser) {
+    return this.reviews.findForBooking(id, user);
+  }
 
   @Post(':id/review')
   @ApiOperation({

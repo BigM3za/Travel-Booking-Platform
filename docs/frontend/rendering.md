@@ -23,6 +23,44 @@
 | `/flights/[id]/book` | SSR + client | The server reads the traveller's session and, with `?bookingId=`, their private booking on every request (never cached), so it can choose the step (hold, passengers, summary, or a closed state) before the first paint and resume correctly after a refresh. The hold form, passenger form, countdown and inline passenger editing need client state. |
 | `/bookings/flights` | SSR | The traveller's own bookings are private and change with every hold, payment, cancellation and expiry, so they are read with the user's cookies on each request and never cached. The tab and page live in the URL (`?group=&page=`), so the list is shareable and the tabs and pagination are plain links with no client JS. |
 | `/bookings/flights/[id]` | SSR + client | The booking, its payment and its refund are private and change with payment, cancellation and refund processing, so the server reads them with the user's cookies on every request (never cached) and answers "not found" for a malformed id or another user's booking. The e-ticket download (session refresh first) and the cancellation dialog (refund preview, then confirmation) are client islands. |
+| `/airline/flights/[id]/bookings` | SSR + client | Passenger data is private to the flight's own airline and changes with every payment, cancellation and completion, so the server reads it with the moderator's cookies on every request (never cached). The sort and page live in the URL (`?sort=&page=`) as plain links. The work plan says SSR; the one client island is the CSV link, which refreshes the session before the download because the access cookie lasts 15 minutes and `/api` requests do not pass through `proxy.ts`. |
+
+## Hotel search, hotel pages and reviews (Member 5)
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/hotels` | SSR | The whole search lives in the URL (A-66 names plus price, rating, sort and page), so every search is a server render of a shareable link. Free rooms change with every booking, so results are never cached; the data is public, so it is read without the visitor's cookies. Only the search card runs in the browser. |
+| `/hotels/[id]` | SSR + client | The free rooms for the stay in the URL change with every booking, so the hotel is read on every request. It is read with the visitor's cookies, because a deactivated hotel (admins and its moderator) and a hidden review (its author) depend on who asks. The stay form, the room picker and the Report button run in the browser. |
+| Review section on `/bookings/hotels/[id]` | SSR + client | `<BookingReview>` reads the traveller's own review of the reservation with their cookies on every request; writing, editing and deleting it run in the browser, then refresh the page. |
+| `/hotel` | SSR | The moderator's home. The hotel (profile, policies, rooms) is private and read with the moderator's cookies on every request. It is the ONE hotel assigned to the account, never taken from the URL. |
+| `/hotel/profile` | SSR + client | The saved profile and photos are read on every request (never cached). The form and the photo upload/delete run in the browser, then refresh the page. |
+| `/hotel/policies` | SSR + client | The saved check-in/out times and cancellation tiers are read on every request. The tier editor runs in the browser, replaces the policies through the API and refreshes the page. |
+| `/hotel/rooms` | SSR + client | The rooms (inactive ones too) are read on every request. The add-room form runs in the browser and opens the new room's page. |
+| `/hotel/rooms/[id]` | SSR + client | The room, its date ranges and its night-by-night status change with every booking and block, so they are read on every request; the dates shown live in the URL. Editing, ranges, blocks, deactivation and deletion run in the browser and refresh the page. |
+| `/hotel/availability` | SSR | Reservations change all the time, so the room status view is read with the moderator's cookies on every request. The dates and room are in the URL (`?from=&to=&roomId=`), so the view can be reloaded or shared; only the date form runs in the browser. |
+| `/admin/hotels` | SSR | Admin data that changes whenever a hotel is created, edited by its moderator or switched off, so it is read with the admin's cookies on every request (never cached); deactivated hotels are only returned to admins. The status tab, filters, sort and page live in the URL, so lists can be reloaded and shared. Only the filter form, the New hotel form and the Deactivate/Reactivate dialog run in the browser. |
+
+## Checkout, payments and hotel bookings (Member 6)
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/checkout/[type]/[id]` | SSR + client | The booking, its latest payment attempt and its policy snapshot are private and change with every payment, decline and expiry, so the server reads them with the user's cookies on every request (never cached). That lets a reload land on the right step (pay, retry after a decline, processing, paid or expired) and answer "not found" for another user's booking. The policy checkbox, the hold countdown and the Stripe card form (Stripe.js from js.stripe.com) are a client island. |
+| `/checkout/[type]/[id]/result` | SSR (+ client refresh while waiting) | The outcome must be exactly what the backend says, so the booking is read server-side on every request. Until Stripe's signed webhook confirms the booking, a small client component re-renders the server page every 2 seconds (A-601); it never decides the result itself. |
+| `/hotels/[id]/book` | SSR + client | Which of the picked rooms are still free changes with every booking, so the server reads the hotel and the rooms free for the stay on every request with the traveller's cookies, and only offers rooms that can still be held. The guests-per-room form (field checks mirroring the backend) and the hold request run in the browser. |
+| `/bookings/hotels` | SSR | The traveller's reservations are private and change with every hold, payment, cancellation and expiry, so they are read with the user's cookies on each request and never cached. The tab and page live in the URL (`?group=&page=`), so the list is shareable and the tabs and pagination are plain links with no client JS. |
+| `/bookings/hotels/[id]` | SSR + client | The reservation, its payment and its refund are private and change with payment, cancellation and refund processing, so the server reads them with the user's cookies on every request (never cached) and answers "not found" for another user's reservation. The cancel dialog (refund preview, then confirmation) is a client island. |
+| `/hotel/reservations` | SSR | The hotel's reservations are private to its moderator and change with every hold, payment and cancellation, so they are read with the moderator's cookies on each request and never cached. The hotel comes from the moderator's account, not the URL; the page number lives in the URL so pagination is plain links. |
+
+## Itineraries and budgets (Member 7)
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/itineraries` | SSR | Itineraries are private and owner-specific, and the list changes after every create, edit or delete. The server checks the traveller role and uses `serverFetch` on every request. Page and sort live in the URL. |
+| `/itineraries/new` | SSR + client | The server checks the traveller role; the client validates the title, country list and first date, then creates a private itinerary through `apiClient`. |
+| `/itineraries/[id]` | SSR | The itinerary and its day, activity and city-group data are private and backend-derived. `serverFetch` reads the current owner's version on every request; a missing or non-owned itinerary becomes not-found. |
+| `/itineraries/[id]/edit` | SSR + client | The server authorizes and loads the private itinerary, budget summary, and URL-selected hotel/flight results on each request. Client islands submit trip, day, activity, image, budget and transport changes; day order and dates remain backend-derived. |
+| `/explore` | SSR | Search filters and pagination live in the URL, and public search results are requested without cookies on every request so travellers can share a current, filterable search. |
+| `/explore/[id]` | SSR | Visibility and deletion changes must remove a public itinerary immediately. The page uses uncached `publicFetch` on each request so a private or deleted plan is never served from an ISR copy; clone and report actions run in authenticated client components. |
 
 ## Blog, community and moderation (Member 8)
 

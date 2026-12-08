@@ -1102,7 +1102,7 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - **Booking hand-over:** "Book" opens `/hotels/{id}/book?checkIn=…&checkOut=…&guests=N&roomIds=<roomId>,<roomId>`, with the ids of the ticked rooms comma-separated. Member 6's page reads them, assigns adults and children per room (HTL-16) and holds the rooms. The backend checks the rooms again.
   - **Itinerary search (ITN-25):** Member 7 uses `HotelSearchForm` with `variant="filters"` (no destination or dates; the city group sets them) and `HotelResults`, with the same filter names on its own page.
 - **Owner:** Member 5 (Eyad Alsayed), with Member 6 (booking page) and Member 7 (itinerary search)
-- **Status:** proposed (needs Member 6's agreement on `roomIds`); unit-tested in `frontend/tests/unit/hotels-search-params.test.ts`
+- **Status:** agreed: Member 6's `/hotels/[id]/book` (PR #93) reads exactly these parameters; unit-tested in `frontend/tests/unit/hotels-search-params.test.ts`
 
 ### A-418: Editing passengers re-enters document numbers
 - **Sources:** FLT-19, FLT-21, A-402, `backend/src/flight-bookings/flight-bookings.service.ts` (`getForUser` projection)
@@ -1116,7 +1116,7 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Ambiguity:** The booking summary's "Continue to payment" opens Member 6's checkout page, which takes a booking type and a booking id (`/checkout/[type]/[id]`). That page is not merged yet, so the exact `[type]` value is not fixed.
 - **Interpretation:** the flight booking page links to `/checkout/FLIGHT/<bookingId>`, using the backend `BookingType` enum value. The value is one constant, `CHECKOUT_BOOKING_TYPE` in `frontend/components/flight-bookings/booking-utils.ts` (unit-tested), so it changes in one place if Member 6's route uses another value.
 - **Owner:** Member 4 (Mohamed Nasr), to be confirmed with Member 6
-- **Status:** proposed (must match Member 6's checkout route when it is merged)
+- **Status:** implemented. Member 6's checkout route is merged and takes `FLIGHT`; `frontend/e2e/flight-booking.spec.ts` follows "Continue to payment" to `/checkout/FLIGHT/<bookingId>`.
 
 ### A-420: Matching a booked leg to its cabin on the booking page
 - **Sources:** FLT-19, FLT-21, `backend/src/flight-bookings/dto/flight-booking.dto.ts` (`FlightBookingSegmentSummaryDto`), `backend/src/flights/flights.service.ts` (one cabin per class per flight)
@@ -1156,6 +1156,106 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - **E-ticket download:** the access cookie lasts 15 minutes and `/api` requests are not refreshed by `proxy.ts`, so the button refreshes the session first and then opens the PDF URL; if the session has ended it asks the user to sign in again.
 - **Owner:** Member 4 (Mohamed Nasr)
 - **Status:** implemented (Milestone 2 frontend, `app/bookings/flights/[id]/`, `components/flight-bookings/booking-details-utils.ts`); unit-tested
+
+### A-601: The checkout result page waits for the webhook and gives up politely
+- **Sources:** PAY-01, HTL-17, FLT-23, Milestone 2 work plan (Member 6: the result page polls the booking until the webhook confirms it)
+- **Ambiguity:** the work plan asks the result page to poll, but not how often, for how long, or what a succeeded attempt that has not been confirmed yet looks like.
+- **Interpretation:**
+  - The page is server-rendered from `GET /api/hotel-bookings/:id` or `GET /api/flight-bookings/:id`. While the booking is still Pending Payment with a pending or succeeded attempt, a client component calls `router.refresh()` every 2 seconds, 45 times (90 seconds), then offers "Check again".
+  - Only the booking status (Confirmed or Completed, set by the signed webhook) shows "confirmed". A succeeded attempt on a still-pending booking is "waiting".
+  - A failed latest attempt shows Stripe's reason (`GET /api/payments/:id`) and "Try again" while the hold lasts; checkout then uses `POST /api/payments/:id/retry`.
+  - An expired hold says the rooms or seats were released and that a late successful payment is refunded in full (A-42).
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-602: Checkout loads Stripe.js from Stripe and asks for policy acceptance every time
+- **Sources:** PAY-01, PAY-02, Milestone 2 work plan (Stripe Elements on the client; no new npm package without the leader's OK)
+- **Ambiguity:** Stripe Elements is usually added with the `@stripe/stripe-js` and `@stripe/react-stripe-js` packages, which the frontend rules don't allow without approval. PAY-02 says the policies must be accepted before payment but not whether an earlier acceptance carries over to a retry.
+- **Interpretation:**
+  - Stripe.js v3 is loaded with `next/script` from `https://js.stripe.com/v3/` (what those packages do under the hood), so no package is added. The card is typed into Stripe's iframe; the browser sends our backend only the `pm_` PaymentMethod id. Only a `pk_test_` key from `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` is accepted; without it the page says payments are not set up instead of faking one.
+  - The "I accept the policies" box starts unticked on every visit, and each payment or retry first calls `POST /api/bookings/:type/:id/accept-policies`, which stores the time and a copy of the policies again.
+  - A test card that needs 3-D Secure is handled with Stripe's `handleNextAction`; the webhook still decides the outcome.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-603: The hotel booking page's starting guests and the step after the hold
+- **Sources:** HTL-16, HTL-18, A-507, Milestone 2 work plan (Member 6: `/hotels/[id]/book`: rooms and guests per room, 10-minute hold, summary)
+- **Ambiguity:** the hand-over gives one guest count for the whole stay, not per room, and the work plan lists a summary step after the hold without saying where it lives.
+- **Interpretation:**
+  - The page starts each room with one adult and spreads the remaining searched guests over the rooms without passing a room's maximum. The traveller changes the adults and adds children (each with an age 0 to 17) before holding.
+  - A picked room that is no longer free for the stay (someone held it, or the hotel changed it) is listed as gone; the others can still be booked, or the traveller goes back to the hotel page.
+  - After the hold, the page opens the shared checkout (`/checkout/HOTEL/{id}`). It already shows the summary (rooms, guests, prices, total from the server), the policies and the real hold countdown, so there is no separate summary page.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-604: My hotel reservations: the Expired tab, the cancel dialog and reviews
+- **Sources:** HTL-20, HTL-21, HTL-23, GEN-11, PAY-03, A-600, Milestone 2 work plan (Member 6: `/bookings/hotels`, `/bookings/hotels/[id]`)
+- **Ambiguity:** HTL-20 names three groups (Upcoming, Past, Cancelled) but expired holds are a booking status too (GEN-11); the hotel cancel endpoint's 409 `REFUND_QUOTE_CHANGED` carries no new quote; and the work plan puts Member 5's review form on completed stays, but that form isn't merged yet.
+- **Interpretation:**
+  - The list has four tabs: Upcoming, Past and Cancelled (the backend's groups) and "Expired holds" (`status=EXPIRED`, which the groups leave out), all in the URL.
+  - Cancelling previews the refund first and confirms with the exact quoted amount and percent. On `REFUND_QUOTE_CHANGED` the page asks for a new preview and keeps the dialog open with the backend's message, so the traveller confirms the new amount. A zero refund still asks for confirmation.
+  - The details page shows the latest payment and the latest refund (PAY-03), and a failed refund's Stripe message.
+  - The review form (HTL-23) is added to Completed stays when Member 5's `ReviewForm` is on develop; until then the page shows no review form rather than a stand-in.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend); review form pending Member 5
+
+### A-605: The hotel moderator sees the guest's name, not their contact details
+- **Sources:** HTL-22 ("view reservations for their hotel (guest, dates, status)"), ACC-11, Milestone 2 work plan (Member 6: `/hotel/reservations`)
+- **Ambiguity:** HTL-22 asks for the guest, but `GET /api/hotels/:id/reservations` returned only the guest's user id, which means nothing to a moderator. The requirement doesn't say which guest details to show.
+- **Interpretation:**
+  - Each reservation in the moderator's list carries `guestName`: the name on the guest's account (or `null` if the account no longer exists). The email, phone and every other account field stay private; the list already has the dates, rooms, adults, children's ages, status, reference and total.
+  - The page lists every reservation of the moderator's ONE hotel (taken from their account by `requireModerator`, never from the URL), by check-in date, including holds awaiting payment and expired ones, each with its status.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2)
+
+### A-425: What the airline moderator's bookings page shows
+- **Sources:** FLT-29, GEN-05, A-415, A-416, `backend/src/flight-bookings/dto/flight-moderator-booking.dto.ts`, `backend/src/flight-bookings/flight-bookings.service.ts` (`listForFlight`, `exportPassengers`)
+- **Ambiguity:** FLT-29 names the booking fields, the seats remaining and the CSV, but not the order of the list, whether the CSV follows the page on screen, or how the flight is identified on the page.
+- **Interpretation:**
+  - The table shows exactly the fields FLT-29 names: reference, passenger names (with adult, child or infant), cabin, seats and status. The backend sends no price, booking time or booking id for this view, and FLT-29 asks for none.
+  - "Seats remaining per cabin" is shown for every flight, also one without bookings. "Seats" in a row counts adults and children only, because infants have no seat.
+  - The list is sorted newest first (the backend default), by reference or by status. An unknown `?sort=` falls back to newest first. Page links keep the sort; a new sort starts at page 1.
+  - The CSV is always the whole flight, one row per passenger, whatever page or sort is on screen. The page says so.
+  - The title (flight number, route, local departure time, flight status) comes from the public `GET /api/flights/:id`. If that request fails, the page keeps a plain title and still shows the bookings.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `app/airline/flights/[id]/bookings/`, `components/flight-bookings/moderator-bookings-utils.ts`); unit-tested
+
+### A-426: A moderator opening another airline's flight
+- **Sources:** FLT-29, ACC-13, GEN-13, GEN-16, A-65, `backend/src/accounts/access.ts` (`assertModeratorAssignment`)
+- **Ambiguity:** the flight id is in the URL, so an airline moderator can open the bookings page of a flight that is not their airline's. The requirements say the request is rejected, not what the page shows.
+- **Interpretation:** the page requires an airline moderator (`requireModerator('AIRLINE')`: guests go to login, other roles to `/forbidden`), and the backend compares the flight's airline with the account's one assigned airline. On its 403 `PROVIDER_NOT_ASSIGNED` the page shows the backend's message, with no data and no "Try again". It does not redirect to `/forbidden`, whose text is about another type of account. An unknown flight (404) and a malformed id both show "Flight not found".
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `app/airline/flights/[id]/bookings/page.tsx`); unit-tested
+
+### A-508: Reading my review of a reservation, and the author's id on reviews
+- **Sources:** HTL-23, GEN-09, docs/team-work-plan-m2.pdf (Member 5's ReviewForm on Member 6's completed reservations, "plus edit and delete"; Member 8's report button on reviews)
+- **Ambiguity:** HTL-23 lets the traveller edit and delete their review, but the API had no way to read the review of a reservation, so a reservation page could not show it (or its id, needed to edit or delete it) after a reload. Member 8's report button hides itself on the user's own content when it gets the owner's id, but reviews didn't carry one.
+- **Interpretation:**
+  - `GET /api/hotel-bookings/:id/review` (role USER) returns `{ review }`: the traveller's review of that reservation, or `null` before they write one (also for a reservation that isn't Completed yet). Another user's reservation is 404 `BOOKING_NOT_FOUND`, like the other review endpoints (ACC-11).
+  - Every review view (`POST`, `PATCH`, the hotel's list and the hotel page) includes `userId`, the author's id, so `<ReportButton ownerId>` is hidden on the user's own review. The backend still refuses a report of your own review.
+  - The frontend `<BookingReview bookingId status>` shows the form or the review (with Edit and Delete) on a Completed reservation, a note on a Confirmed one, and nothing otherwise.
+- **Owner:** Member 5 (Eyad Alsayed); Member 6 places `<BookingReview>` on `/bookings/hotels/[id]`
+- **Status:** implemented; e2e `backend/test/e2e/hotels-reviews.e2e-spec.ts`, unit `frontend/tests/unit/hotels-review.test.ts`
+
+### A-509: How the hotel dashboard finds a room's blocks, and the status view's default dates
+- **Sources:** HTL-06, HTL-08, docs/team-work-plan-m2.pdf (Member 5 `/hotel/rooms/[id]`: "availability ranges and blocked dates"; `/hotel/availability`: "Available/Booked/Blocked")
+- **Ambiguity:** The room page must show a room's blocked dates so the moderator can lift them, but the API has no endpoint that lists a room's blocks; the status view (`GET /api/hotels/:id/availability`) shows at most 62 nights at a time, and the plan doesn't say which dates it opens on.
+- **Interpretation:**
+  - The room page and `/hotel/availability` read the status view for a window kept in the URL (`?from=&to=`), by default 14 nights from today in the hotel's city. Earlier and Later move the window by its length; the form refuses more than 62 nights.
+  - The room page lists the blocks in that window, grouping consecutive BLOCKED_RANGE nights with the same `blockId`. Lifting a block (UNBLOCK) lifts the whole block, including nights outside the window, and the dialog says so.
+  - No backend change was needed: `GET /api/hotels/:id` already returns inactive rooms and their date ranges to the hotel's moderator.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** implemented; unit-tested in `frontend/tests/unit/hotels-manage.test.ts`
+
+### A-510: What the admin hotels page does, and how the hotel browser tests choose their data
+- **Sources:** HTL-01, ACC-13, ACC-15, docs/team-work-plan-m2.pdf (Member 5 `/admin/hotels`: "Hotel list and create form"), docs/frontend/conventions.md section 16 (browser tests)
+- **Ambiguity:** The plan doesn't say whether `/admin/hotels` also assigns moderators or which filters it offers. The browser tests share one seeded database with every other member's tests, and some of those take the first hotel of `GET /api/hotels`.
+- **Interpretation:**
+  - `/admin/hotels` lists every hotel (deactivated ones too, ACC-15) with the filters the backend already offers (status, part of the name, country, city, sort), creates a hotel with the same fields and checks as the moderator's profile form, and deactivates or reactivates a hotel through Member 2's provider action. Assigning a moderator stays on Member 2's New moderator page (ACC-13); the page points there after creating a hotel.
+  - The New hotel form starts with no star class chosen, so the admin picks one on purpose.
+  - Each browser test creates its own hotel (and moderator) and never changes seeded data. The test hotels' names start with "Z" and they are in Riyadh or Tokyo, which have no seeded hotel, so they never come first in the name-sorted hotel list or appear in other tests' city searches.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** implemented; unit-tested in `frontend/tests/unit/hotels-admin.test.ts`, browser-tested in `frontend/e2e/hotels-dashboard.spec.ts`
 
 ### A-807: Where the author sees a draft or hidden post (Milestone 2 frontend)
 - **Sources:** BLG-02, BLG-03, BLG-04, GEN-10, Milestone 2 work plan (Member 8: `/blog/[id]` is ISR; "hidden content disappears from public pages; the author still sees it")

@@ -1,6 +1,8 @@
 // Owner: Member 5. HTL-24: the hotel's average rating, number of ratings and reviews, newest first, a page at a
 // time (GEN-05). Server-compatible. A review a moderator hid is only returned to its author (and staff), so it is
-// marked here instead of looking like a normal review.
+// marked here instead of looking like a normal review. Each review has Member 8's Report button (GEN-09): only
+// travellers see it, and not on their own review.
+import { ReportButton } from '@/components/moderation/report-button';
 import { Badge } from '@/components/ui/badge';
 import { DateOnly } from '@/components/ui/format';
 import { Pagination } from '@/components/ui/pagination';
@@ -42,6 +44,7 @@ export function HotelReviews({
                   <span className="font-medium">{review.authorName}</span>
                   <DateOnly value={review.createdAt} className="text-sm text-muted" />
                   {review.isHidden && <Badge tone="warning">Hidden by a moderator</Badge>}
+                  <ReportButton targetType="REVIEW" targetId={review.id} ownerId={review.userId} className="ml-auto" />
                 </div>
                 {review.text ? (
                   <p className="mt-2 whitespace-pre-line break-words text-sm">{review.text}</p>

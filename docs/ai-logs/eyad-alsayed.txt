@@ -129,3 +129,44 @@ My next Milestone 2 deliverable (team-work-plan-m2, Member 5, Sun 29 Nov): the /
 How the output was used:
 Claude wrote the pages as a patch: /hotels reads the search from the URL (A-66 names plus price, rating, sort and page), calls GET /api/hotels/search and shows the results with pages, or the backend's message for a refused search; /hotels/[id] shows the profile, photos, amenities, check-in/out times, cancellation tiers, rating and reviews (5 per page), and with dates the free rooms, where the visitor ticks rooms and "Book" opens Member 6's /hotels/[id]/book with roomIds (A-507). It also wrote the loading states, 15 unit tests (tests/unit/hotels-search-params.test.ts), the frontend section of hotels.md (Q18-Q23), A-507 and the traceability notes. I applied the patch in my Codespace (checksum and git status checked), ran lint, typecheck, the unit tests and the build, and tested both pages in the browser against the seeded in-memory backend (npm run backend:memory), including a phone-sized screen. My test found that a search with no destination failed with "Validation failed", because the backend needs a city or a country. Claude sent a second patch: the form now requires a country, a URL with no destination shows a prompt without calling the backend, and the backend's field errors appear under the fields. I applied it, re-ran the checks (80 tests passed, build OK) and re-tested in the browser.
 ================================================
+================================================
+Date: 2026-12-02
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-23, HTL-24, GEN-09, A-507, A-508
+Prompt:
+My review form for Member 6 (team-work-plan-m2, HTL-23: rating 1-5, text up to 1000, edit and delete) is late, and Mazen's PR #68 follow-ups are open (rendering.md rows, Member 8's report button on reviews, A-507 agreement). Prepare it as a patch and guide me through it in my Codespace.
+How the output was used:
+Claude found that the API had no way to read a traveller's review of a reservation, so a page could not show it (or edit or delete it) after a reload.
+It added GET /api/hotel-bookings/:id/review (my review, or null; another user's booking is 404), added userId to every review view, and wrote 3 backend e2e tests (A-508).
+On the frontend it wrote BookingReview (server) and ReviewForm (client) for Member 6's /bookings/hotels/[id]: star rating, optional text with a counter, then the review with Edit and Delete (with confirmation), plus 3 unit tests.
+It also put Member 8's Report button on each review of /hotels/[id] (hidden on your own), added my rows to docs/frontend/rendering.md, marked A-507 as agreed, and updated hotels.md (Q24-Q25) and traceability.
+I applied the patch in my Codespace (checksum and diff size checked), ran the whole backend e2e suite (37 suites, 508 tests passed), lint, typecheck, the frontend unit tests (191 passed) and the build, and checked that the new endpoint is in Swagger.
+================================================
+================================================
+Date: 2026-12-07
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-01, HTL-03, HTL-04, HTL-05, HTL-06, HTL-08, HTL-09, HTL-10, A-509
+Prompt:
+Mazen's Milestone 2 status: the hotel moderator dashboard is missing (moderators get a 404 after login) and the freeze is today. Build /hotel, /hotel/profile, /hotel/policies, /hotel/rooms, /hotel/rooms/[id] and /hotel/availability as a patch and guide me through it in my Codespace.
+How the output was used:
+Claude wrote the six pages, built like Member 3's airline dashboard: one loader that reads the moderator's ONE hotel (requireModerator, GET /api/hotels/:id), forms that mirror the backend DTOs, confirmations before deactivating or deleting, and the backend's errors shown in the forms and dialogs.
+It used the existing endpoints only; blocks are read from the status view (A-509). It also wrote 9 unit tests, 6 rendering.md rows, traceability notes, the hotels.md dashboard section (Q26-Q29), and fixed the comment Mazen flagged in types.ts.
+I applied the patch in my Codespace (checksum and diff size checked), ran lint, typecheck, the unit tests (250 passed) and the build, and tested every page as mod.nile-garden@travel.test against the seeded in-memory backend, including a phone-sized screen.
+Logging in first failed with "Request origin is not allowed"; Claude found that Codespaces rewrites the Origin header, and starting the backend with E2E_CORS_ORIGINS fixed it (no code change).
+My test also found the photo upload hint repeated "JPG or PNG"; Claude gave a one-line fix, which I applied and re-checked (250 passed).
+================================================
+================================================
+Date: 2026-12-07
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-01, HTL-03, HTL-04, HTL-06, HTL-08, ACC-15, A-510
+Prompt:
+Start PR B: build /admin/hotels (hotel list and create form) and my 1-3 Playwright tests for the hotel workflows, as a patch, and guide me through it in my Codespace.
+How the output was used:
+Claude wrote /admin/hotels like Member 3's /admin/airlines: every hotel (deactivated ones too) with status tabs, name, country and city filters, a sort and pages kept in the URL; a New hotel form that reuses my /hotel/profile form; and Deactivate/Reactivate with Member 2's confirmation.
+It also wrote 4 unit tests, 3 Playwright tests (admin creates and deactivates a hotel; a new moderator adds a room, dates and a block; a traveller gets /forbidden), A-510, the rendering row, traceability notes and hotels.md Q30-Q33.
+It noticed that other members' booking tests use the first hotel by name, so my test hotels start with "Z" and are in Riyadh and Tokyo.
+I applied the patch on the latest develop (checksum checked), ran lint, typecheck, the unit tests (254 passed) and the build, and ran my 3 browser tests with the other hotel tests on the in-memory seeded backend using Member 1's runner config from PR #103 (not committed): 12 passed.
+================================================

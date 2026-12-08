@@ -72,3 +72,64 @@ As Member 7, move itinerary role checks into @Roles on the itinerary routes. Add
 How the output was used:
 Added @Roles(Role.USER) to all private itinerary, activity, budget and transport-cost routes. Removed the handler-level requireTraveller role check while retaining requireUser() for owner-scoped service calls. Public itinerary search and viewing remain public; cloning is traveller-only. Updated 403 Swagger responses, tested all 22 protected routes against ADMIN, AIRLINE_MODERATOR and HOTEL_MODERATOR before DTO validation, and updated the itinerary README, explanation and ITN-01 traceability row. Four focused suites passed (54 tests); the full backend suite passed (48 suites, 606 tests); typecheck, build and git diff --check passed. Pushed `feature/ITN-01-itinerary-role-guards` and opened PR #63 to `develop`, requesting review from `BigM3za`.
 ================================================
+
+================================================
+Date: 2026-12-02
+Student: Eyad Nada
+Tool: Antigravity (Gemini 4 Hydrogen Medium)
+Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-25, ITN-26, GEN-08
+Prompt:
+Continue and verify the Member 7 Milestone 2 frontend itinerary pages (/itineraries, /itineraries/new, /itineraries/[id], /itineraries/[id]/edit), run the Playwright E2E test against the in-memory backend and production frontend, fix any failures, update documentation and traceability, and verify all frontend checks.
+How the output was used:
+Implemented the private itinerary list, creation form, overview, and full editor (details, day add/edit/reorder/delete, activities and image uploads, daily budgets, intercity transport, currency-converted budget summary with rate date and stale-rate notice, Member 5 hotel search integration, and temporary itinerary-specific flight search against GET /api/itineraries/:id/flights with the Member 3 shared component gap documented; Explore/public pages out of scope). During E2E testing, fixed FormField/Controller label association on picker fields (CityPicker, CurrencyPicker, AirportPicker) and omitted empty optional activity time in activitySchema so the backend accepts activities without a time. Verified in frontend/: npm run typecheck passed, npm run lint passed, npm test passed (166 tests), npm run build passed, and npx playwright test -c playwright.itinerary.config.ts passed (1 test in frontend/e2e/itineraries.spec.ts) before removing the temporary playwright.itinerary.config.ts. Updated docs/frontend/rendering.md, docs/explanations/itineraries.md, and docs/requirements/traceability.md.
+================================================
+================================================
+Date: 2026-12-04
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-25, ITN-26
+Prompt:
+Bring my open Milestone 2 itinerary PR up to date with develop, preserve both sides of the frontend rendering documentation conflict, address the review's E2E fixture nits, and run the required frontend checks.
+How the output was used:
+Merged the latest origin/develop into feature/ITN-01-itinerary-pages and resolved docs/frontend/rendering.md by keeping Member 6's hotel-booking rows in their section and the Member 7 itinerary rows after them. Added the Member 7 ownership header to the itinerary Playwright spec and read the seeded traveller password from E2E_SEED_PASSWORD with the documented fallback. Frontend lint and typecheck passed, all 193 unit tests passed, and the production build passed. The build printed a non-blocking Turbopack workspace-root warning.
+================================================
+================================================
+Date: 2026-12-04
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-03, ITN-09, ITN-10, ITN-14, ITN-16
+Prompt:
+Address the non-blocking private-page review follow-ups: resolve city IDs to names across paginated reference data in every itinerary view, and make clearing an activity's optional time persist correctly. Add focused unit coverage and update my explanation and traceability notes.
+How the output was used:
+Added a server-side city-name resolver that requests reference pages until all itinerary city IDs are found, and reused the resolved names in the private list, detail, editor, budget summary, transport-day selectors and embedded travel-search context. After a successful editor mutation, the client resolves newly selected city IDs using the existing cached reference-data loader and surfaces lookup errors. Activity form submissions now send `time: null` when the optional field is blank; the backend DTO accepts null and the service assigns it, while leaving an omitted field unchanged. Added unit tests for lookup beyond page 1 and the explicit-null activity payload, and expanded the Playwright flow to verify clearing an existing activity time through the actual edit form and confirming the persisted result after reload. Updated the Member 7 traceability and explanation notes. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), `npm run build`, and both itinerary browser E2E tests passed using a temporary local-only Playwright config with the in-memory backend. The build printed the existing non-blocking Turbopack workspace-root warning.
+================================================
+
+Date: 2026-12-04
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-21
+Prompt:
+Build Member 7's public itinerary search page according to the Milestone 2 work plan: SSR, URL-backed keyword/country/city/duration filters and pagination, metadata, and loading/error/empty states. Add focused tests, document the rendering choice, and run the frontend checks.
+How the output was used:
+Added `/explore` with search parameters preserved by URL submission and pagination, public uncached SSR data, author/destination/date summaries, metadata and the required loading/error/empty states. Country and city choices use shared reference pickers; changing country clears the city filter. Added URL parser tests and the SSR rationale to the rendering table. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), and `npm run build` passed. The private itinerary Playwright flow passed with the in-memory backend; public search-to-detail/report/clone browser coverage was added in the subsequent ITN-21 detail change and passed.
+================================================
+
+Date: 2026-12-04
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-21, GEN-09
+Prompt:
+Complete the Member 7 public itinerary pages from the work plan: an ISR public detail page with SEO metadata and author credit, the Member 8 report button, and a private clone flow. Verify search, report and clone together against the in-memory backend, then update traceability, rendering and explanation docs.
+How the output was used:
+Added `/explore/[id]` as a 60-second ISR page using `publicFetch` without cookies; private, missing and hidden plans resolve to not-found. The read-only detail displays the author, backend-derived days/dates, activities, images, daily budgets and transport costs. Added author links, Member 8's `ReportButton`, and a traveller-only clone action that opens the independent private copy. Added loading/error states, metadata, and a Playwright flow in which a second user discovers, reports and clones the owner's public plan. Updated ITN-20/21 traceability, the rendering table and itinerary explanation. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), `npm run build`, and both in-memory itinerary browser E2E tests passed. The build printed the non-blocking Turbopack workspace-root warning.
+================================================
+
+Date: 2026-12-05
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-01, ITN-20, ITN-21
+Prompt:
+Fix PR #102's privacy regression so making a public itinerary private or deleting it removes the public page immediately. Reproduce with a guest browser after the owner changes visibility through the editor UI, then verify and push the fix.
+How the output was used:
+Confirmed the editor sends and saves `visibility: PRIVATE` and the backend returns 404 to an unauthenticated guest API request. Next.js continued serving a cached ISR page in production despite on-demand path/tag invalidation. To honor ITN-20's immediate removal rule, changed `/explore/[id]` to uncached SSR `publicFetch` so each guest request checks current visibility; kept ISR invalidation for the Member 8 author page after owner changes/deletion. Updated rendering and explanation docs to record the security-driven SSR choice. Added an E2E regression that loads as a guest, switches visibility through the owner editor, then confirms guest API 404 and the page's not-found response. Production browser E2E, lint, typecheck, 200 unit tests and build passed; the build's workspace-root warning is non-blocking.
+================================================

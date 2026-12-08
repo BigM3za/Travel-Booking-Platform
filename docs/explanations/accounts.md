@@ -1,6 +1,6 @@
 # Member 2: Accounts and administration
 
-Owner: **Ziad Abdou**. The backend integration review used `develop` commit `8003bd5` on 2026-11-20. The Milestone 2 frontend review used local commit `9ceb9da` on 2026-12-08. See [requirement traceability](../requirements/traceability.md).
+Owner: **Ziad Abdou**. The backend integration review used `develop` commit `8003bd5` on 2026-11-20. The Milestone 2 frontend review used `develop` commit `c8b892c` on 2026-12-08. See [requirement traceability](../requirements/traceability.md).
 
 ## What is implemented
 
@@ -76,7 +76,7 @@ Private pages read the session through the shared server helpers. Profile update
 
 The admin layout and pages require the administrator role. The backend repeats the check for every operation. Directory, booking and audit filters live in the URL. The booking and audit date filters include the full last UTC day. Admins confirm suspension, password reset and provider deactivation, and a successful action refreshes the displayed state.
 
-On the Airlines tab, both admin pages request `GET /api/airlines?page=1&limit=20` for the first page. The moderator form shows airline names and can load more choices. The providers page shows each airline's name, status and available status action, with links to additional pages. The moderator form submits the selected provider's ID and derives the role from its type. In the reviewed checkout, a 404 from the airline list still opens the temporary ID lookup backed by `GET /api/airlines/:id`. Other API errors appear on the page.
+On the Airlines tab, both admin pages request `GET /api/airlines?page=1&limit=20` for the first page. The moderator form shows airline names and can load more choices. The providers page shows each airline's name, status and available status action, with links to additional pages. The moderator form submits the selected provider's ID and derives the role from its type. The authenticated directory includes inactive airlines so admins can reactivate them. An empty directory shows an empty state, and a failed directory request shows the API error.
 
 See [rendering decisions](../frontend/rendering.md) for all ten pages and the shared header.
 

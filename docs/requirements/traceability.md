@@ -48,7 +48,7 @@ Every owner updates their own rows when they open a PR.
 | ACC-01, ACC-04, ACC-05, ACC-10 | Registration consent, sign-in errors, role destination and return URL. Browser workflow in `frontend/e2e/accounts-auth.spec.ts`. |
 | ACC-06, ACC-19 | Root-scoped cookies support private SSR. The shared header and auth provider handle logout and expiry. Token and account API tests cover the cookie lifecycle. |
 | ACC-07a, ACC-08, ACC-09, ACC-12 | Temporary and voluntary password changes, own profile and confirmed self-deactivation. Profile and moderator browser workflows cover editing and forced change. |
-| ACC-13, ACC-14, ACC-15, ACC-16 | Admin directory, account status, password reset, provider status and moderator assignment. Browser coverage in `frontend/e2e/accounts-admin.spec.ts`. Airline directory browsing depends on Member 3's list endpoint. Admins can use the existing airline detail endpoint by ID. |
+| ACC-13, ACC-14, ACC-15, ACC-16 | Admin directory, account status, password reset, provider status and moderator assignment. Browser coverage in `frontend/e2e/accounts-admin.spec.ts`. Both the moderator form and provider status page use the paginated airline directory (`GET /api/airlines`). |
 | ACC-17, GEN-07 | Filtered, paginated server views of bookings and audit records, restricted to administrators. |
 
 ## Flights

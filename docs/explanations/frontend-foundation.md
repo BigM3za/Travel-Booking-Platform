@@ -298,3 +298,23 @@ The ports differ from dev (3000/3001), so a developer can keep `npm run dev` ope
    The failure keeps a trace in `test-results/`; `npx playwright show-trace` replays every step with the DOM, network calls and console. `--headed` shows the browser.
 5. **What do the unit tests cover that the browser tests don't?**
    Pure logic: URL state, schemas, error mapping, formatting, route rules. They run in about a second with `npm test`, without a browser or a server.
+
+## Phase 6: Proxy ECONNRESET fix
+
+### How it works
+The browser calls `/api/...` on the frontend's origin, and Next.js forwards each call to the backend (the rewrites in `next.config.ts`). Next.js keeps the backend connection open after each request and reuses it for the next one (HTTP keep-alive), for up to 5 seconds of idle time. Node's HTTP server, which runs the backend, also closed idle connections after 5 seconds by default. So the backend sometimes closed a connection at the exact moment Next.js reused it, and the request failed with `Failed to proxy ... ECONNRESET`, usually "the first call after a short pause" (Member 4 reported it in #98).
+
+`configureApp` (`backend/src/app.setup.ts`) now keeps idle connections open for 65 seconds (`keepAliveTimeout`), with `headersTimeout` one second longer. The client (Next.js) therefore always closes an idle connection first, and never reuses one the server has just closed. Because `configureApp` is shared by `main.ts`, the in-memory e2e backend and the Jest test app, all three behave the same.
+
+### Key decisions and why
+| Decision | Why |
+|---|---|
+| Fix it in the backend server, not in Next.js | The rule is that the server must wait longer than its clients. Turning keep-alive off in Next.js would also hide the error, but it would open a new connection for every API call. |
+| 65 s | A common value, well above the 5 s the clients use. `headersTimeout` must be larger than `keepAliveTimeout`, or Node can still cut a reused connection. |
+| A regression test | `swagger-entry.e2e-spec.ts` checks both timeouts. It fails without the fix. |
+
+### Likely TA questions
+1. **Why did some API calls fail at random with ECONNRESET?**
+   The backend and the Next.js proxy both dropped idle connections after 5 seconds, so they could race. Now the backend waits 65 seconds, and the proxy always closes first.
+2. **Can it come back?**
+   Only if someone lowers the server timeout. The regression test checks that it stays above 5 seconds.

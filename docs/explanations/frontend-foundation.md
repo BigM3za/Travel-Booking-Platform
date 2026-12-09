@@ -318,3 +318,28 @@ The browser calls `/api/...` on the frontend's origin, and Next.js forwards each
    The backend and the Next.js proxy both dropped idle connections after 5 seconds, so they could race. Now the backend waits 65 seconds, and the proxy always closes first.
 2. **Can it come back?**
    Only if someone lowers the server timeout. The regression test checks that it stays above 5 seconds.
+
+## Phase 7: Release walkthrough
+
+### How it works
+`frontend/e2e/release-walkthrough.spec.ts` is the role-by-role walkthrough the work plan asks for before release, written as a Playwright test so it can be repeated after every fix. It has one test per role: guest, traveller, admin, airline moderator and hotel moderator. Each test creates the records it needs through the API (a published post with a tag, a public and a private itinerary, a flight hold and a hotel hold), then opens every page of the work plan that the role can use, on a 375 px screen. For each page it checks that:
+- the page answers without an HTTP error, and the role isn't sent to log in or to `/forbidden`;
+- it has a heading that isn't a not-found heading (pages with `loading.tsx` stream, so their not-found page can still answer 200);
+- no error state is shown in `<main>`;
+- nothing scrolls sideways;
+- public pages have a title and a description.
+
+It also opens the pages that the role must not use, and checks that guests are sent to `/login?returnTo=` and other roles to `/forbidden`. The checks are soft, so one run lists every broken page.
+
+### Key decisions and why
+| Decision | Why |
+|---|---|
+| One test per role, not one per page | About 65 pages load in about a minute, and a failure names the page and the check. |
+| Shallow checks only | The workflows themselves are in each member's spec. This test catches a page that is broken, missing, unprotected or too wide. |
+| Checked that it can fail | A missing flight and a page that is too wide both make it fail. |
+
+### Likely TA questions
+1. **How do you know every role's pages work before release?**
+   `npm run e2e` runs the walkthrough (every page, every role, phone width) together with each member's workflow tests, against the real backend on an in-memory database.
+2. **Why wait for the URL when checking a refused page?**
+   The role layouts redirect while the page is streaming, so Next.js finishes the redirect in the browser.

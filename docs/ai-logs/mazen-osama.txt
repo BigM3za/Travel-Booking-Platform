@@ -579,3 +579,13 @@ How the output was used:
 3. #103 (my e2e runner and notifications): it merged develop into my branch, ran lint, typecheck, 258 unit tests and build, and the whole npm run e2e suite (24 of 25 passed). It traced the one failure to Member 7's spec (the select is changed before hydration under load; it passes 4 of 4 alone), not to my PR, and I merged #103.
 4. Proxy ECONNRESET (the follow-up I promised in #98): Next.js and the backend both dropped idle keep-alive connections after 5 s and raced. Claude Code set keepAliveTimeout to 65 s and headersTimeout to 66 s in configureApp, added a regression test (it fails without the fix), and documented it as Phase 6 in docs/explanations/frontend-foundation.md. Backend: 639 of 639 tests pass. npm run e2e: 25 of 25 pass, with no ECONNRESET in the log.
 ================================================
+================================================
+Date: 2026-12-09
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-14, GEN-15, GEN-16, GEN-17
+Prompt:
+"Can you merge mine first and finish my part completely ?" (continued from the entry above)
+How the output was used:
+Claude Code wrote frontend/e2e/release-walkthrough.spec.ts: as guest, traveller, admin, airline moderator and hotel moderator it opens every work-plan page at 375 px. It checks for no HTTP error, no error state, no not-found heading, no sideways scrolling, and a title and description on public pages, and that other roles are refused. Its first version had wrong assumptions (it treated /login itself as a redirect, read refusals before the client-side redirect finished, and used a rooms endpoint that doesn't exist); these were fixed. A throwaway copy then showed the checks fail for a missing flight and an overflowing page. A first missed not-found page (a member's own "Flight not found" page answered 200) led to a stronger heading check. Final run: 5 of 5 pass, so no page is broken. It moved the shared header row in rendering.md to my section, marked GEN-14, GEN-15 and GEN-17 done in traceability with the walkthrough as evidence, noted the one open GEN-16 item (Member 8's error pages use reset, not retry), and added Phase 7 to docs/explanations/frontend-foundation.md.
+================================================

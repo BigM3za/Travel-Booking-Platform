@@ -1280,3 +1280,10 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - `ReportButton` (`components/moderation/report-button.tsx`) takes `targetType`, `targetId` and the optional `ownerId`. Guests are sent to log in; it is hidden for staff roles and on the user's own content (the backend refuses both anyway). A repeat report shows the backend's `ALREADY_REPORTED` message and the button then reads "Reported".
 - **Owner:** Member 8 (Mekabaty)
 - **Status:** implemented (Milestone 2 frontend)
+
+### A-700: Public itinerary detail checks visibility on every request
+- **Sources:** ITN-20, ITN-21, Milestone 2 work plan (Member 7), PR #102 review
+- **Ambiguity:** The work plan assigns ISR to `/explore/[id]`, but ITN-20 says going private removes an itinerary immediately. A cached page can outlive a visibility change made outside the editor.
+- **Interpretation:** `/explore/[id]` uses uncached SSR so every request checks current backend visibility, including after a change made through Swagger or a deletion. The separate author listing still uses ISR; its refresh is best-effort after a successful editor write and does not determine whether the write succeeded.
+- **Owner:** Member 7 (Eyad Nada)
+- **Status:** implemented; uncached SSR approved in PR #102.

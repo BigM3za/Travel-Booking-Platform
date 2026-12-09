@@ -8,6 +8,7 @@ import { Itinerary, ItinerarySchema } from '../itineraries/schemas/itinerary.sch
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ReferenceDataModule } from '../reference-data/reference-data.module';
 import { UploadsModule } from '../uploads/uploads.module';
+import { AirlineFlightsService } from './airline-flights.service';
 import { AirlineLogoService } from './airline-logo.service';
 import { AirlinesController } from './airlines.controller';
 import { AirlinesService } from './airlines.service';
@@ -43,6 +44,7 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
   controllers: [AirlinesController, AirportsController, FlightsController, ItineraryFlightsController],
   providers: [
     AirlinesService,
+    AirlineFlightsService,
     AirlineLogoService,
     AirportsService,
     CabinInventoryService,

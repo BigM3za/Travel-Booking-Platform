@@ -44,6 +44,13 @@ export interface HotelPolicies {
   cancellationTiers: CancellationTier[];
 }
 
+/** HTL-04: one bookable range of a room. Half-open: startDate is the first night, endDate the day after the last. */
+export interface AvailabilityRange {
+  id: string;
+  startDate: string;
+  endDate: string;
+}
+
 export interface Room {
   id: string;
   name: string;
@@ -52,6 +59,8 @@ export interface Room {
   maxOccupancy: number;
   pricePerNight: number;
   isActive: boolean;
+  /** Sorted by start date. */
+  availabilityRanges: AvailabilityRange[];
 }
 
 /** HTL-15: a room free for the whole stay, with the total for the stay. */
@@ -81,12 +90,12 @@ export interface Review {
   updatedAt: string;
 }
 
-/** GET /api/hotels/:id/reviews: the page envelope plus the hotel's average and count. */
 /** GET /api/hotel-bookings/:id/review (HTL-23): the traveller's review of that reservation, or null. */
 export interface MyReview {
   review: Review | null;
 }
 
+/** GET /api/hotels/:id/reviews: the page envelope plus the hotel's average and count. */
 export interface HotelReviewsPage extends Paginated<Review> {
   ratingAvg: number | null;
   ratingCount: number;
@@ -112,4 +121,24 @@ export interface HotelDetails {
   /** The 5 newest visible reviews. */
   reviews: Review[];
   availableRooms?: AvailableRoom[];
+}
+
+/** HTL-08: one night of a room in GET /api/hotels/:id/availability. */
+export interface NightStatus {
+  date: string;
+  status: 'AVAILABLE' | 'BOOKED' | 'BLOCKED';
+  /** BOOKED: the reservation reference and status. */
+  reference?: string;
+  bookingId?: string;
+  bookingStatus?: string;
+  /** BLOCKED: a moderator block (with its id, for UNBLOCK) or outside every availability range. */
+  reason?: 'BLOCKED_RANGE' | 'NOT_OPEN';
+  blockId?: string;
+}
+
+/** HTL-08: GET /api/hotels/:id/availability?from=&to=[&roomId=] (at most 62 nights). */
+export interface HotelStatusView {
+  from: string;
+  to: string;
+  rooms: { roomId: string; name: string; type: string; isActive: boolean; nights: NightStatus[] }[];
 }

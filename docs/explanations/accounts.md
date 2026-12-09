@@ -1,6 +1,6 @@
 # Member 2: Accounts and administration
 
-Owner: **Ziad Abdou**. The Member 2 implementation and documentation are merged into `develop`. Requirement statuses and cross-module integration were rechecked against `develop` commit `8003bd5` on 2026-11-20; see [traceability.md](../requirements/traceability.md).
+Owner: **Ziad Abdou**. The backend integration review used `develop` commit `8003bd5` on 2026-11-20. The Milestone 2 frontend review used `develop` commit `c8b892c` on 2026-12-08. See [requirement traceability](../requirements/traceability.md).
 
 ## What is implemented
 
@@ -32,7 +32,7 @@ Every path above is prefixed with `/api`. Admin account creation remains seed-on
 
 The guard reads the user from the database on every authenticated request, checks status, validates the server session, and sets the agreed `AuthUser { id, email, role, moderatorAssignment? }`. Role changes therefore take effect without waiting for the access token to expire. Suspended/deactivated users are rejected immediately. Temporary-password accounts may only use `/auth/me`, `/auth/change-password` and `/auth/logout` until they change their password. Logout is idempotent and can use a valid refresh cookie when the access cookie has expired.
 
-Browser mutation requests with an Origin header must match the server origin or configured CORS origins. Both cookies are httpOnly, SameSite=Lax and scoped to `/api`; production adds Secure. Tokens never appear in response JSON. The access cookie lasts 15 minutes. The refresh cookie is a browser-session cookie; the database enforces its sliding idle expiry, so closing the browser does not create a persistent login cookie.
+Browser mutation requests with an Origin header must match the server origin or a configured CORS origin. Login and refresh issue both cookies with `HttpOnly`, `SameSite=Lax` and `Path=/` so private Next.js pages can forward the session to `GET /api/auth/me`. Production also sets `Secure`. Refresh and login with an existing auth cookie clear legacy copies scoped to `/api`. Logout, password change and self-deactivation clear both paths. The access cookie lasts 15 minutes. The refresh cookie lasts for the browser session, subject to the database's sliding idle expiry.
 
 ## Passwords, tokens and sessions
 
@@ -53,7 +53,7 @@ The self-deactivation query checks confirmed flight segments with future departu
 A-50 reserves `isHidden` for moderator decisions. Deactivation changes the account status; public content readers exclude DEACTIVATED authors. The existing itinerary search needed a narrow fix to exclude both historical string owner IDs and ObjectIds. An end-to-end test creates, publishes and then deactivates an author's itinerary to prove it disappears without touching `isHidden`.
 
 Integration status as of 2026-11-20:
-- **ACC-10: Done for the backend.** The global `JwtAuthGuard` protects restricted actions. The login/return redirect remains Milestone 2 frontend work. Existing guest checks include `notifications-auth.e2e-spec.ts`, `blog-posts.e2e-spec.ts` and `hotels-reviews.e2e-spec.ts`.
+- **ACC-10.** The global `JwtAuthGuard` protects restricted actions. Guest checks include `notifications-auth.e2e-spec.ts`, `blog-posts.e2e-spec.ts` and `hotels-reviews.e2e-spec.ts`. The Milestone 2 login flow is described below.
 - **ACC-11: Done.** Flight/hotel booking queries and private itinerary queries restrict access by owner. Admins use the combined booking list; airline and hotel moderator views enforce their assigned provider. Existing coverage includes `flight-bookings.e2e-spec.ts`, `hotel-bookings.e2e-spec.ts`, `flight-booking-moderator.e2e-spec.ts`, `itineraries.e2e-spec.ts` and `accounts.e2e-spec.ts`.
 - **ACC-12: Done.** Member 8's public post queries exclude deactivated authors and comments display `Deleted user`; Member 5's review responses also display `Deleted user`. Existing coverage includes `blog-posts.e2e-spec.ts`, `blog-discovery.e2e-spec.ts`, `hotels-reviews.e2e-spec.ts` and the account deactivation tests.
 - **ACC-15: Done.** Flight/hotel search filters inactive providers and both booking modules reject new holds for them. Existing confirmed bookings are preserved by the admin status change. Payment start and retry now refuse a hold whose hotel or airline was deactivated after the hold was made (409 `PROVIDER_INACTIVE`, A-63, added by the Team Leader in the payments module).
@@ -70,13 +70,13 @@ Node **26** was installed in a temporary runtime because the machine's default N
 
 ## Milestone 2 frontend
 
-The public login and registration pages use the shared React Hook Form and Zod helpers. Registration requires explicit consent and returns the traveller to login. Successful login updates the shared auth provider. A temporary password takes priority over a safe local return URL, followed by the role's home. API errors for lockout, suspension and deactivation appear on the form.
+Guests opening a private page are redirected to login with the requested path and query in `returnTo`. The public login and registration pages use the shared React Hook Form and Zod helpers. Registration requires explicit consent and preserves the return URL through sign-in. Successful login updates the shared auth provider. A temporary password takes priority over a safe local return URL, followed by the role's home. API errors for lockout, suspension and deactivation appear on the form.
 
 Private pages read the session through the shared server helpers. Profile updates send only editable fields to `PATCH /api/users/me`. Travellers can confirm self-deactivation, and the backend makes the final decision if a confirmed booking is upcoming. A successful password change revokes the sessions and requires a new login.
 
 The admin layout and pages require the administrator role. The backend repeats the check for every operation. Directory, booking and audit filters live in the URL. The booking and audit date filters include the full last UTC day. Admins confirm suspension, password reset and provider deactivation, and a successful action refreshes the displayed state.
 
-Provider forms use the paginated hotel and airline APIs. On a deployment where the airline list returns 404, admins can enter a known airline ID. The server verifies it using the airline detail API before displaying a name, status or assignment. Other API errors remain visible. The moderator role is derived from the selected provider type, so the form submits exactly one matching assignment.
+On the Airlines tab, both admin pages request `GET /api/airlines?page=1&limit=20` for the first page. The moderator form shows airline names and can load more choices. The providers page shows each airline's name, status and available status action, with links to additional pages. The moderator form submits the selected provider's ID and derives the role from its type. The authenticated directory includes inactive airlines so admins can reactivate them. An empty directory shows an empty state, and a failed directory request shows the API error.
 
 See [rendering decisions](../frontend/rendering.md) for all ten pages and the shared header.
 
@@ -98,7 +98,3 @@ PLAYWRIGHT_TEST_BASE_URL=http://localhost:3001 npx playwright test --config=e2e 
 6. **How are moderators restricted?** Their database account contains one matching provider assignment. The role guard and provider-assignment guard/helper enforce both role and exact provider identity.
 7. **Why combine bookings before paginating?** Paginating each type independently produces incorrect ordering, totals and page sizes. `$unionWith` normalizes both types, then `$facet` computes the combined page and count.
 8. **What happens if audit writing fails after suspension?** The transaction aborts, including status change, session revocations and notifications. A regression test verifies this behaviour.
-
-## Milestone 2 session cookies (ACC-19)
-
-A browser selects cookies by the requested path before Next.js renders a page. Login and refresh use `Path=/` so private pages can forward the session to `GET /api/auth/me`. The browser still prevents JavaScript from reading either cookie. Rotation clears the old `/api` copies, and sign-out clears both paths.

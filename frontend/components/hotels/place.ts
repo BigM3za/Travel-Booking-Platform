@@ -28,6 +28,12 @@ export function cityName(cityId: string | undefined): Promise<string | undefined
   return safely(async () => (await list<City>('/cities')).find((c) => c.cityId === cityId)?.name);
 }
 
+/** The city's IANA time zone ("Africa/Cairo"), or undefined: the hotel's "today" is in this zone (A-02). */
+export function cityTimezone(cityId: string | undefined): Promise<string | undefined> {
+  if (!cityId) return Promise.resolve(undefined);
+  return safely(async () => (await list<City>('/cities')).find((c) => c.cityId === cityId)?.timezone);
+}
+
 /** "Egypt", or undefined. */
 export function countryName(countryCode: string | undefined): Promise<string | undefined> {
   if (!countryCode) return Promise.resolve(undefined);

@@ -1195,9 +1195,9 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - The list has four tabs: Upcoming, Past and Cancelled (the backend's groups) and "Expired holds" (`status=EXPIRED`, which the groups leave out), all in the URL.
   - Cancelling previews the refund first and confirms with the exact quoted amount and percent. On `REFUND_QUOTE_CHANGED` the page asks for a new preview and keeps the dialog open with the backend's message, so the traveller confirms the new amount. A zero refund still asks for confirmation.
   - The details page shows the latest payment and the latest refund (PAY-03), and a failed refund's Stripe message.
-  - The review form (HTL-23) is added to Completed stays when Member 5's `ReviewForm` is on develop; until then the page shows no review form rather than a stand-in.
+  - The review section (HTL-23) is Member 5's `<BookingReview>`, merged in #99, placed in the details page's side column under the status: the form (or the review, with Edit and Delete) on a Completed stay, a note that reviews open after check-out on a Confirmed one, and nothing for other statuses. Until #99 was merged the page showed no review form rather than a stand-in.
 - **Owner:** Member 6 (Mohamed Reyad Mohamed)
-- **Status:** implemented (Milestone 2 frontend); review form pending Member 5
+- **Status:** implemented (Milestone 2 frontend), including the review section
 
 ### A-605: The hotel moderator sees the guest's name, not their contact details
 - **Sources:** HTL-22 ("view reservations for their hotel (guest, dates, status)"), ACC-11, Milestone 2 work plan (Member 6: `/hotel/reservations`)

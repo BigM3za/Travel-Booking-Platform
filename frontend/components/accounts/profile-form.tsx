@@ -25,7 +25,7 @@ export function ProfileForm({ account }: { account: Account }) {
         .string()
         .trim()
         .refine(
-          (value) => (!account.phone && !value) || phone.test(value),
+          (value) => !value || phone.test(value),
           'Use an international number, for example +201001234567',
         ),
       preferredCurrency: z.string().length(3, 'Choose a currency'),
@@ -36,7 +36,7 @@ export function ProfileForm({ account }: { account: Account }) {
       preferredCurrency: account.preferredCurrency,
     },
     onSubmit: async (values) => {
-      await apiClient.patch('/users/me', { body: { ...values, phone: values.phone || undefined } });
+      await apiClient.patch('/users/me', { body: { ...values, phone: values.phone || null } });
       await refresh();
       router.refresh();
       toast.success('Profile saved');

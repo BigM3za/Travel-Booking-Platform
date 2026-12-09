@@ -526,3 +526,43 @@ Next.js docs in node_modules. Code was not changed. The status report
 (PRs, member progress, check results, including a date-dependent backend
 test failing from 1 Dec) was given in the session for me to act on.
 ================================================
+================================================
+Date: 2026-12-06
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-01, GEN-16, GEN-04, GEN-14
+Prompt:
+Tell me what is left in the whole project; give me the tasks of every member
+with his name beside it so I can send the message to the group. Then: "Yes
+please handle my parts."
+How the output was used:
+Claude Code compared docs/team-work-plan-m2.pdf with the pages, PRs,
+traceability, rendering rows and AI logs on develop and wrote a per-member
+status message for the team (sent by me). For my own Member 1 items it then
+built, on branch chore/GEN-16-e2e-runner:
+1. The npm run e2e runner (frontend/playwright.config.ts): Playwright starts
+   the real backend on an in-memory, seeded MongoDB (port 3100, never Atlas)
+   and a production Next.js build in .next-e2e (port 3101). The .next-e2e
+   type paths were committed in tsconfig.json so the build leaves the tree
+   clean. README and conventions.md section 16 updated.
+2. GEN-01 frontend: the notifications bell in the shared header (unread
+   count for every logged-in role, reloaded on page change, tab focus and
+   after "Mark as read"; auth 'probe' so a background request never logs
+   anyone out) and the /notifications SSR page with All/Unread tabs,
+   pagination, "Mark as read", links to bookings and flights, and loading,
+   error and empty states. A lint error (react-hooks/set-state-in-effect)
+   was fixed by setting state only in the promise callback.
+3. Tests: unit tests for the link and badge helpers, and a Playwright test
+   in which an admin suspends and reactivates a fresh traveller, who sees
+   2 unread on the bell, marks one read and sees 1.
+4. Docs: Member 1 rows in rendering.md, Phase 4 and 5 sections in
+   docs/explanations/frontend-foundation.md, GEN-01 and GEN-16 traceability
+   notes. GEN-03/04/14-17 stay in progress because Members 3 and 5 have
+   pages still missing.
+Checks run: npm run lint, typecheck, build and npm test (all pass), and
+npm run e2e: 20 of 20 Playwright tests pass (the 18 existing member tests
+plus the 2 new ones). A temporary 375 px check showed the bell in the
+header with no horizontal scroll; it was deleted afterwards. The in-memory
+backend used the local MongoDB 8.3 binary via MONGOMS_SYSTEM_BINARY. I
+review the PR before merging.
+================================================

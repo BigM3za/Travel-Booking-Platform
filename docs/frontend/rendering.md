@@ -1,5 +1,16 @@
 # Frontend rendering decisions
 
+## Foundation, home and notifications (Member 1)
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/` | Static + client | The home page is the same for everyone, so it is prerendered at build time and served from the CDN cache: fast and indexable, with title and description metadata. The flight and hotel search forms are client islands (pickers, date checks against today in the browser) that open `/flights` and `/hotels` with the search in the URL. |
+| `/notifications` | SSR | Private, changes whenever a booking, refund, flight change or account event happens, so it is read with the user's cookies on every request and never cached. The tab and page are in the URL (`?filter=unread&page=`), so they are plain links; only "Mark as read" runs in the browser. |
+| Notifications bell (header) | Client | Part of the shared header, which is a client component so the root layout never reads cookies and every page keeps its own strategy. It reads the unread count from `GET /api/notifications` in the browser on each page change, on tab focus and after "Mark as read". |
+| `not-found`, `error`, `global-error`, `loading` | Static + client | The global 404 and loading pages have no data, so they are static. The error boundaries must be client components (Next.js runs them in the browser to offer "Try again"). Each member's route can add its own `loading.tsx` and `error.tsx`. |
+| `/forbidden` | Static + client | The same message for everyone a role check refuses, so it is prerendered; the link back to the user's own home is a small client part. |
+| `/ui` | Static (development only) | The shared component showcase for members. It calls `notFound()` in a production build, so graders and users never see it. |
+
 ## Accounts and administration
 
 | Route | Rendering | Reason |

@@ -230,3 +230,71 @@ The manual check simulated the change by sending the cookies on page requests:
    No. Hiding links and the proxy redirect are convenience only. `requireRole` in the role layouts and, above all, the backend's guards and ownership checks decide access (GEN-13, ACC-11).
 8. **Is the home page responsive?**
    Yes. Every layout uses mobile-first Tailwind classes, tap targets are at least 44 px, the header collapses into a menu below 768 px, and a check on a Pixel 7 viewport found no horizontal scrolling.
+
+---
+
+## Phase 4: Notifications (GEN-01)
+
+### How it works
+- **The bell.** Every logged-in role sees a bell in the header (`components/notifications/notification-bell.tsx`), on phones too. Its badge is the `unreadCount` from `GET /api/notifications?unread=true&limit=1`: the backend counts all of the user's unread notifications, not just one page. The badge shows up to 99, then "99+", and the link's accessible name says the number ("Notifications, 2 unread").
+- **When the count reloads.** On every page change, when the tab becomes visible again, and right after "Mark as read" (the button fires a `notifications:changed` browser event). There is no timer, so an idle tab sends no requests.
+- **The page.** `/notifications` (SSR) reads `GET /api/notifications?page=&unread=` with the user's cookies on every request. It shows the newest first, with an All / Unread tab and pagination in the URL, a "New" badge on unread items, and "Mark as read" (`PATCH /api/notifications/:id/read`), after which the server page re-renders.
+- **Links.** `notificationHref` (unit-tested) links booking notifications to `/bookings/flights/<id>` or `/bookings/hotels/<id>` and flight changes to `/flights/<id>`. Refund and account notifications have no page of their own, so they show without a link. The id is URL-encoded, so a malformed id can't change the path.
+- **States.** `loading.tsx` (skeletons), `error.tsx` (retry), the backend's own message if the list can't be read, and two empty states: "No notifications yet" and "No unread notifications".
+
+### Key decisions and why
+| Decision | Why |
+|---|---|
+| The bell is a client part of the header | The root layout never reads cookies, so static and ISR pages stay static. The count is per user and is read in the browser. |
+| Reload on navigation and focus, no polling | Notifications follow the user's own actions (paying, cancelling) or an admin's. A page change or coming back to the tab catches them without a request every few seconds. |
+| The background count uses `auth: 'probe'` | A failed count must never log the user out or move them to another page. The bell keeps its last count, and the page itself shows any error. |
+| Mark as read refreshes the server page | The list and count always come from the backend after the change, never from a guess in the browser. |
+| No "mark all as read" | The backend has only the per-notification endpoint (PDF section 8); we don't fake a bulk action with a loop of requests. |
+
+### Likely TA questions
+1. **Where does the unread count come from?**
+   From the backend: `GET /api/notifications` returns `unreadCount` with every page, counted over all of the user's notifications. The browser never counts.
+2. **Can a user read or mark someone else's notification?**
+   No. The backend only lists the logged-in user's notifications and only marks one if it belongs to them; another id answers 404. The page is also behind `requireUser()` and the proxy, but those are convenience only.
+3. **Which events create a notification?**
+   Booking confirmed, booking cancelled (with or without a refund), payment failed, refund created or changed, flight schedule change, flight cancelled, account suspended or reactivated, and provider deactivated or reactivated. Each module calls the shared `NotificationsService`.
+4. **Why is `/notifications` SSR and not ISR?**
+   It is private and changes with every event, so a cached copy would be wrong or, worse, someone else's. It is read with the user's cookies on every request.
+5. **How does the bell update right after "Mark as read"?**
+   The button fires a `notifications:changed` event in the browser; the bell listens and reloads its count from the backend.
+6. **How is it tested?**
+   Unit tests for the links and the badge, and a Playwright test where an admin suspends and reactivates a fresh traveller: the traveller sees "2 unread" on the bell, opens the page, marks one as read, and the page, the Unread tab and the bell all show 1.
+
+---
+
+## Phase 5: e2e tests and docs
+
+### How it works
+`npm run e2e` (in `frontend/`) runs every member's Playwright browser tests in `e2e/` with one command. Playwright's `webServer` option (`frontend/playwright.config.ts`) starts both apps itself:
+
+1. **Backend on port 3100.** It runs `npm --prefix ../backend run build`, then `e2e/support/start-backend.mjs`, the same launcher as `npm run backend:memory`. It starts the real compiled backend on a fresh in-memory MongoDB replica set and runs the seed. It never reads `backend/.env` and refuses any database that isn't local, so the tests can't touch Atlas.
+2. **Frontend on port 3101.** It runs `next build`, then `next start`, with `NEXT_DIST_DIR=.next-e2e` (so the dev build in `.next` is left alone) and `BACKEND_URL=http://localhost:3100`. The `/api` rewrites are fixed at build time, and `serverFetch` reads `BACKEND_URL` at runtime, so both need it.
+3. **Playwright** waits until `/api/docs` and the home page answer, then runs the specs against `http://localhost:3101` with 4 workers (2 on CI), keeping a trace and a screenshot of any failure.
+
+The ports differ from dev (3000/3001), so a developer can keep `npm run dev` open while the tests run. Locally, servers already on 3100/3101 are reused, so a second run starts at once.
+
+### Key decisions and why
+| Decision | Why |
+|---|---|
+| A production build, not `next dev` | The tests check what graders run: real rendering strategies (Static, ISR, SSR), real bundling, no dev-only pages (`/ui` is a 404). |
+| Separate ports and dist folder | The runner never clashes with a member's running dev servers or overwrites their `.next` build. `.next-e2e`'s type paths are committed in `tsconfig.json`, because Next.js adds them on every build and would otherwise leave a change in the working tree. |
+| Fresh seeded database per run, shared by the tests | Starting a database per test would take minutes. Instead every test creates the records it changes with a unique name (conventions.md section 16), so the tests run in parallel and in any order. |
+| The tests log in through the API | `page.request.post('/api/auth/login')` stores the real httpOnly cookies in the browser context (ACC-19) in a fraction of a second. Only Member 2's tests use the login form, because the form is what they test. |
+| No Stripe keys in the e2e backend | Tests never charge a card or call Stripe. They go up to the payment step; the payment itself is shown live with `stripe listen`. |
+
+### Likely TA questions
+1. **Do your browser tests touch the real database?**
+   No. The launcher builds a `mongodb://127.0.0.1…` in-memory replica set, checks the URI before starting, sets `NODE_ENV=test` so `backend/.env` is ignored, and deletes the Stripe and FX keys from its environment.
+2. **How do you run the tests?**
+   `cd frontend && npm run e2e`. It builds the backend and Next.js, starts both, runs every spec and stops them. `npm run e2e -- e2e/<file>.spec.ts` runs one file.
+3. **Why doesn't a test break when another test runs at the same time?**
+   Each test creates its own records with `randomUUID()` names and never depends on another test's data or order. Inventory tests hold their own rooms or seats.
+4. **How do you debug a failing test?**
+   The failure keeps a trace in `test-results/`; `npx playwright show-trace` replays every step with the DOM, network calls and console. `--headed` shows the browser.
+5. **What do the unit tests cover that the browser tests don't?**
+   Pure logic: URL state, schemas, error mapping, formatting, route rules. They run in about a second with `npm test`, without a browser or a server.

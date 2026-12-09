@@ -1,38 +1,30 @@
-// Owner: Member 7. ITN-25/26: embed the shared hotel search and expose the itinerary-specific flight endpoint.
+// Owner: Member 7. ITN-25/26: embed shared search components against the itinerary-specific endpoints.
 import Link from 'next/link';
+import { ButtonLink } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { ErrorState } from '@/components/ui/error-state';
-import { DateOnly, LocalTime, Money } from '@/components/ui/format';
+import { DateOnly } from '@/components/ui/format';
+import { FlightResults } from '@/components/flights/flight-results';
+import { FlightSearchForm } from '@/components/flights/flight-search-form';
+import { flightSearchQuery, readFlightSearch, type FlightSearchState } from '@/components/flights/search-params';
+import type { FlightDetailsFull, FlightSearchResponse, SelectedOutbound } from '@/components/flights/types';
 import { HotelResults } from '@/components/hotels/hotel-results';
 import { HotelSearchForm } from '@/components/hotels/hotel-search-form';
 import { hotelFilterQuery, readHotelSearch, type HotelSearchState } from '@/components/hotels/search-params';
 import type { HotelSearchPage } from '@/components/hotels/types';
 import { firstParam, type SearchParams } from '@/lib/api/pagination';
-import { errorMessage, isApiError } from '@/lib/api/errors';
+import { errorMessage, isApiError, type ApiError } from '@/lib/api/errors';
 import { serverFetch } from '@/lib/api/server-fetch';
 import type { Itinerary, ItineraryCityGroup } from './types';
-import { ItineraryFlightSearchForm, ClearFlightSearch } from './flight-search';
+import { ItineraryFlightRouteForm } from './flight-search';
 import { cityLabel, type CityNames } from './city-names';
 
-interface FlightResult {
-  id: string;
-  flightNumber: string;
-  airline: { name: string; code: string };
-  departure: { airport: { code: string; name: string }; local: string };
-  arrival: { airport: { code: string; name: string }; local: string };
-  durationMinutes: number;
-  fromPrice: number;
-  currency: string;
-}
-
-interface FlightPage { items: FlightResult[]; page: number; limit: number; total: number; totalPages: number }
 interface ItineraryFlightResults {
-  itineraryId: string;
   cityId: string;
   tripType: 'ONE_WAY' | 'ROUND_TRIP';
   departureDate: string;
   returnDate: string | null;
-  destinations: { airport: { code: string; name: string }; outbound: FlightPage; return?: FlightPage }[];
+  destinations: (FlightSearchResponse & { airport: { code: string; name: string } })[];
 }
 
 function groupFromQuery(groups: ItineraryCityGroup[], params: SearchParams) {
@@ -44,6 +36,8 @@ function groupFromQuery(groups: ItineraryCityGroup[], params: SearchParams) {
 
 export async function ItineraryTravelSearch({ itinerary, params, cityNames }: { itinerary: Itinerary; params: SearchParams; cityNames: CityNames }) {
   const selected = groupFromQuery(itinerary.cityGroups, params);
+  // The two shared components emit the same URL keys for filters/pagination. The origin identifies a flight search.
+  const hotelParams = firstParam(params.from) ? { group: params.group } : params;
   return (
     <div className="space-y-5">
       <Card id="hotel-search">
@@ -51,7 +45,7 @@ export async function ItineraryTravelSearch({ itinerary, params, cityNames }: { 
           <div><CardTitle>Hotels for a city group</CardTitle><p className="mt-1 text-sm text-muted">Search the dates for each consecutive stay in your itinerary.</p></div>
           {itinerary.cityGroups.length > 1 && <nav aria-label="Choose itinerary city group" className="flex flex-wrap gap-2">{itinerary.cityGroups.map((group, index) => <Link key={`${group.cityId}-${group.firstDay}`} href={`/itineraries/${itinerary.id}/edit?${new URLSearchParams({ ...Object.fromEntries(Object.entries(params).filter(([, value]) => typeof value === 'string') as [string, string][]), group: String(index + 1) }).toString()}#hotel-search`} aria-current={selected.group === group ? 'page' : undefined} className={`rounded-md border px-3 py-2 text-sm ${selected.group === group ? 'border-primary bg-primary-soft font-semibold' : 'border-border hover:bg-surface'}`}>Days {group.firstDay}–{group.lastDay}</Link>)}</nav>}
         </div>
-        {selected.group ? <HotelSearchForGroup itinerary={itinerary} group={selected.group} groupNumber={selected.number} params={params} cityNames={cityNames} /> : <p className="mt-4 text-sm text-muted">Add a day with a city before searching for hotels.</p>}
+        {selected.group ? <HotelSearchForGroup itinerary={itinerary} group={selected.group} groupNumber={selected.number} params={hotelParams} cityNames={cityNames} /> : <p className="mt-4 text-sm text-muted">Add a day with a city before searching for hotels.</p>}
       </Card>
 
       <Card id="flight-search">
@@ -83,39 +77,81 @@ async function HotelSearchForGroup({ itinerary, group, groupNumber, params, city
 }
 
 async function FlightSearchForItinerary({ itinerary, params, cityNames }: { itinerary: Itinerary; params: SearchParams; cityNames: CityNames }) {
-  const from = firstParam(params.from)?.toUpperCase();
-  const query: Record<string, string | number | undefined> = {
-    from,
-    tripType: firstParam(params.tripType) === 'ROUND_TRIP' ? 'ROUND_TRIP' : 'ONE_WAY',
-    departureDate: firstParam(params.departureDate),
-    returnDate: firstParam(params.returnDate),
-    adults: Number(firstParam(params.adults)) || 1,
-    children: Number(firstParam(params.children)) || 0,
-    infants: Number(firstParam(params.infants)) || 0,
-    cabinClass: firstParam(params.cabinClass) || undefined,
-  };
+  const pathname = `/itineraries/${itinerary.id}/edit`;
+  const parsed = readFlightSearch(params);
+  const group = firstParam(params.group);
+  const groupParams: Record<string, string> = group ? { group } : {};
+  const tripType = firstParam(params.tripType) === 'ROUND_TRIP' ? 'ROUND_TRIP' : 'ONE_WAY';
+  // Ignore hotel-only URLs rather than interpreting a hotel page/price/sort as a flight filter.
+  const state = { ...(parsed.from ? parsed : readFlightSearch({})), to: undefined, returnDate: tripType === 'ROUND_TRIP' ? parsed.returnDate : undefined };
+  const keep = { ...groupParams, tripType };
+  const query = flightSearchQuery(state);
+  const routeKeep = { ...groupParams };
+  if (state.from) {
+    for (const key of ['adults', 'children', 'infants', 'cabinClass', 'minPrice', 'maxPrice', 'sort'] as const) {
+      const value = query[key];
+      if (value !== undefined) routeKeep[key] = String(value);
+    }
+  }
+
   let results: ItineraryFlightResults | undefined;
-  let searchError: string | undefined;
-  if (from) {
+  let searchError: ApiError | undefined;
+  if (state.from) {
     try {
-      results = await serverFetch<ItineraryFlightResults>(`/itineraries/${itinerary.id}/flights`, { query });
+      results = await serverFetch<ItineraryFlightResults>(`/itineraries/${itinerary.id}/flights`, { query: { ...query, tripType } });
     } catch (error) {
-      if (isApiError(error) && (error.status === 400 || error.status === 404)) searchError = errorMessage(error);
+      if (isApiError(error) && (error.status === 400 || error.status === 404)) searchError = error;
       else throw error;
     }
   }
+  const selectedOutbound = results?.tripType === 'ROUND_TRIP' ? await loadSelectedOutbound(state, results) : undefined;
+  const clearHref = `${pathname}${group ? `?${new URLSearchParams(groupParams)}` : ''}#flight-search`;
   return (
     <div className="mt-4 space-y-4">
-      <ItineraryFlightSearchForm itineraryId={itinerary.id} initial={{ from: from ?? '', tripType: query.tripType as 'ONE_WAY' | 'ROUND_TRIP', departureDate: String(query.departureDate ?? itinerary.startDate), returnDate: String(query.returnDate ?? itinerary.endDate ?? ''), adults: Number(query.adults), children: Number(query.children), infants: Number(query.infants), cabinClass: String(query.cabinClass ?? '') }} />
-      {searchError && <ErrorState title="Flight search could not run" message={searchError} retry={false} />}
-      {results && <div className="space-y-4"><p className="text-sm text-muted">From {results.departureDate}{results.returnDate ? ` to ${results.returnDate}` : ''} · flights to airports in {cityLabel(cityNames, results.cityId)}</p>{results.destinations.map((destination) => <section key={destination.airport.code} className="rounded-md border border-border p-4"><h3 className="font-semibold">{destination.airport.name} ({destination.airport.code})</h3><FlightList title="Outbound" flights={destination.outbound.items} />{destination.return && <FlightList title="Return" flights={destination.return.items} />}</section>)}</div>}
-      {searchError && <ClearFlightSearch itineraryId={itinerary.id} />}
+      <p className="text-sm text-muted">Search from your chosen airport to airports in {cityLabel(cityNames, itinerary.days[0].cityId)}, your first day’s city.</p>
+      <ItineraryFlightRouteForm
+        key={JSON.stringify([state.from, tripType, state.departureDate, state.returnDate, itinerary.startDate, itinerary.endDate])}
+        pathname={pathname}
+        initial={{ from: state.from ?? '', tripType, departureDate: state.departureDate ?? itinerary.startDate, returnDate: state.returnDate ?? itinerary.endDate ?? '' }}
+        keep={routeKeep}
+        serverErrors={searchError?.fieldErrors}
+      />
+      {state.from && (
+        <div className="space-y-2 border-t border-border pt-4">
+          <h3 className="font-semibold">Flight filters</h3>
+          <FlightSearchForm key={JSON.stringify(state)} initial={state} variant="filters" pathname={pathname} keep={keep} serverErrors={searchError?.fieldErrors} />
+        </div>
+      )}
+      {searchError && <ErrorState title="Flight search could not run" message={errorMessage(searchError)} retry={false} />}
+      {results && (
+        <div className="space-y-4">
+          <p className="text-sm text-muted">From {results.departureDate}{results.returnDate ? ` to ${results.returnDate}` : ''} · flights to airports in {cityLabel(cityNames, results.cityId)}</p>
+          {results.destinations.filter(({ airport }) => !selectedOutbound || airport.code === selectedOutbound.arrival.airport.code).map((destination) => (
+            <section key={destination.airport.code} className="space-y-3 rounded-md border border-border p-4">
+              <h3 className="font-semibold">{destination.airport.name} ({destination.airport.code})</h3>
+              <FlightResults data={destination} pathname={pathname} searchParams={params} state={state} keep={keep} selectedOutbound={selectedOutbound} />
+            </section>
+          ))}
+        </div>
+      )}
+      {state.from && <ButtonLink href={clearHref} variant="secondary">Clear flight search</ButtonLink>}
     </div>
   );
 }
 
-function FlightList({ title, flights }: { title: string; flights: FlightResult[] }) {
-  return <div className="mt-3"><h4 className="text-sm font-semibold">{title}</h4>{flights.length ? <ul className="mt-2 space-y-2">{flights.map((flight) => <li key={flight.id} className="flex flex-wrap justify-between gap-2 rounded bg-surface p-3 text-sm"><span><strong>{flight.airline.code}{flight.flightNumber}</strong> · {flight.departure.airport.code} <LocalTime value={flight.departure.local} /> → {flight.arrival.airport.code} <LocalTime value={flight.arrival.local} /></span><span><Money amount={flight.fromPrice} currency={flight.currency} /> · {Math.floor(flight.durationMinutes / 60)}h {flight.durationMinutes % 60}m</span></li>)}</ul> : <p className="mt-2 text-sm text-muted">No flights found for this direction.</p>}</div>;
+async function loadSelectedOutbound(state: FlightSearchState, results: ItineraryFlightResults): Promise<SelectedOutbound | undefined> {
+  if (!state.outboundId || !state.outboundCabin) return;
+  try {
+    const flight = await serverFetch<FlightDetailsFull>(`/flights/${state.outboundId}`);
+    const cabin = flight.cabins.find((item) => item.cabinClass === state.outboundCabin);
+    const servesFirstCity = results.destinations.some(({ airport }) => airport.code === flight.arrival.airport.code);
+    if (!flight.bookable || !cabin || !servesFirstCity || flight.departure.airport.code !== state.from ||
+      flight.departure.local.slice(0, 10) !== results.departureDate || cabin.seatsRemaining < state.adults + state.children) return;
+    return { id: flight.id, flightNumber: flight.flightNumber, airlineName: flight.airline.name, departure: flight.departure, arrival: flight.arrival, cabinClass: cabin.cabinClass, pricePerSeat: cabin.price };
+  } catch (error) {
+    if (isApiError(error) && error.status === 404) return;
+    throw error;
+  }
 }
 
 function addOneDay(date: string): string {

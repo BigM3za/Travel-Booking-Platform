@@ -61,3 +61,16 @@
 | `/itineraries/[id]/edit` | SSR + client | The server authorizes and loads the private itinerary, budget summary, and URL-selected hotel/flight results on each request. Client islands submit trip, day, activity, image, budget and transport changes; day order and dates remain backend-derived. |
 | `/explore` | SSR | Search filters and pagination live in the URL, and public search results are requested without cookies on every request so travellers can share a current, filterable search. |
 | `/explore/[id]` | SSR | Visibility and deletion changes must remove a public itinerary immediately. The page uses uncached `publicFetch` on each request so a private or deleted plan is never served from an ISR copy; clone and report actions run in authenticated client components. |
+
+## Blog, community and moderation (Member 8)
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/blog` | SSR | The keyword and tag search lives in the URL (`?q=&tag=&page=`), so every result page is server-rendered, shareable and indexable, and always shows the latest posts. It is public data, read with `publicFetch` (no cookies). The search form is a plain GET form that works without JavaScript. |
+| `/blog/tags/[tag]` | SSR | The posts of a tag change whenever someone publishes; the page number lives in the URL. Public data, no cookies. |
+| `/blog/[id]` | ISR (60 s) + client | A published post is the same for every reader, so it is rendered on its first visit, cached and refreshed at most every 60 seconds, which makes it fast and good for SEO (title, description, Open Graph). It is read without cookies, so no private view is ever cached. Edits, unpublishing and admin hiding refresh it at once with `revalidatePath` (A-808). Likes, comments and the report button are client parts that reload the viewer's own state (`likedByMe`, their hidden comments) with their cookies. Drafts and hidden posts are 404 here (A-807). |
+| `/authors/[id]` | ISR (60 s) + client | The author page (name, join date, posts, public itineraries) is the same for everyone and changes rarely, so it is cached like the post page and refreshed when the author changes a post. An ISR page can't read `?page=`, so page 1 is in the cached HTML and "Show more posts" loads further pages in the browser. |
+| `/blog/new` | SSR + client | The server checks the traveller's login before sending the form (guests go to `/login?returnTo=`). The editor (validation, tags preview, photo picking, draft or publish) needs client state. |
+| `/blog/[id]/edit` | SSR + client | The server reads the post with the author's cookies on every request (never cached), so drafts and hidden posts reach their author, and it refuses other users. The editor, photo manager and delete dialog are client islands. |
+| `/blog/mine` | SSR | The author's posts, drafts included, are private and change with every save; they are read with the user's cookies on each request. The tab and page live in the URL. |
+| `/admin/reports` | SSR + client actions | The report queue is private and changes with every report and decision, so it is read with the admin's cookies on each request; tab, type and page are in the URL. Dismiss, hide, unhide and delete are confirmed client actions that refresh the server view. |

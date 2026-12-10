@@ -1,6 +1,7 @@
 // Owner: Member 6. HTL-20, GEN-11, PAY-03: "My hotel reservations" and a reservation's details. Runs on the
 // in-memory, seeded backend (never Atlas). The e2e backend has no Stripe keys, so a reservation can't become
-// Confirmed here: cancellation is covered by unit tests and the live demo with `stripe listen`.
+// Confirmed here: cancellation is covered by unit tests and the live demo with `stripe listen`, and the review form
+// on a Completed stay (HTL-23) was checked by hand on the in-memory backend.
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
@@ -46,6 +47,8 @@ test('a held reservation is listed as upcoming and its details show it is not pa
   await expect(page.getByRole('heading', { level: 1, name: hotelName })).toBeVisible();
   await expect(page.getByText('No payment yet').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancel reservation' })).toHaveCount(0); // only Confirmed can be cancelled
+  // HTL-23: the review section appears only on Confirmed (a note) and Completed (the form) stays.
+  await expect(page.getByRole('heading', { name: /Your review|How was your stay\?/ })).toHaveCount(0);
 
   await page.goto('/bookings/hotels?group=cancelled');
   await expect(page.getByText('No cancelled reservations').filter({ visible: true }).first()).toBeVisible();

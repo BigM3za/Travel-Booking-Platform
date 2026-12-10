@@ -4,8 +4,9 @@
 // them with the user's cookies on every request (never cached). Another user's reservation is a 404. The cancel
 // dialog is a client island.
 //
-// HTL-23: Member 5's review form goes on Completed stays once it is merged (it isn't on develop yet); until then
-// the page says nothing about reviews rather than show a form that doesn't work.
+// HTL-23: Member 5's <BookingReview> adds the review section: the form (or the review, with Edit and Delete) on a
+// Completed stay, a note on a Confirmed one, and nothing for any other status. It reads the review with the
+// user's cookies on every request, which matches this page's SSR strategy.
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PageContainer, PageHeader } from '@/components/layout/page';
@@ -18,6 +19,7 @@ import { DateOnly, LocalTime, Money } from '@/components/ui/format';
 import { BookingSummary, PoliciesCard } from '@/components/checkout/booking-summary';
 import { checkoutHref, isBookingId, type CheckoutBooking } from '@/components/checkout/checkout-utils';
 import { CancelReservation } from '@/components/hotel-bookings/cancel-reservation';
+import { BookingReview } from '@/components/hotels/booking-review';
 import {
   RESERVATIONS_PATH,
   canCancel,
@@ -134,6 +136,7 @@ export default async function HotelReservationPage({ params }: PageProps<'/booki
               You stayed from <DateOnly value={booking.checkIn?.slice(0, 10)} /> to <DateOnly value={booking.checkOut?.slice(0, 10)} />.
             </Alert>
           )}
+          <BookingReview bookingId={booking.id} status={booking.status} />
           {canCancel(booking.status) && <CancelReservation bookingId={booking.id} />}
         </div>
       </div>

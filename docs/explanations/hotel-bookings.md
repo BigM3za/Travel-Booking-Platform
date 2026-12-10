@@ -41,12 +41,13 @@ More questions a TA may ask, about the frontend:
 
 ## Frontend: my reservations (Milestone 2)
 
-`/bookings/hotels` lists the traveller's reservations in four URL tabs: Upcoming, Past, Cancelled and Expired holds (A-604). Each card shows the status, dates, total and reference, with "Continue to payment" while a hold is still live. `/bookings/hotels/[id]` shows the rooms, the policy snapshot, the reservation status, the latest payment and the latest refund (PAY-03). On a Confirmed reservation, "Cancel reservation" previews the refund, shows it in a confirmation dialog, and confirms with the exact quoted amount and percent; if the quote changed in between, it previews again and asks again.
+`/bookings/hotels` lists the traveller's reservations in four URL tabs: Upcoming, Past, Cancelled and Expired holds (A-604). Each card shows the status, dates, total and reference, with "Continue to payment" while a hold is still live. `/bookings/hotels/[id]` shows the rooms, the policy snapshot, the reservation status, the latest payment and the latest refund (PAY-03). On a Confirmed reservation, "Cancel reservation" previews the refund, shows it in a confirmation dialog, and confirms with the exact quoted amount and percent; if the quote changed in between, it previews again and asks again. Under the status, Member 5's `<BookingReview>` adds the review section (HTL-23): on a Completed stay the traveller rates it 1-5 with optional text and can then edit or delete the review; a Confirmed stay shows a note that reviews open after check-out.
 
 More questions a TA may ask, about the frontend:
 
 12. **Where does the traveller see the refund?** On the reservation details: the refund badge (pending, refunded or failed) comes from the booking's latest refund, and the cancellation card shows the percent and amount.
 13. **Can the traveller cancel just one room?** No. HTL-21 cancels the reservation as a whole, so the dialog says all rooms are cancelled and released together.
+14. **When can the traveller review the stay, and who decides?** My completion job moves a Confirmed reservation to Completed after the hotel-local check-out date (A-08). Only then does the details page show Member 5's review form. The page only chooses what to show; the backend still refuses a review of a stay that isn't Completed (409) or isn't the user's (404).
 
 ## Frontend: the hotel moderator's reservations (Milestone 2)
 
@@ -54,8 +55,8 @@ More questions a TA may ask, about the frontend:
 
 More questions a TA may ask, about the frontend:
 
-14. **Can a moderator see another hotel's reservations by changing the URL?** No. The URL has no hotel id; the page uses the hotel from the moderator's account, and the backend refuses any other hotel with 403.
-15. **Why only the guest's name?** HTL-22 asks for the guest; the name identifies them at check-in. Their email and other account details stay private (A-605).
+15. **Can a moderator see another hotel's reservations by changing the URL?** No. The URL has no hotel id; the page uses the hotel from the moderator's account, and the backend refuses any other hotel with 403.
+16. **Why only the guest's name?** HTL-22 asks for the guest; the name identifies them at check-in. Their email and other account details stay private (A-605).
 
 ## Verification status
 

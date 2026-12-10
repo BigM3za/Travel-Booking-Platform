@@ -72,3 +72,40 @@ Why FlightCancellationService is a separate file: it needs Member 4's service, b
 - **Access:** only the owner can use it. Someone else's itinerary is 404, like the hotel search for itineraries (ITN-25). Member 7's code is only read (the date helpers and the itinerary model), never changed.
 - **Edge cases:** no days, no airport in the city, or the origin being the only airport in the city give a clear 400 (A-312). An airport equal to the origin is skipped.
 - **Limit:** `page` and `limit` apply inside each airport's list, not across all airports.
+
+## Frontend (Milestone 2, Member 3)
+
+Code: `frontend/app/flights/`, `frontend/app/airline/`, `frontend/app/admin/airlines/`, `frontend/components/flights/` and `frontend/components/airline/`. Rendering choices, one row per page, are in `docs/frontend/rendering.md`.
+
+### Pages
+- **Search** (`/flights`, `/flights/[id]`): server-rendered. All search state is in the URL. A round trip is two steps: the traveller picks the outbound flight (`?outboundId=&outboundCabin=`), then the return list. "Book" opens Member 4's `/flights/{id}/book` with the cabin class, the traveller counts and, for a round trip, `returnFlightId` and `returnCabinId`. `FlightSearchForm` and `FlightResults` are exported for Member 7's itinerary page (ITN-26).
+- **Airline home** (`/airline`): where login sends an airline moderator, and the fix for the 404 after login. Links to the profile, the policies and the flights.
+- **Profile** (`/airline/profile`): name, code and the logo (JPG or PNG, 5 MB, one logo: a new upload replaces the old one).
+- **Policies** (`/airline/policies`): the extra-bag price and maximum, and the refund tiers. Saving replaces the whole policy, as the PUT endpoints do.
+- **My flights** (`/airline/flights`): every flight of the airline in any status, with times in each airport's zone, seats left per cabin, a status tab, a flight-number search and a link to Member 4's bookings page.
+- **New flight** and **manage flight** (`/airline/flights/new`, `/airline/flights/[id]`): create, edit airports and times, add and edit cabins, cancel.
+- **Airlines** (`/admin/airlines`): the administrator creates an airline, searches, filters by active or inactive and (de)activates one with a confirmation, using Member 2's provider action.
+
+### Decisions
+1. **The airline comes from the account.** Moderator pages call `requireModerator('AIRLINE')` and use its `providerId`; no page takes an airline id from the URL. The backend checks the assignment again on every call.
+2. **Times are typed in the airport's local time.** The forms send `YYYY-MM-DDTHH:mm` exactly as typed and the backend converts it to UTC with the airport's zone (A-315). Times are shown with `LocalTime`, always in the airport's zone.
+3. **Only changed fields are sent** when editing a flight or a cabin, because the backend answers `NOTHING_TO_UPDATE` to an empty body and `AIRPORTS_LOCKED` when unchanged airports are sent for a flight with bookings (A-316).
+4. **Every form shows the backend's errors.** `useApiForm` puts a field error next to its field and any other error (a duplicate flight number, `SEATS_BELOW_BOOKED`, `AIRPORTS_LOCKED`) at the top of the form. The browser checks mirror the backend DTOs but never add a rule it does not have.
+5. **Cancelling a flight always asks first** (`ConfirmButton`). If the backend refuses, the message stays inside the dialog.
+6. **Lists keep their state in the URL** (status, search, page), so they are shareable and work without JavaScript. An empty page tells apart "no flights at all", "no flight matches" and "page past the end" (A-317).
+
+### Likely TA questions
+**Q9. An airline moderator logs in and the app has to show them their airline. How do you know which one?**
+The server page calls `requireModerator('AIRLINE')`, which reads the account (`GET /api/auth/me`) and returns the one airline assigned to it. The URL never carries an airline id for moderators, so there is nothing to tamper with. Even if someone calls the API by hand, the backend compares the flight's airline with the account's airline and answers 403.
+
+**Q10. Why do you type local times and not convert in the browser?**
+FLT-03 says times are entered in each airport's local time. The browser does not know the airport's IANA zone and its own zone may differ, so the form sends the wall-clock text and the backend converts it. On the edit page the backend's `local` strings fill the form, so what the moderator saw is what they edit.
+
+**Q11. Why does the edit form send only the fields that changed?**
+An empty PATCH is rejected and an unchanged airport on a flight that already has bookings would be rejected as locked. Comparing the form with the saved values and sending the difference avoids both, and tells the moderator "Nothing changed" instead of calling the API.
+
+**Q12. What happens when a moderator cancels a flight?**
+The page asks for confirmation. On confirm it calls `POST /api/flights/:id/cancel`, where the backend does everything in one transaction (unpaid bookings expire, confirmed ones are cancelled with a full refund, passengers are notified). The page shows how many bookings were cancelled and expired, and refreshes. A flight that is not Scheduled shows no edit or cancel controls.
+
+**Q13. Why SSR for the moderator pages and not static or ISR?**
+They show private data that changes with every booking and edit, so they are read with the moderator's cookies on every request and never cached. A cached copy could show another moderator's seats or an old price.

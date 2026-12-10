@@ -89,10 +89,16 @@ export function CheckoutForm(props: CheckoutFormProps) {
     setStripeState('ready');
   }, [keyOk]);
 
-  useEffect(() => () => {
-    cardRef.current?.destroy();
-    cardRef.current = null;
-  }, []);
+  // Mount here as well as in <Script onReady>: once Stripe.js is cached, next/script calls onReady only once per
+  // component. In dev, React Strict Mode runs this cleanup and then the effect again, so without the mount below the
+  // card destroyed by the cleanup never comes back. mountCard is a no-op until Stripe.js has loaded or if a card exists.
+  useEffect(() => {
+    mountCard();
+    return () => {
+      cardRef.current?.destroy();
+      cardRef.current = null;
+    };
+  }, [mountCard]);
 
   async function pay() {
     setFormError(undefined);

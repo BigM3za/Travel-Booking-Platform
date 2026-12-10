@@ -104,6 +104,7 @@ How the output was used:
 Added a server-side city-name resolver that requests reference pages until all itinerary city IDs are found, and reused the resolved names in the private list, detail, editor, budget summary, transport-day selectors and embedded travel-search context. After a successful editor mutation, the client resolves newly selected city IDs using the existing cached reference-data loader and surfaces lookup errors. Activity form submissions now send `time: null` when the optional field is blank; the backend DTO accepts null and the service assigns it, while leaving an omitted field unchanged. Added unit tests for lookup beyond page 1 and the explicit-null activity payload, and expanded the Playwright flow to verify clearing an existing activity time through the actual edit form and confirming the persisted result after reload. Updated the Member 7 traceability and explanation notes. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), `npm run build`, and both itinerary browser E2E tests passed using a temporary local-only Playwright config with the in-memory backend. The build printed the existing non-blocking Turbopack workspace-root warning.
 ================================================
 
+================================================
 Date: 2026-12-04
 Student: Eyad Nada
 Tool: Codex (GPT-6)
@@ -114,6 +115,7 @@ How the output was used:
 Added `/explore` with search parameters preserved by URL submission and pagination, public uncached SSR data, author/destination/date summaries, metadata and the required loading/error/empty states. Country and city choices use shared reference pickers; changing country clears the city filter. Added URL parser tests and the SSR rationale to the rendering table. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), and `npm run build` passed. The private itinerary Playwright flow passed with the in-memory backend; public search-to-detail/report/clone browser coverage was added in the subsequent ITN-21 detail change and passed.
 ================================================
 
+================================================
 Date: 2026-12-04
 Student: Eyad Nada
 Tool: Codex (GPT-6)
@@ -124,6 +126,7 @@ How the output was used:
 Added `/explore/[id]` as a 60-second ISR page using `publicFetch` without cookies; private, missing and hidden plans resolve to not-found. The read-only detail displays the author, backend-derived days/dates, activities, images, daily budgets and transport costs. Added author links, Member 8's `ReportButton`, and a traveller-only clone action that opens the independent private copy. Added loading/error states, metadata, and a Playwright flow in which a second user discovers, reports and clones the owner's public plan. Updated ITN-20/21 traceability, the rendering table and itinerary explanation. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), `npm run build`, and both in-memory itinerary browser E2E tests passed. The build printed the non-blocking Turbopack workspace-root warning.
 ================================================
 
+================================================
 Date: 2026-12-05
 Student: Eyad Nada
 Tool: Codex (GPT-6)
@@ -132,4 +135,15 @@ Prompt:
 Fix PR #102's privacy regression so making a public itinerary private or deleting it removes the public page immediately. Reproduce with a guest browser after the owner changes visibility through the editor UI, then verify and push the fix.
 How the output was used:
 Confirmed the editor sends and saves `visibility: PRIVATE` and the backend returns 404 to an unauthenticated guest API request. Next.js continued serving a cached ISR page in production despite on-demand path/tag invalidation. To honor ITN-20's immediate removal rule, changed `/explore/[id]` to uncached SSR `publicFetch` so each guest request checks current visibility; kept ISR invalidation for the Member 8 author page after owner changes/deletion. Updated rendering and explanation docs to record the security-driven SSR choice. Added an E2E regression that loads as a guest, switches visibility through the owner editor, then confirms guest API 404 and the page's not-found response. Production browser E2E, lint, typecheck, 200 unit tests and build passed; the build's workspace-root warning is non-blocking.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Eyad Nada
+Tool: Hermes Agent (OpenAI Codex)
+Related Requirement: ITN-01, ITN-20, ITN-21, ITN-26
+Prompt:
+Finish my Member 7 Milestone 2 follow-ups: integrate the shared flight UI, fix the flaky privacy test and the false save/delete errors, update the documents and AI log, verify the changes, and send Mazen a PR update.
+How the output was used:
+Hermes wired Member 3's shared flight filters and results into the itinerary editor, kept the first-day-city endpoint and trip date defaults, and added a refresh of search panels when dates or cities change. It gated the trip-details form until hydration and made a failed cache refresh non-blocking after a successful write. The browser tests now cover one-way and return booking links, immediate guest removal after sending PRIVATE, and save/delete with an interrupted refresh action. Hermes recorded the SSR decision as A-700, updated the rendering, explanation and traceability docs, and fixed the three missing log separators. The final checks passed: frontend lint, typecheck, build, 258 unit tests and all 30 browser tests against a seeded in-memory backend. No shared database or live payments were used.
 ================================================

@@ -1,6 +1,6 @@
 'use client';
 // Owner: Member 7. ITN-01/05/07/08/10/12/14/16/18/20 editor and budget summary.
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { Controller } from 'react-hook-form';
 import { z } from 'zod';
@@ -23,6 +23,9 @@ import { activitySchema } from './activity-form';
 import { revalidateItineraryPages } from './revalidate';
 
 type MutationMethod = 'post' | 'patch' | 'delete';
+const subscribeToHydration = () => () => {};
+const clientIsHydrated = () => true;
+const serverIsHydrated = () => false;
 const categories: { value: BudgetCategory; label: string }[] = [
   { value: 'FOOD', label: 'Food' },
   { value: 'ACCOMMODATION', label: 'Accommodation' },
@@ -81,14 +84,20 @@ export function ItineraryEditor({ initial, initialSummary, initialCityNames }: {
     setItinerary(next);
     void refreshMissingCityNames(next);
     void refreshSummary(summary.currency);
+    // The travel searches are server-rendered siblings; refresh when their dates or cities changed.
+    if (next.startDate !== itinerary.startDate || next.days.length !== itinerary.days.length ||
+      next.days.some((day, index) => day.cityId !== itinerary.days[index]?.cityId)) router.refresh();
     return next;
+  }
+
+  async function refreshPublicPages(id: string, ownerId: string, outcome: 'saved' | 'deleted') {
+    const refreshed = await revalidateItineraryPages(id, ownerId).catch(() => false);
+    if (!refreshed) toast.info(`Itinerary ${outcome}, but the public author page could not be refreshed.`);
   }
 
   async function removeItinerary() {
     await apiClient.delete(`/itineraries/${itinerary.id}`);
-    const refreshed = await revalidateItineraryPages(itinerary.id, itinerary.ownerId);
-    if (!refreshed) throw new Error('Could not refresh the public itinerary cache. Please reload and try again.');
-    toast.success('Itinerary deleted');
+    await refreshPublicPages(itinerary.id, itinerary.ownerId, 'deleted');
     router.replace('/itineraries');
     router.refresh();
   }
@@ -96,8 +105,7 @@ export function ItineraryEditor({ initial, initialSummary, initialCityNames }: {
   const updateItinerary = async (body: Partial<Pick<Itinerary, 'title' | 'countries' | 'startDate' | 'visibility'>>) => {
     const updated = await mutate('patch', `/itineraries/${itinerary.id}`, body);
     if (itinerary.visibility === 'PUBLIC' || updated.visibility === 'PUBLIC') {
-      const refreshed = await revalidateItineraryPages(updated.id, updated.ownerId);
-      if (!refreshed) throw new Error('Could not refresh the public itinerary cache. Please reload and try again.');
+      await refreshPublicPages(updated.id, updated.ownerId, 'saved');
     }
     return updated;
   };
@@ -195,26 +203,30 @@ function ItineraryDetailsForm({ itinerary, onSave }: {
   itinerary: Itinerary;
   onSave: (body: Partial<Pick<Itinerary, 'title' | 'countries' | 'startDate' | 'visibility'>>) => Promise<Itinerary>;
 }) {
+  // Do not accept input until React Hook Form can capture it in the streamed editor.
+  const hydrated = useSyncExternalStore(subscribeToHydration, clientIsHydrated, serverIsHydrated);
   const [countryToAdd, setCountryToAdd] = useState('');
   const schema = z.object({ title: z.string().trim().min(1, 'Enter a title').max(100), countries: z.array(z.string()).min(1, 'Choose at least one country'), startDate: z.string().min(1, 'Choose a start date'), visibility: z.enum(['PRIVATE', 'PUBLIC']) });
   const form = useApiForm({ schema, defaultValues: { title: itinerary.title, countries: itinerary.countries, startDate: itinerary.startDate, visibility: itinerary.visibility as Visibility }, onSubmit: onSave });
   const countries = form.watch('countries');
   return (
-    <form onSubmit={form.submit} noValidate className="mt-5 space-y-4">
+    <form onSubmit={form.submit} noValidate className="mt-5">
       <FormError form={form} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="Title" error={errorAt(form.formState.errors, 'title')} required><Input {...form.register('title')} maxLength={100} /></FormField>
-        <FormField label="First day" error={errorAt(form.formState.errors, 'startDate')} required><Input type="date" {...form.register('startDate')} /></FormField>
-      </div>
-      <FormField label="Countries" error={errorAt(form.formState.errors, 'countries')} required>
-        <CountryPicker value={countryToAdd} onChange={(event) => setCountryToAdd(event.target.value)} className="w-full" />
-      </FormField>
-      <div className="flex gap-2"><Button type="button" variant="secondary" onClick={() => { if (countryToAdd && !countries.includes(countryToAdd)) form.setValue('countries', [...countries, countryToAdd], { shouldDirty: true }); setCountryToAdd(''); }} disabled={!countryToAdd || countries.includes(countryToAdd)}>Add country</Button></div>
-      <ul className="mt-2 flex flex-wrap gap-2">{countries.map((code) => <li key={code} className="flex items-center gap-2 rounded-full border border-border px-3 py-1 text-sm">{code}<button type="button" aria-label={`Remove ${code}`} onClick={() => form.setValue('countries', countries.filter((item) => item !== code), { shouldDirty: true })}>×</button></li>)}</ul>
-      <FormField label="Sharing" hint="Public plans are visible in Explore. You can switch back to private at any time.">
-        <Select {...form.register('visibility')}><option value="PRIVATE">Private</option><option value="PUBLIC">Public</option></Select>
-      </FormField>
-      <SubmitButton form={form}>Save trip details</SubmitButton>
+      <fieldset disabled={!hydrated} className="min-w-0 space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Title" error={errorAt(form.formState.errors, 'title')} required><Input {...form.register('title')} maxLength={100} /></FormField>
+          <FormField label="First day" error={errorAt(form.formState.errors, 'startDate')} required><Input type="date" {...form.register('startDate')} /></FormField>
+        </div>
+        <FormField label="Countries" error={errorAt(form.formState.errors, 'countries')} required>
+          <CountryPicker value={countryToAdd} onChange={(event) => setCountryToAdd(event.target.value)} className="w-full" />
+        </FormField>
+        <div className="flex gap-2"><Button type="button" variant="secondary" onClick={() => { if (countryToAdd && !countries.includes(countryToAdd)) form.setValue('countries', [...countries, countryToAdd], { shouldDirty: true }); setCountryToAdd(''); }} disabled={!countryToAdd || countries.includes(countryToAdd)}>Add country</Button></div>
+        <ul className="mt-2 flex flex-wrap gap-2">{countries.map((code) => <li key={code} className="flex items-center gap-2 rounded-full border border-border px-3 py-1 text-sm">{code}<button type="button" aria-label={`Remove ${code}`} onClick={() => form.setValue('countries', countries.filter((item) => item !== code), { shouldDirty: true })}>×</button></li>)}</ul>
+        <FormField label="Sharing" hint="Public plans are visible in Explore. You can switch back to private at any time.">
+          <Select {...form.register('visibility')}><option value="PRIVATE">Private</option><option value="PUBLIC">Public</option></Select>
+        </FormField>
+        <SubmitButton form={form}>Save trip details</SubmitButton>
+      </fieldset>
     </form>
   );
 }

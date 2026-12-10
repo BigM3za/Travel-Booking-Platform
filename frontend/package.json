@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "backend:memory": "npm --prefix ../backend run build && node e2e/support/start-backend.mjs",
-    "test": "playwright test -c playwright.unit.config.ts"
+    "test": "playwright test -c playwright.unit.config.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.8",

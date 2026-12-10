@@ -1,5 +1,17 @@
 # Frontend rendering decisions
 
+## Foundation, home and notifications (Member 1)
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/` | Static + client | The home page is the same for everyone, so it is prerendered at build time and served from the CDN cache: fast and indexable, with title and description metadata. The flight and hotel search forms are client islands (pickers, date checks against today in the browser) that open `/flights` and `/hotels` with the search in the URL. |
+| `/notifications` | SSR | Private, changes whenever a booking, refund, flight change or account event happens, so it is read with the user's cookies on every request and never cached. The tab and page are in the URL (`?filter=unread&page=`), so they are plain links; only "Mark as read" runs in the browser. |
+| Shared header | Client | The existing auth provider supplies the current account, signs out and handles session-expiry events during navigation. |
+| Notifications bell (header) | Client | Part of the shared header, which is a client component so the root layout never reads cookies and every page keeps its own strategy. It reads the unread count from `GET /api/notifications` in the browser on each page change, on tab focus and after "Mark as read". |
+| `not-found`, `error`, `global-error`, `loading` | Static + client | The global 404 and loading pages have no data, so they are static. The error boundaries must be client components (Next.js runs them in the browser to offer "Try again"). Each member's route can add its own `loading.tsx` and `error.tsx`. |
+| `/forbidden` | Static + client | The same message for everyone a role check refuses, so it is prerendered; the link back to the user's own home is a small client part. |
+| `/ui` | Static (development only) | The shared component showcase for members. It calls `notFound()` in a production build, so graders and users never see it. |
+
 ## Accounts and administration
 
 | Route | Rendering | Reason |
@@ -14,7 +26,6 @@
 | `/admin/providers` | SSR + client actions | Provider status and pagination must reflect current data. A confirmed change refreshes the server view. |
 | `/admin/bookings` | SSR | Type, status and travel-date filters select a private, read-only result page on each request. |
 | `/admin/audit-logs` | SSR | The private audit trail changes as admins and moderators act. Filters and pagination are shareable in the URL. |
-| Shared header | Client | The existing auth provider supplies the current account, signs out and handles session-expiry events during navigation. |
 
 ## Flight bookings (Member 4)
 
@@ -48,7 +59,7 @@
 | `/checkout/[type]/[id]/result` | SSR (+ client refresh while waiting) | The outcome must be exactly what the backend says, so the booking is read server-side on every request. Until Stripe's signed webhook confirms the booking, a small client component re-renders the server page every 2 seconds (A-601); it never decides the result itself. |
 | `/hotels/[id]/book` | SSR + client | Which of the picked rooms are still free changes with every booking, so the server reads the hotel and the rooms free for the stay on every request with the traveller's cookies, and only offers rooms that can still be held. The guests-per-room form (field checks mirroring the backend) and the hold request run in the browser. |
 | `/bookings/hotels` | SSR | The traveller's reservations are private and change with every hold, payment, cancellation and expiry, so they are read with the user's cookies on each request and never cached. The tab and page live in the URL (`?group=&page=`), so the list is shareable and the tabs and pagination are plain links with no client JS. |
-| `/bookings/hotels/[id]` | SSR + client | The reservation, its payment and its refund are private and change with payment, cancellation and refund processing, so the server reads them with the user's cookies on every request (never cached) and answers "not found" for another user's reservation. The cancel dialog (refund preview, then confirmation) is a client island. |
+| `/bookings/hotels/[id]` | SSR + client | The reservation, its payment and its refund are private and change with payment, cancellation and refund processing, so the server reads them with the user's cookies on every request (never cached) and answers "not found" for another user's reservation. The cancel dialog (refund preview, then confirmation) is a client island. Member 5's review section (`<BookingReview>`, its own row above) is rendered in the same request with the same cookies. |
 | `/hotel/reservations` | SSR | The hotel's reservations are private to its moderator and change with every hold, payment and cancellation, so they are read with the moderator's cookies on each request and never cached. The hotel comes from the moderator's account, not the URL; the page number lives in the URL so pagination is plain links. |
 
 ## Itineraries and budgets (Member 7)
@@ -58,7 +69,7 @@
 | `/itineraries` | SSR | Itineraries are private and owner-specific, and the list changes after every create, edit or delete. The server checks the traveller role and uses `serverFetch` on every request. Page and sort live in the URL. |
 | `/itineraries/new` | SSR + client | The server checks the traveller role; the client validates the title, country list and first date, then creates a private itinerary through `apiClient`. |
 | `/itineraries/[id]` | SSR | The itinerary and its day, activity and city-group data are private and backend-derived. `serverFetch` reads the current owner's version on every request; a missing or non-owned itinerary becomes not-found. |
-| `/itineraries/[id]/edit` | SSR + client | The server authorizes and loads the private itinerary, budget summary, and URL-selected hotel/flight results on each request. Client islands submit trip, day, activity, image, budget and transport changes; day order and dates remain backend-derived. |
+| `/itineraries/[id]/edit` | SSR + client | The server authorizes and loads the private itinerary, budget summary, and URL-selected hotel/flight results on each request. Shared search components render results from the owner-only endpoints. Client islands submit trip, day, activity, image, budget and transport changes; day order and dates remain backend-derived. |
 | `/explore` | SSR | Search filters and pagination live in the URL, and public search results are requested without cookies on every request so travellers can share a current, filterable search. |
 | `/explore/[id]` | SSR | Visibility and deletion changes must remove a public itinerary immediately. The page uses uncached `publicFetch` on each request so a private or deleted plan is never served from an ISR copy; clone and report actions run in authenticated client components. |
 
@@ -75,3 +86,16 @@
 | `/airline/flights/new` | SSR + client | The server checks the role and reads the airline (to warn when it is inactive). The form, with airports chosen from Member 1's picker and local times typed in each airport's zone, runs in the browser and opens the new flight's page. |
 | `/airline/flights/[id]` | SSR + client | The flight, its cabins and its seats change with every booking, so the server reads it on every request. A flight of another airline or a malformed id shows "not found". The schedule form, the cabin forms and the cancel dialog run in the browser, send only the changed fields and refresh the page; flights that are not Scheduled show no forms. |
 | `/admin/airlines` | SSR + client actions | The list changes whenever an airline is created, activated or deactivated, so it is read with the admin's cookies on every request. The active/inactive tab, the search and the page live in the URL. The create form and the confirmed deactivate or reactivate run in the browser. |
+
+## Blog, community and moderation (Member 8)
+
+| Route | Rendering | Reason |
+| --- | --- | --- |
+| `/blog` | SSR | The keyword and tag search lives in the URL (`?q=&tag=&page=`), so every result page is server-rendered, shareable and indexable, and always shows the latest posts. It is public data, read with `publicFetch` (no cookies). The search form is a plain GET form that works without JavaScript. |
+| `/blog/tags/[tag]` | SSR | The posts of a tag change whenever someone publishes; the page number lives in the URL. Public data, no cookies. |
+| `/blog/[id]` | ISR (60 s) + client | A published post is the same for every reader, so it is rendered on its first visit, cached and refreshed at most every 60 seconds, which makes it fast and good for SEO (title, description, Open Graph). It is read without cookies, so no private view is ever cached. Edits, unpublishing and admin hiding refresh it at once with `revalidatePath` (A-808). Likes, comments and the report button are client parts that reload the viewer's own state (`likedByMe`, their hidden comments) with their cookies. Drafts and hidden posts are 404 here (A-807). |
+| `/authors/[id]` | ISR (60 s) + client | The author page (name, join date, posts, public itineraries) is the same for everyone and changes rarely, so it is cached like the post page and refreshed when the author changes a post. An ISR page can't read `?page=`, so page 1 is in the cached HTML and "Show more posts" loads further pages in the browser. |
+| `/blog/new` | SSR + client | The server checks the traveller's login before sending the form (guests go to `/login?returnTo=`). The editor (validation, tags preview, photo picking, draft or publish) needs client state. |
+| `/blog/[id]/edit` | SSR + client | The server reads the post with the author's cookies on every request (never cached), so drafts and hidden posts reach their author, and it refuses other users. The editor, photo manager and delete dialog are client islands. |
+| `/blog/mine` | SSR | The author's posts, drafts included, are private and change with every save; they are read with the user's cookies on each request. The tab and page live in the URL. |
+| `/admin/reports` | SSR + client actions | The report queue is private and changes with every report and decision, so it is read with the admin's cookies on each request; tab, type and page are in the URL. Dismiss, hide, unhide and delete are confirmed client actions that refresh the server view. |

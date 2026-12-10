@@ -1,6 +1,6 @@
 'use client';
 // Owner: Member 1. The header on every page (GEN-14 to GEN-17): the site name, the role's navigation, the
-// account menu, and a menu button on phones.
+// notifications bell (GEN-01), the account menu, and a menu button on phones.
 //
 // It is a client component fed by AuthProvider (GET /api/auth/me), so the root layout never reads cookies
 // and every page keeps its own rendering strategy (Static, ISR or SSR). While the first check runs, the
@@ -8,6 +8,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { buttonClasses } from '@/components/ui/button';
 import { cx } from '@/components/ui/cx';
 import { Skeleton } from '@/components/ui/states';
@@ -44,7 +45,8 @@ export function SiteHeader() {
         {!staff && <NavLinks items={links} pathname={pathname} label="Main" className="hidden md:flex" />}
 
         <div className="ml-auto flex items-center gap-2">
-          {/* Phase 4 of the foundation adds the notifications bell here (GEN-01). */}
+          {/* GEN-01: every logged-in role gets notifications; the bell stays visible on phones too. */}
+          {status === 'authenticated' && user && <NotificationBell />}
           <div className="hidden md:block">
             {status === 'loading' && <Skeleton className="h-9 w-28" />}
             {status === 'guest' && <GuestActions pathname={pathname} />}

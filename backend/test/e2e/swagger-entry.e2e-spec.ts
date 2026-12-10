@@ -1,5 +1,6 @@
 // Owner: Member 1. GEN-02 (shared app setup): the bare server address and /api lead to Swagger, where the API is
 // graded, and pressing Execute with the values Swagger pre-fills never answers 400.
+import type { Server } from 'node:http';
 import { Types } from 'mongoose';
 import { AuthUser } from '../../src/common/auth/auth-user';
 import { ProviderType, Role } from '../../src/common/enums';
@@ -21,6 +22,13 @@ describe('Swagger entry points (GEN-02)', () => {
   it.each(['/', '/api', '/api/'])('GET %s redirects to the Swagger UI', async (path) => {
     const res = await t.http.get(path).expect(302);
     expect(res.headers.location).toBe('/api/docs');
+  });
+
+  it('keeps idle keep-alive sockets open longer than the Next.js proxy reuses them (no ECONNRESET)', () => {
+    const server = t.app.getHttpServer() as Server;
+    // Node's client agents (used by the proxy) keep idle sockets for 5 s, the same as Node's server default.
+    expect(server.keepAliveTimeout).toBeGreaterThan(5_000);
+    expect(server.headersTimeout).toBeGreaterThan(server.keepAliveTimeout);
   });
 
   it('the Swagger UI, its JSON document and real endpoints are unaffected', async () => {

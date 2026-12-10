@@ -11,6 +11,7 @@ Student: Ziad Abdou. Use the `member-2` branch (or `develop` after its PR merges
    Expect 201, role USER and no tokens/password fields. Repeat with uppercase email: field-level 400 duplicate error. Try missing consent or a weak password: 400.
 2. `POST /api/auth/login` with `{"email":"ziad.demo@example.com","password":"Travel2026!"}`. Expect 200 and account/role details. Browser cookies are httpOnly. `GET /api/auth/me` and `GET /api/users/me` succeed.
 3. `PATCH /api/users/me` with `{"name":"Ziad Abdou","phone":"+201001234567","preferredCurrency":"EGP"}`. Expect 200. Try `preferredCurrency: "XYZ"`: 400 and nothing else changes.
+   Send `{"phone":null}` to the same endpoint, then call `GET /api/users/me`. The saved profile now omits `phone` and still shows the same name and currency.
 4. `GET /api/admin/accounts` while logged in as the traveller: 403. `POST /api/auth/refresh`: 200 with rotated cookies.
 5. `PATCH /api/auth/change-password` with `{"currentPassword":"Travel2026!","newPassword":"NewTravel2026!"}`. Expect 200 and cleared cookies. Log in with the new password. The old password/session no longer works.
 6. `POST /api/auth/logout`: 200 and both cookies cleared. `GET /api/users/me`: 401.

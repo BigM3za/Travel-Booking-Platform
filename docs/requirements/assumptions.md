@@ -1195,9 +1195,9 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - The list has four tabs: Upcoming, Past and Cancelled (the backend's groups) and "Expired holds" (`status=EXPIRED`, which the groups leave out), all in the URL.
   - Cancelling previews the refund first and confirms with the exact quoted amount and percent. On `REFUND_QUOTE_CHANGED` the page asks for a new preview and keeps the dialog open with the backend's message, so the traveller confirms the new amount. A zero refund still asks for confirmation.
   - The details page shows the latest payment and the latest refund (PAY-03), and a failed refund's Stripe message.
-  - The review form (HTL-23) is added to Completed stays when Member 5's `ReviewForm` is on develop; until then the page shows no review form rather than a stand-in.
+  - The review section (HTL-23) is Member 5's `<BookingReview>`, merged in #99, placed in the details page's side column under the status: the form (or the review, with Edit and Delete) on a Completed stay, a note that reviews open after check-out on a Confirmed one, and nothing for other statuses. Until #99 was merged the page showed no review form rather than a stand-in.
 - **Owner:** Member 6 (Mohamed Reyad Mohamed)
-- **Status:** implemented (Milestone 2 frontend); review form pending Member 5
+- **Status:** implemented (Milestone 2 frontend), including the review section
 
 ### A-605: The hotel moderator sees the guest's name, not their contact details
 - **Sources:** HTL-22 ("view reservations for their hotel (guest, dates, status)"), ACC-11, Milestone 2 work plan (Member 6: `/hotel/reservations`)
@@ -1281,3 +1281,34 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - Each browser test creates its own hotel (and moderator) and never changes seeded data. The test hotels' names start with "Z" and they are in Riyadh or Tokyo, which have no seeded hotel, so they never come first in the name-sorted hotel list or appear in other tests' city searches.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** implemented; unit-tested in `frontend/tests/unit/hotels-admin.test.ts`, browser-tested in `frontend/e2e/hotels-dashboard.spec.ts`
+
+### A-807: Where the author sees a draft or hidden post (Milestone 2 frontend)
+- **Sources:** BLG-02, BLG-03, BLG-04, GEN-10, Milestone 2 work plan (Member 8: `/blog/[id]` is ISR; "hidden content disappears from public pages; the author still sees it")
+- **Ambiguity:** `/blog/[id]` must be ISR, so it is cached and read without cookies: it can't show a draft or a hidden post to its author without leaking that private view into the cache. The work plan doesn't say where the author sees it instead.
+- **Interpretation:** the public post page shows only published, visible posts; drafts and hidden posts are 404 there for everyone, with a link to "My posts". The author sees them on `/blog/mine` (badges "Draft" and "Hidden by an admin") and on `/blog/[id]/edit` (SSR, read with the author's cookies), which shows a "Hidden by an admin" notice and a full preview. Comments are reloaded in the browser with the viewer's cookies, so a commenter still sees their own hidden comment, marked as hidden.
+- **Owner:** Member 8 (Mekabaty)
+- **Status:** implemented (Milestone 2 frontend, `app/blog/[id]/`, `app/blog/mine/`, `components/blog/post-interactions.tsx`)
+
+### A-808: Keeping cached blog pages current after changes (Milestone 2 frontend)
+- **Sources:** GEN-10, BLG-04, BLG-12, Milestone 2 work plan (ISR: "edits appear within a minute")
+- **Ambiguity:** ISR pages can stay stale for up to 60 seconds, but hidden content should disappear from public pages, and the author expects their edit to show.
+- **Interpretation:** after the backend accepts a change, the browser calls the server function `revalidateBlogPages` (`components/blog/revalidate.ts`), which drops the cached copy of the affected pages with `revalidatePath`: the post and its author page after the author creates, edits, publishes, unpublishes, deletes or changes the photos of a post; the post, every author page, or the itinerary's `/explore/[id]` page after an admin hides, unhides or deletes it. It only clears caches (never data), runs only for a signed-in account, accepts only well-formed ids, and the "every author page" and itinerary options are for admins only. Likes and comments don't clear the cache; their counts refresh within 60 seconds and the post page reloads them in the browser.
+- **Owner:** Member 8 (Mekabaty)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-809: The admin report screen and the shared report button (Milestone 2 frontend)
+- **Sources:** GEN-09, GEN-10, GEN-03, A-806, Milestone 2 work plan (ReportButton shared with Members 5 and 7)
+- **Ambiguity:** GEN-10 lists dismiss, hide and delete, the work plan adds "unhide", but `GET /api/admin/reports` doesn't return whether content is hidden now.
+- **Interpretation:**
+  - `/admin/reports` has four tabs by report status (Open, Hidden = `CONTENT_HIDDEN`, Dismissed, Deleted) and a content type filter, all in the URL. Open reports offer Dismiss, Hide and Delete (`PATCH /api/admin/reports/:id`, with an optional note for the audit log). Reports closed as Hidden offer Unhide and Delete; Dismissed ones offer Hide and Delete (the direct `/api/admin/content/:type/:id` endpoints). The report's status says what was done at the time; if the content was changed since, the backend answers `changed: false` and the page says "already hidden/visible". Every action asks for confirmation.
+  - Posts link to `/blog/[id]` and itineraries to `/explore/[id]`; comments and reviews have no page of their own, so their preview is shown.
+  - `ReportButton` (`components/moderation/report-button.tsx`) takes `targetType`, `targetId` and the optional `ownerId`. Guests are sent to log in; it is hidden for staff roles and on the user's own content (the backend refuses both anyway). A repeat report shows the backend's `ALREADY_REPORTED` message and the button then reads "Reported".
+- **Owner:** Member 8 (Mekabaty)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-700: Public itinerary detail checks visibility on every request
+- **Sources:** ITN-20, ITN-21, Milestone 2 work plan (Member 7), PR #102 review
+- **Ambiguity:** The work plan assigns ISR to `/explore/[id]`, but ITN-20 says going private removes an itinerary immediately. A cached page can outlive a visibility change made outside the editor.
+- **Interpretation:** `/explore/[id]` uses uncached SSR so every request checks current backend visibility, including after a change made through Swagger or a deletion. The separate author listing still uses ISR; its refresh is best-effort after a successful editor write and does not determine whether the write succeeded.
+- **Owner:** Member 7 (Eyad Nada)
+- **Status:** implemented; uncached SSR approved in PR #102.

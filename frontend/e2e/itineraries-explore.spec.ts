@@ -39,30 +39,50 @@ test('a traveller discovers, reports and clones a public itinerary', async ({ pa
   await expect(page.getByText(/Cloned from/)).toContainText('Explore Cairo e2e');
 });
 
-test('making a public itinerary private removes it from the guest page immediately', async ({ page, browser }) => {
+test('privacy and deletion succeed even if refreshing the author page fails', async ({ page, browser }) => {
   test.setTimeout(90_000);
   const login = await page.request.post('/api/auth/login', { data: { email: 'user1@travel.test', password } });
   expect(login.ok()).toBeTruthy();
   const created = await page.request.post('/api/itineraries', { data: { title: 'Cache refresh e2e', countries: ['EG'], startDate: '2030-07-10' } });
+  expect(created.ok()).toBeTruthy();
   const itinerary = await created.json() as { _id: string };
-  await page.request.patch(`/api/itineraries/${itinerary._id}`, { data: { visibility: 'PUBLIC' } });
+  const itineraryApiPath = `/api/itineraries/${itinerary._id}`;
+  expect((await page.request.patch(itineraryApiPath, { data: { visibility: 'PUBLIC' } })).ok()).toBeTruthy();
 
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
   await guest.goto(`/explore/${itinerary._id}`);
   await expect(guest.getByRole('heading', { name: 'Cache refresh e2e' })).toBeVisible();
 
-  await page.goto(`/itineraries/${itinerary._id}/edit`);
-  await page.getByLabel('Sharing').last().selectOption('PRIVATE');
-  const update = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().includes(`/api/itineraries/${itinerary._id}`));
-  await page.getByRole('button', { name: 'Save trip details' }).click();
+  const editorPath = `/itineraries/${itinerary._id}/edit`;
+  // Fail only the Next.js refresh action, not the real itinerary writes or guest reads.
+  await page.route((url) => url.pathname === editorPath, async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST' && request.headers()['next-action']) await route.abort();
+    else await route.continue();
+  });
+  await page.goto(editorPath);
+  const save = page.getByRole('button', { name: 'Save trip details' }).filter({ visible: true });
+  await expect(save).toBeEnabled();
+  const sharing = save.locator('xpath=ancestor::form').getByLabel('Sharing', { exact: true });
+  await sharing.selectOption('PRIVATE');
+  const update = page.waitForResponse((response) => response.request().method() === 'PATCH' && new URL(response.url()).pathname === itineraryApiPath);
+  await save.click();
   const updateResponse = await update;
   expect(updateResponse.ok()).toBeTruthy();
-  await expect(page.getByLabel('Sharing')).toHaveValue('PRIVATE');
+  expect(updateResponse.request().postDataJSON()).toMatchObject({ visibility: 'PRIVATE' });
+  await expect(sharing).toHaveValue('PRIVATE');
+  await expect(page.getByRole('status').filter({ hasText: 'Itinerary saved, but the public author page could not be refreshed.' })).toBeVisible();
   const guestApi = await guest.request.get(`/api/itineraries/public/${itinerary._id}`);
   expect(guestApi.status()).toBe(404);
 
   await guest.reload();
   await expect(guest.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await guestContext.close();
+
+  await page.getByRole('button', { name: 'Delete itinerary', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete itinerary', exact: true }).click();
+  await expect(page).toHaveURL(/\/itineraries$/);
+  await expect(page.getByRole('status').filter({ hasText: 'Itinerary deleted, but the public author page could not be refreshed.' })).toBeVisible();
+  expect((await page.request.get(itineraryApiPath)).status()).toBe(404);
 });

@@ -60,3 +60,25 @@ Check the Milestone 2 plan for Member 2 and follow the project description's bra
 How the output was used:
 Codex compared the assignment with develop, updated the cookie path for private server-rendered pages, handled older cookies, and updated the contract and tests.
 ================================================
+
+================================================
+Date: 2026-12-08
+Student: Ziad Abdou
+Tool: OpenAI Codex
+Related Requirement: ACC-10, ACC-13, ACC-15, ACC-19
+Prompt:
+Check the airline choices in the moderator form and /admin/providers when Mohamed Sayed's GET /api/airlines lands, update the AI log, and give accounts.md a final check.
+How the output was used:
+Codex reviewed accounts.md against the account controllers and frontend login flow, correcting cookie scope, cleanup and return URLs. After GitHub access was restored, Codex confirmed that PR #105 added GET /api/airlines to develop. It removed the manual ID lookup from both admin pages and updated requirement traceability. Frontend lint, typecheck, production build and all 254 frontend unit tests passed. All three accounts browser scenarios passed against the seeded in-memory backend. A separate phone-width Chrome check loaded the second page of airlines, created an airline moderator, verified its returned assignment, and deactivated and reactivated the same airline through /admin/providers.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ziad Abdou
+Tool: OpenAI Codex
+Related Requirement: ACC-09, ACC-13
+Prompt:
+Fix clearing a saved profile phone number (follow-up from #73) and add the optional airline-moderator case to accounts-admin.spec.ts.
+How the output was used:
+The form sends null when the phone field is cleared. The API removes the stored phone in the same update as the other profile fields. Requests that omit phone keep its value. The profile browser test saves a number, clears it and checks both results after reload. The admin browser tests verify the exact hotel or airline assignment and the mandatory first-login password change. All 26 accounts API tests, four accounts browser tests and 258 frontend unit tests passed. Frontend lint, typecheck and the production build passed. Browser tests used installed Chrome and the team's seeded in-memory backend.
+================================================

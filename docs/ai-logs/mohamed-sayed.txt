@@ -204,3 +204,13 @@ Short version, not word for word. Finish PR 5: run the Playwright tests, find ou
 How the output was used:
 I ran every command myself and pasted the results back. The chat first guessed that the pagination helper was the cause, and that guess was wrong. A temporary debug line in the compiled backend (not committed) showed 1260 flights in total, 0 matching the airline id as a string and 540 matching it as an ObjectId. The cause was GET /api/airlines/:id/flights in backend/src/flights/airline-flights.service.ts comparing the airline id as a string, while the seed and the API store it as an ObjectId. The test helper makeFlight in backend/test/e2e/airlines-lists.e2e-spec.ts, which the chat wrote for PR 1, also stored a string, so PR 1's own tests passed and hid the bug. The fix uses new Types.ObjectId(airlineId) in the service and in the test helper. I ran PR 1's tests and checked the real backend (540 flights), and the fix was merged in PR #105. The chat also gave the steps to merge develop into my branch and keep both sides of the conflicts in assumptions.md, rendering.md and traceability.md (no teammate text was dropped, no duplicate A numbers), to fix two test selectors, and to install Playwright's Chromium for the team runner. After that the 3 tests, lint, build and npm test passed.
 ================================================
+================================================
+Date: 2026-12-10
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-17, GEN-06
+Prompt:
+Short version, not word for word. Fix the two code items from the review: the /flights/[id] title shows city ids, and some helpers were copied into components/airline/ instead of imported.
+How the output was used:
+I pasted the details page, types.ts and the helper files. The flight response only has cityId and no city name, so the chat did not invent a city lookup; the title now uses the airport codes, like the page metadata. cabinLabel, describeRefundTiers, CABIN_CLASSES and CabinClassName were duplicated in airline-utils.ts and flight-form-utils.ts, so I removed the copies and they re-export the ones in flights/flight-utils.ts, so no other import changed. This is PR #NUMBER. I ran lint, npm test and build on that branch and they passed. No other AI tool was used.
+================================================

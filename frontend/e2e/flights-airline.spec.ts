@@ -70,7 +70,7 @@ test('an airline moderator creates a flight, adds and edits a cabin, finds it in
 
   // FLT-30: the flight is in the list as Scheduled, with the link to Member 4's bookings page.
   await page.goto(`/airline/flights?status=scheduled&search=${flightNumber}`);
-  await expect(page.getByText(flightNumber, { exact: true })).toBeVisible();
+  await expect(page.getByText(flightNumber, { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Bookings' })).toHaveAttribute('href', `/airline/flights/${flightId}/bookings`);
 
   // FLT-06, GEN-03: cancelling asks first; "Go back" keeps the flight, the confirmation cancels it.
@@ -84,7 +84,7 @@ test('an airline moderator creates a flight, adds and edits a cabin, finds it in
   await expect(page.getByRole('button', { name: 'Save cabin' })).toHaveCount(0);
 
   await page.goto(`/airline/flights?status=cancelled&search=${flightNumber}`);
-  await expect(page.getByText(flightNumber, { exact: true })).toBeVisible();
+  await expect(page.getByText(flightNumber, { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Details' })).toBeVisible();
 });
 
@@ -131,5 +131,5 @@ test('an administrator creates an airline and finds it by name', async ({ page }
 
   await page.goto(`/admin/airlines?search=${encodeURIComponent(name)}`);
   await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(`Code ${code}`)).toBeVisible();
+  await expect(page.getByText(`Code ${code}`).filter({ visible: true })).toBeVisible();
 });

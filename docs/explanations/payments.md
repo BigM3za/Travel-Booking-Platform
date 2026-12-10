@@ -40,6 +40,7 @@ More questions a TA may ask, about the frontend:
 10. **Why load Stripe.js with a script tag?** The frontend rules forbid new npm packages without the leader's OK; `@stripe/stripe-js` only loads the same script from js.stripe.com (A-602).
 11. **How does the result page know the payment worked?** It doesn't guess: it shows "confirmed" only when the booking's status from the backend is Confirmed, which only the signed webhook sets (A-601).
 12. **What happens after a decline?** The attempt is stored as Failed with Stripe's message; the page shows it and the next try uses the retry endpoint, creating attempt 2.
+13. **Why does the card form mount from an effect as well as from `<Script onReady>`?** Once Stripe.js is cached, `next/script` calls `onReady` only once per component. In dev, React Strict Mode runs the effect cleanup (which destroys the card) and then the effect again, so a second checkout without a page reload lost its card box while Pay stayed enabled. The effect now mounts the card too; `mountCard` does nothing until Stripe.js has loaded or when a card already exists, so there is never a second card.
 
 ## Verification status
 

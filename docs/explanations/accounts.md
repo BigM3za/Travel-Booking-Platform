@@ -72,7 +72,7 @@ Node **26** was installed in a temporary runtime because the machine's default N
 
 Guests opening a private page are redirected to login with the requested path and query in `returnTo`. The public login and registration pages use the shared React Hook Form and Zod helpers. Registration requires explicit consent and preserves the return URL through sign-in. Successful login updates the shared auth provider. A temporary password takes priority over a safe local return URL, followed by the role's home. API errors for lockout, suspension and deactivation appear on the form.
 
-Private pages read the session through the shared server helpers. Profile updates send only editable fields to `PATCH /api/users/me`. Travellers can confirm self-deactivation, and the backend makes the final decision if a confirmed booking is upcoming. A successful password change revokes the sessions and requires a new login.
+Private pages read the session through the shared server helpers. Profile updates send only editable fields to `PATCH /api/users/me`. Clearing the phone field sends `phone: null` to remove the saved number. A PATCH that omits `phone` keeps the existing number. Travellers can confirm self-deactivation, and the backend makes the final decision if a confirmed booking is upcoming. A successful password change revokes the sessions and requires a new login.
 
 The admin layout and pages require the administrator role. The backend repeats the check for every operation. Directory, booking and audit filters live in the URL. The booking and audit date filters include the full last UTC day. Admins confirm suspension, password reset and provider deactivation, and a successful action refreshes the displayed state.
 
@@ -82,10 +82,10 @@ See [rendering decisions](../frontend/rendering.md) for all ten pages and the sh
 
 ### Browser verification
 
-The three `frontend/e2e/accounts-*.spec.ts` scenarios exercise registration and sign-in, a profile edit and password change, and an administrator creating a hotel moderator who must replace the temporary password. Use the team's in-memory backend and Playwright harness. On a checkout awaiting the shared e2e command, start `npm run backend:memory` and `npm run dev` in separate terminals in `frontend/`. With Playwright Chromium installed, run the following in the same directory.
+The four scenarios in `frontend/e2e/accounts-*.spec.ts` cover registration and sign-in, saving and clearing a phone number across reloads, and password changes. The two admin cases verify that hotel and airline moderators receive the selected provider assignment and must replace their temporary password. With Playwright Chromium installed, run the accounts scenarios from `frontend/` against the seeded in-memory backend.
 
 ```sh
-PLAYWRIGHT_TEST_BASE_URL=http://localhost:3001 npx playwright test --config=e2e --workers=1
+npm run e2e -- accounts-
 ```
 
 ## Questions to prepare for evaluation

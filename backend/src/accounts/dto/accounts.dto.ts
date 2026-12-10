@@ -43,10 +43,16 @@ export class ProfileFieldsDto {
   @Length(1, 100)
   name: string;
 
-  @ApiProperty({ example: '+201001234567' })
+  @ApiProperty({
+    type: String,
+    example: '+201001234567',
+    nullable: true,
+    description: 'Send null to clear the saved phone number.',
+  })
+  @IsOptional()
   @IsString()
   @Matches(/^\+[1-9]\d{6,14}$/)
-  phone: string;
+  phone: string | null;
 
   @ApiProperty({ example: 'EGP', enum: SUPPORTED_CURRENCIES })
   @IsIn(SUPPORTED_CURRENCIES)

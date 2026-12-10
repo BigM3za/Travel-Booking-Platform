@@ -284,16 +284,26 @@ describe('Member 2: accounts, sessions, guards and administration', () => {
       .set('Cookie', logged.cookies)
       .send({ name: ' Ziad ', phone: '+201001234567', preferredCurrency: 'EGP' })
       .expect(200);
-    expect(response.body).toMatchObject({ name: 'Ziad', preferredCurrency: 'EGP' });
+    expect(response.body).toMatchObject({ name: 'Ziad', phone: '+201001234567', preferredCurrency: 'EGP' });
     for (const fields of [
       { name: 'Changed', phone: 'bad' },
       { name: null },
       { role: 'ADMIN' },
       { email: 'changed@example.com' },
-      { preferredCurrency: 'XYZ' },
+      { phone: null, preferredCurrency: 'XYZ' },
     ])
       await api().patch('/api/users/me').set('Cookie', logged.cookies).send(fields).expect(400);
     expect((await users().findOne({ _id: user._id }))?.name).toBe('Ziad');
+    const retained = await api()
+      .patch('/api/users/me')
+      .set('Cookie', logged.cookies)
+      .send({ name: 'Ziad A' })
+      .expect(200);
+    expect(retained.body.phone).toBe('+201001234567');
+    await api().patch('/api/users/me').set('Cookie', logged.cookies).send({ phone: null }).expect(200);
+    const cleared = await api().get('/api/users/me').set('Cookie', logged.cookies).expect(200);
+    expect(cleared.body).not.toHaveProperty('phone');
+    expect(cleared.body).toMatchObject({ name: 'Ziad A', preferredCurrency: 'EGP' });
   });
   it.each(['flight', 'hotel'])('ACC-12 blocks deactivation for an upcoming confirmed %s booking', async (type) => {
     const user = await account();

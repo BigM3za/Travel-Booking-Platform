@@ -39,10 +39,10 @@ export class AccountsService {
     private readonly notifications: NotificationsService,
   ) {}
   async updateProfile(id: string, dto: UpdateProfileDto) {
-    const updates = Object.fromEntries(Object.entries(dto).filter(([, value]) => value !== undefined));
+    const updates = Object.fromEntries(Object.entries(dto).filter(([, value]) => value != null));
     const user = await this.users.findOneAndUpdate(
       { _id: id, status: AccountStatus.ACTIVE },
-      { $set: updates },
+      { $set: updates, ...(dto.phone === null && { $unset: { phone: 1 } }) },
       { runValidators: true, returnDocument: 'after' },
     );
     if (!user) throw notFound();

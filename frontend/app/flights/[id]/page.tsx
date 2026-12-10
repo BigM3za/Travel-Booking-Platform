@@ -47,7 +47,7 @@ export default async function FlightPage({ params, searchParams }: PageProps<'/f
   return (
     <PageContainer>
       <PageHeader
-        title={`${flight.flightNumber} · ${flight.departure.airport.cityId} to ${flight.arrival.airport.cityId}`}
+        title={`${flight.flightNumber} · ${flight.departure.airport.code} to ${flight.arrival.airport.code}`}
         description={`${flight.airline.name} · ${formatMinutes(flight.durationMinutes)} · direct`}
         actions={<ButtonLink href="/flights" variant="secondary">Search flights</ButtonLink>}
       />

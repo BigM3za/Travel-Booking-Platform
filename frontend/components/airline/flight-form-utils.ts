@@ -1,9 +1,8 @@
 // Owner: Member 3. FLT-03, FLT-04, FLT-05, FLT-06: types and pure helpers of the flight forms (no React, no Next.js),
 // so they are unit-tested in tests/unit/airline-flight-forms.test.ts.
-import { cabinLabel } from './airline-utils';
+import { CABIN_CLASSES, cabinLabel, type CabinClassName } from '../flights/flight-utils';
 
-export const CABIN_CLASSES = ['ECONOMY', 'PREMIUM_ECONOMY', 'BUSINESS', 'FIRST'] as const;
-export type CabinClassName = (typeof CABIN_CLASSES)[number];
+export { CABIN_CLASSES, type CabinClassName };
 
 /** One cabin of GET /api/flights/:id (FLT-17). `seatsRemaining` = total - booked - held. */
 export interface EditableCabin {

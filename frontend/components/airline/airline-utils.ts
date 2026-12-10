@@ -3,29 +3,10 @@
 import { pageHref, type SearchParams } from '../../lib/api/pagination';
 import type { Paginated } from '../../lib/api/types';
 import type { BadgeTone } from '../ui/badge';
+import { cabinLabel } from '../flights/flight-utils';
 
-/** PREMIUM_ECONOMY -> "Premium economy". */
-export function cabinLabel(value: string): string {
-  const text = value.replaceAll('_', ' ').toLowerCase();
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/** FLT-09: the airline's refund tiers as sentences, most generous first (the highest threshold that applies wins). */
-export function describeRefundTiers(tiers: { daysBefore: number; refundPercent: number }[]): string[] {
-  if (tiers.length === 0) return ['No refund if you cancel.'];
-  const lines = [...tiers]
-    .sort((a, b) => b.daysBefore - a.daysBefore)
-    .map(({ daysBefore, refundPercent }) => {
-      const when =
-        daysBefore === 0
-          ? 'Up to departure'
-          : `${daysBefore} ${daysBefore === 1 ? 'day' : 'days'} or more before departure`;
-      return `${when}: ${refundPercent}% refund`;
-    });
-  const lowest = Math.min(...tiers.map((t) => t.daysBefore));
-  if (lowest > 0) lines.push(`Less than ${lowest} ${lowest === 1 ? 'day' : 'days'} before departure: no refund`);
-  return lines;
-}
+// Shared with the public flight pages (one copy, in flights/flight-utils.ts).
+export { cabinLabel, describeRefundTiers } from '../flights/flight-utils';
 
 /** GET /api/airlines/:id (backend AirlineDto, ids as `id`). */
 export interface AirlineProfile {

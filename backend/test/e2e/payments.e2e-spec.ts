@@ -113,7 +113,7 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
     const primary = await t.http.post('/api/payments').set(...asUser(user)).send({ bookingType: 'HOTEL', bookingId, paymentMethodId: 'pm_card_visa' }).expect(201);
     await sendWebhook(paymentSucceededEvent('evt_member6_primary', primary.body.stripePaymentIntentId, bookingId, 10000), signatureFor(paymentSucceededEvent('evt_member6_primary', primary.body.stripePaymentIntentId, bookingId, 10000))).expect(200);
 
-    const duplicateIntent = await payments.create({ bookingType: BookingType.HOTEL, bookingId: new Types.ObjectId(bookingId), userId: new Types.ObjectId(user.id), amount: 100, currency: 'USD', stripePaymentIntentId: 'pi_member6_duplicate_charge', status: PaymentStatus.PENDING, activeAttempt: false, attempt: 2 });
+    const duplicateIntent = await payments.create({ bookingType: BookingType.HOTEL, bookingId: new Types.ObjectId(bookingId), userId: new Types.ObjectId(user.id), amount: 100, currency: 'EGP', stripePaymentIntentId: 'pi_member6_duplicate_charge', status: PaymentStatus.PENDING, activeAttempt: false, attempt: 2 });
     stripeFetch.mockResolvedValueOnce(stripeResponse({ id: 're_member6_duplicate_charge', status: 'succeeded' }));
     const duplicateEvent = paymentSucceededEvent('evt_member6_duplicate_charge', 'pi_member6_duplicate_charge', bookingId, 10000);
 
@@ -155,7 +155,7 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
         cancellationTiers: [{ daysBefore: 0, refundPercent: 100 }, { daysBefore: 3, refundPercent: 25 }],
       });
       await bookings.updateOne({ _id: tierBooking }, { $set: { status: BookingStatus.CONFIRMED } });
-      await payments.create({ bookingType: BookingType.HOTEL, bookingId: new Types.ObjectId(tierBooking), userId: new Types.ObjectId(user.id), amount: 100, currency: 'USD', stripePaymentIntentId: `pi_tier_${timezone.replace('/', '_')}`, status: PaymentStatus.SUCCEEDED, activeAttempt: false, attempt: 1 });
+      await payments.create({ bookingType: BookingType.HOTEL, bookingId: new Types.ObjectId(tierBooking), userId: new Types.ObjectId(user.id), amount: 100, currency: 'EGP', stripePaymentIntentId: `pi_tier_${timezone.replace('/', '_')}`, status: PaymentStatus.SUCCEEDED, activeAttempt: false, attempt: 1 });
       stripeFetch.mockResolvedValueOnce(stripeResponse({ id: `re_tier_${timezone.replace('/', '_')}`, status: 'succeeded' }));
       const { cancellation: cancelled } = await previewAndConfirmHotelCancellation(tierBooking);
       expect(cancelled.body.cancellation).toMatchObject({ daysBefore: 3, refundPercent: 25 });
@@ -169,7 +169,7 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
 
     const { preview, cancellation } = await previewAndConfirmHotelCancellation(bookingId);
 
-    expect(preview.body).toMatchObject({ status: BookingStatus.CONFIRMED, confirmationRequired: true, currency: 'USD', cancellation: { refundPercent: 0, refundAmount: 0 } });
+    expect(preview.body).toMatchObject({ status: BookingStatus.CONFIRMED, confirmationRequired: true, currency: 'EGP', cancellation: { refundPercent: 0, refundAmount: 0 } });
     expect(cancellation.body).toMatchObject({ status: BookingStatus.CANCELLED, confirmationRequired: false, cancellation: { refundPercent: 0, refundAmount: 0 } });
     expect(await refunds.countDocuments({ bookingId: new Types.ObjectId(bookingId) })).toBe(0);
     expect(await bookings.findById(bookingId).lean()).toMatchObject({ status: BookingStatus.CANCELLED });
@@ -212,17 +212,17 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
     expect(await flightBookings.findById(bookingId).lean()).toMatchObject({ policyAcceptance: { policySnapshot: policies.body.policies } });
   });
 
-  it('charges a flight at its server-priced USD total and rejects a non-USD flight', async () => {
+  it('charges a flight at its server-priced EGP total and rejects a non-EGP flight', async () => {
     const bookingId = await createFlightBooking();
-    stripeFetch.mockResolvedValueOnce(stripeResponse({ id: 'pi_member6_flight_usd', status: 'requires_action', client_secret: 'pi_flight_secret' }));
+    stripeFetch.mockResolvedValueOnce(stripeResponse({ id: 'pi_member6_flight_egp', status: 'requires_action', client_secret: 'pi_flight_secret' }));
     const payment = await t.http.post('/api/payments').set(...asUser(user)).send({ bookingType: 'FLIGHT', bookingId, paymentMethodId: 'pm_card_visa' }).expect(201);
-    expect(payment.body).toMatchObject({ amount: 125, currency: 'USD', status: PaymentStatus.PENDING });
+    expect(payment.body).toMatchObject({ amount: 125, currency: 'EGP', status: PaymentStatus.PENDING });
     const [, stripeOptions] = stripeFetch.mock.calls[0] as [string, RequestInit];
     expect(String(stripeOptions.body)).toContain('amount=12500');
-    expect(String(stripeOptions.body)).toContain('currency=usd');
+    expect(String(stripeOptions.body)).toContain('currency=egp');
 
-    const nonUsdBookingId = await createFlightBooking({ currency: 'EUR' });
-    const rejected = await t.http.post('/api/payments').set(...asUser(user)).send({ bookingType: 'FLIGHT', bookingId: nonUsdBookingId, paymentMethodId: 'pm_card_visa' }).expect(400);
+    const nonPlatformBookingId = await createFlightBooking({ currency: 'EUR' });
+    const rejected = await t.http.post('/api/payments').set(...asUser(user)).send({ bookingType: 'FLIGHT', bookingId: nonPlatformBookingId, paymentMethodId: 'pm_card_visa' }).expect(400);
     expect(rejected.body.code).toBe('INVALID_PAYMENT_AMOUNT');
     expect(stripeFetch).toHaveBeenCalledTimes(1);
   });
@@ -234,7 +234,7 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
       userId: new Types.ObjectId(user.id), status: BookingStatus.PENDING_PAYMENT, tripType: TripType.ONE_WAY,
       segments: [{ direction: SegmentDirection.OUTBOUND, flightId: new Types.ObjectId(), cabinId: new Types.ObjectId(), cabinClass: CabinClass.ECONOMY, airlineId: new Types.ObjectId(), flightNumber: 'TST100', departureAirport: 'CAI', arrivalAirport: 'FRA', departureAt: new Date('2030-01-01T10:00:00Z'), arrivalAt: new Date('2030-01-01T14:00:00Z'), unitFare: 100, freeBags: 1, maxBagKg: 23 }],
       passengerCounts: { adults: 1, children: 0, infants: 0 }, seatCount: 1, passengers: [],
-      pricing: { fareTotal: 100, baggageTotal: 0, total: 100, currency: 'USD' }, policySnapshot: { cancellationTiers: [] },
+      pricing: { fareTotal: 100, baggageTotal: 0, total: 100, currency: 'EGP' }, policySnapshot: { cancellationTiers: [] },
       policyAcceptance: { acceptedAt: new Date(), policySnapshot: { cancellationTiers: [] } }, expiresAt: new Date(Date.now() + 600_000),
       firstDepartureAt: new Date('2030-01-01T10:00:00Z'), lastArrivalAt: new Date('2030-01-01T14:00:00Z'),
     });
@@ -248,7 +248,7 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
   it('marks a Stripe-cancelled expired intent handled so the expiry job does not retry forever', async () => {
     const bookingId = await createBooking();
     await bookings.updateOne({ _id: bookingId }, { $set: { status: BookingStatus.EXPIRED } });
-    const payment = await payments.create({ bookingType: BookingType.HOTEL, bookingId: new Types.ObjectId(bookingId), userId: new Types.ObjectId(user.id), amount: 100, currency: 'USD', stripePaymentIntentId: 'pi_member6_already_canceled', status: PaymentStatus.PENDING, activeAttempt: true, attempt: 1 });
+    const payment = await payments.create({ bookingType: BookingType.HOTEL, bookingId: new Types.ObjectId(bookingId), userId: new Types.ObjectId(user.id), amount: 100, currency: 'EGP', stripePaymentIntentId: 'pi_member6_already_canceled', status: PaymentStatus.PENDING, activeAttempt: true, attempt: 1 });
     stripeFetch
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'payment_intent_unexpected_state' } }), { status: 400 }))
       .mockResolvedValueOnce(stripeResponse({ id: payment.stripePaymentIntentId, status: 'canceled' }));
@@ -263,7 +263,7 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
   it('records a full refund when an expired Stripe intent already succeeded before cancellation', async () => {
     const bookingId = await createBooking();
     await bookings.updateOne({ _id: bookingId }, { $set: { status: BookingStatus.EXPIRED } });
-    const payment = await payments.create({ bookingType: BookingType.HOTEL, bookingId: new Types.ObjectId(bookingId), userId: new Types.ObjectId(user.id), amount: 100, currency: 'USD', stripePaymentIntentId: 'pi_member6_expired_succeeded', status: PaymentStatus.PENDING, activeAttempt: true, attempt: 1 });
+    const payment = await payments.create({ bookingType: BookingType.HOTEL, bookingId: new Types.ObjectId(bookingId), userId: new Types.ObjectId(user.id), amount: 100, currency: 'EGP', stripePaymentIntentId: 'pi_member6_expired_succeeded', status: PaymentStatus.PENDING, activeAttempt: true, attempt: 1 });
     stripeFetch
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'payment_intent_unexpected_state' } }), { status: 400 }))
       .mockResolvedValueOnce(stripeResponse({ id: payment.stripePaymentIntentId, status: 'succeeded' }))
@@ -282,10 +282,10 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
       _id: bookingId, userId: new Types.ObjectId(user.id), status: BookingStatus.CANCELLED, tripType: TripType.ONE_WAY,
       segments: [{ direction: SegmentDirection.OUTBOUND, flightId: new Types.ObjectId(), cabinId: new Types.ObjectId(), cabinClass: CabinClass.ECONOMY, airlineId: new Types.ObjectId(), flightNumber: 'TST200', departureAirport: 'CAI', arrivalAirport: 'FRA', departureAt: new Date('2030-01-01T10:00:00Z'), arrivalAt: new Date('2030-01-01T14:00:00Z'), unitFare: 100, freeBags: 1, maxBagKg: 23 }],
       passengerCounts: { adults: 1, children: 0, infants: 0 }, seatCount: 1, passengers: [],
-      pricing: { fareTotal: 100, baggageTotal: 0, total: 100, currency: 'USD' }, policySnapshot: { cancellationTiers: [] },
+      pricing: { fareTotal: 100, baggageTotal: 0, total: 100, currency: 'EGP' }, policySnapshot: { cancellationTiers: [] },
       expiresAt: new Date(Date.now() - 600_000), firstDepartureAt: new Date('2030-01-01T10:00:00Z'), lastArrivalAt: new Date('2030-01-01T14:00:00Z'),
     });
-    const [payment] = await payments.create([{ bookingType: BookingType.FLIGHT, bookingId, userId: new Types.ObjectId(user.id), amount: 100, currency: 'USD', stripePaymentIntentId: 'pi_member6_flight_cancel', status: PaymentStatus.SUCCEEDED, activeAttempt: false, attempt: 1 }]);
+    const [payment] = await payments.create([{ bookingType: BookingType.FLIGHT, bookingId, userId: new Types.ObjectId(user.id), amount: 100, currency: 'EGP', stripePaymentIntentId: 'pi_member6_flight_cancel', status: PaymentStatus.SUCCEEDED, activeAttempt: false, attempt: 1 }]);
     const service = t.app.get(PaymentsService);
     const session = await flightBookings.db.startSession();
     let refundId: string | undefined;
@@ -329,23 +329,23 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
     expect(stored?.policyAcceptance?.policySnapshot).toMatchObject({ checkInTime: '14:00', checkOutTime: '12:00' });
   });
 
-  it('creates a server-priced USD PaymentIntent and stores only its id and status', async () => {
+  it('creates a server-priced EGP PaymentIntent and stores only its id and status', async () => {
     const bookingId = await createBooking();
     await acceptPolicies(bookingId);
     stripeFetch.mockResolvedValue(stripeResponse({ id: 'pi_member6_create', status: 'requires_action', client_secret: 'pi_client_secret' }));
 
     const response = await t.http.post('/api/payments').set(...asUser(user)).send({ bookingType: 'HOTEL', bookingId, paymentMethodId: 'pm_card_visa' }).expect(201);
 
-    expect(response.body).toMatchObject({ stripePaymentIntentId: 'pi_member6_create', status: PaymentStatus.PENDING, amount: 100, currency: 'USD', attempt: 1, clientSecret: 'pi_client_secret' });
+    expect(response.body).toMatchObject({ stripePaymentIntentId: 'pi_member6_create', status: PaymentStatus.PENDING, amount: 100, currency: 'EGP', attempt: 1, clientSecret: 'pi_client_secret' });
     const [url, options] = stripeFetch.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://api.stripe.com/v1/payment_intents');
     expect(String(options.body)).toContain('amount=10000');
-    expect(String(options.body)).toContain('currency=usd');
+    expect(String(options.body)).toContain('currency=egp');
     expect(String(options.body)).toContain('automatic_payment_methods%5Benabled%5D=true');
     expect(String(options.body)).toContain('automatic_payment_methods%5Ballow_redirects%5D=never');
     expect(String(options.body)).toContain(encodeURIComponent(`metadata[booking_id]`));
     const stored = await payments.findById(response.body.id).lean();
-    expect(stored).toMatchObject({ amount: 100, currency: 'USD', status: PaymentStatus.PENDING, stripePaymentIntentId: 'pi_member6_create' });
+    expect(stored).toMatchObject({ amount: 100, currency: 'EGP', status: PaymentStatus.PENDING, stripePaymentIntentId: 'pi_member6_create' });
     expect(stored).not.toHaveProperty('paymentMethodId');
     await t.http.get(`/api/payments/${response.body.id}`).set(...asUser(otherUser)).expect(404);
   });
@@ -409,7 +409,7 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
 
     expect(await bookings.findById(bookingId).lean()).toMatchObject({ status: BookingStatus.EXPIRED });
     expect(await roomNights.countDocuments({ bookingId: new Types.ObjectId(bookingId) })).toBe(0);
-    expect(await refunds.findOne({ paymentId: new Types.ObjectId(created.body.id) }).lean()).toMatchObject({ status: RefundStatus.REFUNDED, amount: 100, currency: 'USD', refundPercent: 100 });
+    expect(await refunds.findOne({ paymentId: new Types.ObjectId(created.body.id) }).lean()).toMatchObject({ status: RefundStatus.REFUNDED, amount: 100, currency: 'EGP', refundPercent: 100 });
     expect(await notifications.countDocuments({ type: NotificationType.BOOKING_CONFIRMED })).toBe(0);
     expect(await notifications.countDocuments({ userId: new Types.ObjectId(user.id), type: NotificationType.REFUND_CREATED, title: 'Late payment refund' })).toBe(1);
   });
@@ -445,7 +445,7 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
     expect(preview.body).toMatchObject({ status: BookingStatus.CONFIRMED, confirmationRequired: true, cancellation: { refundPercent: 100, refundAmount: 100 } });
     expect(cancelled.body).toMatchObject({ status: BookingStatus.CANCELLED, cancellation: { refundPercent: 100, refundAmount: 100 } });
     const refundId = cancelled.body.cancellation.refundId;
-    expect(await refunds.findById(refundId).lean()).toMatchObject({ status: RefundStatus.REFUNDED, amount: 100, currency: 'USD' });
+    expect(await refunds.findById(refundId).lean()).toMatchObject({ status: RefundStatus.REFUNDED, amount: 100, currency: 'EGP' });
     await t.http.get(`/api/refunds/${refundId}`).set(...asUser(user)).expect(200);
     expect(await roomNights.countDocuments({ bookingId: new Types.ObjectId(bookingId), kind: RoomNightKind.BOOKED })).toBe(0);
     expect(await notifications.countDocuments({ userId: new Types.ObjectId(user.id), type: NotificationType.BOOKING_CANCELLED })).toBe(1);
@@ -456,8 +456,8 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
 
   it('marks rejected Stripe refunds FAILED and notifies the owner', async () => {
     const bookingId = new Types.ObjectId();
-    const [payment] = await payments.create([{ bookingType: BookingType.HOTEL, bookingId, userId: new Types.ObjectId(user.id), amount: 100, currency: 'USD', stripePaymentIntentId: 'pi_member6_refund_failed', status: PaymentStatus.SUCCEEDED, activeAttempt: false, attempt: 1 }]);
-    const [refund] = await refunds.create([{ paymentId: payment._id, bookingType: BookingType.HOTEL, bookingId, userId: new Types.ObjectId(user.id), amount: 100, currency: 'USD', refundPercent: 100, cancelledBy: CancelledBy.USER, status: RefundStatus.PENDING }]);
+    const [payment] = await payments.create([{ bookingType: BookingType.HOTEL, bookingId, userId: new Types.ObjectId(user.id), amount: 100, currency: 'EGP', stripePaymentIntentId: 'pi_member6_refund_failed', status: PaymentStatus.SUCCEEDED, activeAttempt: false, attempt: 1 }]);
+    const [refund] = await refunds.create([{ paymentId: payment._id, bookingType: BookingType.HOTEL, bookingId, userId: new Types.ObjectId(user.id), amount: 100, currency: 'EGP', refundPercent: 100, cancelledBy: CancelledBy.USER, status: RefundStatus.PENDING }]);
     stripeFetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: 'Charge is no longer refundable.' } }), { status: 400 }));
 
     await t.app.get(PaymentsService).processCancellationRefund(refund._id.toString());
@@ -524,7 +524,7 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
       segments: [{ direction: SegmentDirection.OUTBOUND, flightId: new Types.ObjectId(), cabinId: new Types.ObjectId(), cabinClass: CabinClass.ECONOMY, airlineId: new Types.ObjectId(), flightNumber: 'TST300', departureAirport: 'CAI', arrivalAirport: 'FRA', departureAt: new Date('2030-01-01T10:00:00Z'), arrivalAt: new Date('2030-01-01T14:00:00Z'), unitFare: 100, freeBags: 1, maxBagKg: 23 }],
       passengerCounts: { adults: 1, children: 0, infants: 0 }, seatCount: 1,
       passengers: [{ type: PassengerType.ADULT, fullName: 'Test Passenger', dateOfBirth: new Date('1998-04-15T00:00:00Z'), documentNumber: 'P1234567', extraBags: [] }],
-      pricing: { fareTotal: 100, baggageTotal: 25, total: 125, currency: options.currency ?? 'USD' },
+      pricing: { fareTotal: 100, baggageTotal: 25, total: 125, currency: options.currency ?? 'EGP' },
       policySnapshot,
       ...(options.accepted === false ? {} : { policyAcceptance: { acceptedAt: new Date(), policySnapshot } }),
       expiresAt: new Date(Date.now() + 600_000),
@@ -538,7 +538,7 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
   }
 
   function paymentSucceededEvent(id: string, intentId: string, bookingId: string, amount: number) {
-    return { id, type: 'payment_intent.succeeded', data: { object: { id: intentId, status: 'succeeded', amount_received: amount, currency: 'usd', metadata: { booking_type: 'HOTEL', booking_id: bookingId } } } };
+    return { id, type: 'payment_intent.succeeded', data: { object: { id: intentId, status: 'succeeded', amount_received: amount, currency: 'egp', metadata: { booking_type: 'HOTEL', booking_id: bookingId } } } };
   }
 
   function signatureFor(event: object): string {

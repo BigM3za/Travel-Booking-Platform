@@ -8,6 +8,7 @@
 // Round trip, step 1: the outbound list; "Select" adds ?outboundId=&outboundCabin= to the URL.
 // Round trip, step 2 (selectedOutbound given): the picked outbound flight on top and the return list below;
 // "Book round trip" opens Member 4's booking page with both flights.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -267,7 +268,7 @@ function SelectedOutboundCard({ flight, changeHref }: { flight: SelectedOutbound
         <LocalTime value={flight.arrival.at} timeZone={flight.arrival.airport.timezone} />
       </div>
       <p className="mt-3 text-sm text-muted">
-        <Money amount={flight.pricePerSeat} currency="USD" /> per seat ·{' '}
+        <Money amount={flight.pricePerSeat} currency={PLATFORM_CURRENCY} /> per seat ·{' '}
         <Link href={changeHref} className="underline">
           Change outbound flight
         </Link>

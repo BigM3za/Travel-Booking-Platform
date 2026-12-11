@@ -57,7 +57,7 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     const { hotel, roomA, roomB } = await createHotelWithRooms();
     const response = await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(holdBody(hotel, [roomA, roomB])).expect(201);
 
-    expect(response.body).toMatchObject({ status: BookingStatus.PENDING_PAYMENT, nights: 2, total: 200, currency: 'USD', rooms: [{ pricePerNight: 50 }, { pricePerNight: 50 }] });
+    expect(response.body).toMatchObject({ status: BookingStatus.PENDING_PAYMENT, nights: 2, total: 200, currency: 'EGP', rooms: [{ pricePerNight: 50 }, { pricePerNight: 50 }] });
     expect(new Date(response.body.expiresAt).getTime()).toBeGreaterThan(Date.now());
     const bookingId = response.body._id ?? response.body.id;
     const stored = await bookings.findById(bookingId).lean();
@@ -248,7 +248,7 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     const [refund] = await refunds.create([{ paymentId: paid._id, bookingType: BookingType.HOTEL, bookingId: booking, userId: owner, amount: 50, refundPercent: 50, cancelledBy: CancelledBy.USER, status: RefundStatus.FAILED, failureMessage: 'Card expired', stripeRefundId: 're_secret' }]);
 
     const after = await t.http.get(`/api/hotel-bookings/${bookingId}`).set(...asUser(alice)).expect(200);
-    expect(after.body.payment).toEqual({ id: String(paid._id), status: PaymentStatus.SUCCEEDED, amount: 100, currency: 'USD', succeededAt: expect.any(String) });
+    expect(after.body.payment).toEqual({ id: String(paid._id), status: PaymentStatus.SUCCEEDED, amount: 100, currency: 'EGP', succeededAt: expect.any(String) });
     expect(after.body.refund).toEqual({ id: String(refund._id), status: RefundStatus.FAILED, amount: 50, refundPercent: 50, failureMessage: 'Card expired' });
     expect(JSON.stringify(after.body)).not.toMatch(/pi_|re_secret/);
     await t.http.get(`/api/hotel-bookings/${bookingId}`).set(...asUser(bob)).expect(404);

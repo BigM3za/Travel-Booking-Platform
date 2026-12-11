@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Alert } from '@/components/ui/alert';
@@ -95,7 +96,7 @@ export default async function FlightBookingPage({
           <Card>
             <CardTitle>Fare estimate</CardTitle>
             <p className="mt-3 text-sm text-muted">Per traveller, before passenger details and optional bags.</p>
-            <p className="mt-2 text-xl font-semibold"><Money amount={total} currency="USD" /></p>
+            <p className="mt-2 text-xl font-semibold"><Money amount={total} currency={PLATFORM_CURRENCY} /></p>
             {returnFlight && <p className="mt-1 text-sm text-muted">Outbound and return fares combined.</p>}
           </Card>
         </div>
@@ -210,7 +211,7 @@ function FlightCard({ flight, cabinClass, cabin, leg }: { flight: FlightDetails;
       {cabin && (
         <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-border pt-4 text-sm">
           <span>{cabin.seatsRemaining} seats left in this cabin</span>
-          <span>Fare <Money amount={cabin.price} currency="USD" /></span>
+          <span>Fare <Money amount={cabin.price} currency={PLATFORM_CURRENCY} /></span>
         </div>
       )}
     </Card>

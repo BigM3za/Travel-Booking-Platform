@@ -1,6 +1,7 @@
 // Owner: Member 3. FLT-08, FLT-09: the airline's baggage and cancellation policies. SSR + client: the server reads the saved
 // policies with the moderator's cookies on every request (never cached); the two editors run in the browser, replace the
 // policy through the API and refresh the page. The airline is the moderator's ONE airline, never taken from the URL.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import type { Metadata } from 'next';
 import { BaggagePolicyForm } from '@/components/airline/baggage-policy-form';
 import { CancellationPolicyForm } from '@/components/airline/cancellation-policy-form';
@@ -46,7 +47,7 @@ export default async function AirlinePoliciesPage() {
           <p className="text-sm text-muted">
             {baggagePolicy ? (
               <>
-                Now: <Money amount={baggagePolicy.extraBagPrice} currency="USD" /> per extra bag, up to {baggagePolicy.maxExtraBags} per
+                Now: <Money amount={baggagePolicy.extraBagPrice} currency={PLATFORM_CURRENCY} /> per extra bag, up to {baggagePolicy.maxExtraBags} per
                 passenger.
               </>
             ) : (

@@ -15,7 +15,7 @@ export const airlineProfileSchema = z.object({
     .pipe(z.string().regex(/^[A-Z0-9]{2,3}$/, 'Use 2-3 letters or digits, e.g. MS')),
 });
 
-/** FLT-08: USD per extra bag (more than 0, at most 2 decimals) and the most extra bags per passenger. */
+/** FLT-08: price per extra bag in the platform currency EGP (more than 0, at most 2 decimals) and the most extra bags per passenger. */
 export const baggagePolicySchema = z.object({
   extraBagPrice: z
     .string()

@@ -45,7 +45,7 @@ if (!updated) throw new ConflictException('Booking is no longer pending payment'
 3. **Pay:** `POST /api/payments { bookingType, bookingId, paymentMethodId: "pm_card_visa" }`.
    - Refused if the booking isn't PENDING_PAYMENT, the hold has expired, or the policies aren't accepted.
    - The server takes the amount from `adapter.getPayableAmount()`, never from the client.
-   - It creates and confirms a PaymentIntent in USD.
+   - It creates and confirms a PaymentIntent in the platform currency, EGP (PAY-04, A-67).
    - `pm_card_chargeDeclined` demonstrates the failure path.
 4. **Webhook:** `POST /api/payments/webhook`. The signature is verified on the raw body, and duplicates are skipped through `webhook_events`.
    - On success: `adapter.markPaid`.
@@ -65,7 +65,7 @@ export interface BookingPaymentAdapter {
   /** Throws 404 if the booking doesn't exist or isn't the user's (ACC-11). */
   getForUser(bookingId: string, userId: string): Promise<{ status: BookingStatus; expiresAt: Date; policyAccepted: boolean }>;
 
-  /** Server-side amount in USD (PAY-04); never from the client. */
+  /** Server-side amount in EGP (PAY-04, A-67); never from the client. */
   getPayableAmount(bookingId: string): Promise<number>;
 
   /** PAY-02. Flights: cancellation tiers and baggage policy. Hotels: cancellation tiers and check-in/out times. */

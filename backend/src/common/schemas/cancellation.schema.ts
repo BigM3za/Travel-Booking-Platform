@@ -20,7 +20,7 @@ export class Cancellation {
   @Prop({ type: Number, required: true, min: 0, max: 100 })
   refundPercent: number;
 
-  /** USD, rounded to cents (A-42). */
+  /** EGP, rounded to 2 decimals (A-42). */
   @Prop({ type: Number, required: true, min: 0 })
   refundAmount: number;
 

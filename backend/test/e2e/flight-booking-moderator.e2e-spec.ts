@@ -176,7 +176,7 @@ function booking(status: BookingStatus, reference: string, fullName: string) {
         extraBags: [],
       },
     ],
-    pricing: { fareTotal: 200, baggageTotal: 0, total: 200, currency: 'USD' },
+    pricing: { fareTotal: 200, baggageTotal: 0, total: 200, currency: 'EGP' },
     policySnapshot: { cancellationTiers: [], baggagePolicy: { extraBagPrice: 0, maxExtraBags: 0 } },
     expiresAt: new Date('2030-01-01T00:00:00.000Z'),
     reference,

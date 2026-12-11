@@ -20,8 +20,8 @@ import { RoomNight } from '../hotels/schemas/room-night.schema';
 import { Hotel } from '../hotels/schemas/hotel.schema';
 import { Airline } from '../flights/schemas/airline.schema';
 import { City } from '../reference-data/schemas/city.schema';
-import { toMinorUnits } from '../common/money';
-import { roundMoney } from '../common/money';
+import { PLATFORM_CURRENCY } from '../common/constants';
+import { formatMoney, roundMoney, toMinorUnits } from '../common/money';
 import { BookingStatus, BookingType, CancelledBy, ExpiryReason, PaymentStatus, RefundStatus, RoomNightKind } from '../common/enums';
 import { AppEnv } from '../config/env.validation';
 import { FlightBooking } from '../flight-bookings/schemas/flight-booking.schema';
@@ -135,21 +135,21 @@ export class PaymentsService {
           if (!payment) throw new ConflictException({ code: 'SUCCESSFUL_PAYMENT_NOT_FOUND', message: 'The successful payment for this reservation could not be found.' });
           const [refund] = await this.refunds.create([{
             paymentId: payment._id, bookingType: BookingType.HOTEL, bookingId: bookingIdObject, userId: owner,
-            amount: quote.refundAmount, currency: 'USD', refundPercent: quote.refundPercent, cancelledBy: CancelledBy.USER, status: RefundStatus.PENDING,
+            amount: quote.refundAmount, currency: PLATFORM_CURRENCY, refundPercent: quote.refundPercent, cancelledBy: CancelledBy.USER, status: RefundStatus.PENDING,
           }], { session });
           refundId = refund._id;
-          await this.notifications.notify({ userId: owner, type: NotificationType.REFUND_CREATED, title: 'Refund requested', message: `A $${quote.refundAmount.toFixed(2)} USD refund was requested for your hotel reservation.`, link: { resourceType: 'REFUND', resourceId: refund._id.toString() } }, session);
+          await this.notifications.notify({ userId: owner, type: NotificationType.REFUND_CREATED, title: 'Refund requested', message: `A ${formatMoney(quote.refundAmount)} refund was requested for your hotel reservation.`, link: { resourceType: 'REFUND', resourceId: refund._id.toString() } }, session);
         }
         const cancellation = { cancelledAt: new Date(), cancelledBy: CancelledBy.USER, ...quote, refundId };
         await this.hotelBookings.updateOne({ _id: bookingIdObject, status: BookingStatus.CONFIRMED }, { $set: { status: BookingStatus.CANCELLED, cancellation } }, { session });
         await this.roomNights.deleteMany({ bookingId: bookingIdObject, kind: RoomNightKind.BOOKED }, { session });
-        await this.notifications.notify({ userId: owner, type: NotificationType.BOOKING_CANCELLED, title: 'Hotel reservation cancelled', message: `Your reservation at ${current.hotelName} has been cancelled. Refund: $${quote.refundAmount.toFixed(2)} USD.`, link: { resourceType: 'HOTEL_BOOKING', resourceId: bookingId } }, session);
+        await this.notifications.notify({ userId: owner, type: NotificationType.BOOKING_CANCELLED, title: 'Hotel reservation cancelled', message: `Your reservation at ${current.hotelName} has been cancelled. Refund: ${formatMoney(quote.refundAmount)}.`, link: { resourceType: 'HOTEL_BOOKING', resourceId: bookingId } }, session);
       });
     } finally { await session.endSession(); }
     if (refundId) await this.submitStripeRefund(refundId);
     return {
       _id: bookingId, status: BookingStatus.CANCELLED, confirmationRequired: false,
-      currency: 'USD', cancellation: { ...quote!, refundId: refundId?.toString() },
+      currency: PLATFORM_CURRENCY, cancellation: { ...quote!, refundId: refundId?.toString() },
     };
   }
 
@@ -194,9 +194,9 @@ export class PaymentsService {
     if (!payment) throw new ConflictException({ code: 'SUCCESSFUL_PAYMENT_NOT_FOUND', message: 'The successful payment for this flight booking could not be found.' });
     const [refund] = await this.refunds.create([{
       paymentId: payment._id, bookingType: BookingType.FLIGHT, bookingId, userId,
-      amount, currency: 'USD', refundPercent: input.refundPercent, cancelledBy: input.cancelledBy, status: RefundStatus.PENDING,
+      amount, currency: PLATFORM_CURRENCY, refundPercent: input.refundPercent, cancelledBy: input.cancelledBy, status: RefundStatus.PENDING,
     }], { session });
-    await this.notifications.notify({ userId, type: NotificationType.REFUND_CREATED, title: 'Refund requested', message: `A $${amount.toFixed(2)} USD refund was requested for your flight booking.`, link: { resourceType: 'REFUND', resourceId: refund._id.toString() } }, session);
+    await this.notifications.notify({ userId, type: NotificationType.REFUND_CREATED, title: 'Refund requested', message: `A ${formatMoney(amount)} refund was requested for your flight booking.`, link: { resourceType: 'REFUND', resourceId: refund._id.toString() } }, session);
     return refund._id.toString();
   }
 
@@ -291,7 +291,7 @@ export class PaymentsService {
       } else {
         const status = result.status === 'succeeded' ? RefundStatus.REFUNDED : RefundStatus.PENDING;
         await this.refunds.updateOne({ _id: refundId }, { $set: { status, stripeRefundId: result.id } });
-        if (status === RefundStatus.REFUNDED) await this.notifications.notify({ userId: refund.userId, type: NotificationType.REFUND_STATUS_CHANGED, title: 'Refund completed', message: `Your $${refund.amount.toFixed(2)} USD refund has been completed.`, link: { resourceType: 'REFUND', resourceId: refundId.toString() } });
+        if (status === RefundStatus.REFUNDED) await this.notifications.notify({ userId: refund.userId, type: NotificationType.REFUND_STATUS_CHANGED, title: 'Refund completed', message: `Your ${formatMoney(refund.amount, refund.currency)} refund has been completed.`, link: { resourceType: 'REFUND', resourceId: refundId.toString() } });
       }
     } catch {
       await this.refunds.updateOne({ _id: refundId }, { $set: { status: RefundStatus.FAILED, failureMessage: 'Stripe could not be reached.' } });
@@ -320,7 +320,7 @@ export class PaymentsService {
       await session.withTransaction(async () => {
         await this.webhookEvents.create([{ _id: event.id, type: event.type, processedAt: new Date() }], { session });
         if (event.type === 'payment_intent.succeeded') {
-          if (event.data.object.amount_received !== toMinorUnits(payment.amount) || event.data.object.currency?.toLowerCase() !== 'usd' ||
+          if (event.data.object.amount_received !== toMinorUnits(payment.amount) || event.data.object.currency?.toLowerCase() !== payment.currency.toLowerCase() ||
               event.data.object.metadata?.booking_type !== payment.bookingType || event.data.object.metadata?.booking_id !== payment.bookingId.toString()) {
             throw new BadRequestException({ code: 'STRIPE_PAYMENT_MISMATCH', message: 'Payment amount or booking metadata did not match the stored payment.' });
           }
@@ -353,7 +353,7 @@ export class PaymentsService {
           : event.data.object.status === 'failed' || event.data.object.status === 'canceled' ? RefundStatus.FAILED : RefundStatus.PENDING;
         const failureMessage = event.data.object.failure_reason?.slice(0, 500);
         await this.refunds.updateOne({ _id: refund._id }, { $set: { status, failureMessage } }, { session });
-        await this.notifications.notify({ userId: refund.userId, type: NotificationType.REFUND_STATUS_CHANGED, title: status === RefundStatus.REFUNDED ? 'Refund completed' : status === RefundStatus.FAILED ? 'Refund failed' : 'Refund update', message: status === RefundStatus.REFUNDED ? `Your $${refund.amount.toFixed(2)} USD refund has been completed.` : failureMessage ?? `Your refund status is ${status}.`, link: { resourceType: 'REFUND', resourceId: refund._id.toString() } }, session);
+        await this.notifications.notify({ userId: refund.userId, type: NotificationType.REFUND_STATUS_CHANGED, title: status === RefundStatus.REFUNDED ? 'Refund completed' : status === RefundStatus.FAILED ? 'Refund failed' : 'Refund update', message: status === RefundStatus.REFUNDED ? `Your ${formatMoney(refund.amount, refund.currency)} refund has been completed.` : failureMessage ?? `Your refund status is ${status}.`, link: { resourceType: 'REFUND', resourceId: refund._id.toString() } }, session);
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) return { received: true, duplicate: true };
@@ -484,7 +484,7 @@ export class PaymentsService {
     if (!booking.policyAcceptance) throw new ConflictException({ code: 'POLICIES_NOT_ACCEPTED', message: 'Accept the booking policies before payment.' });
     const amount = type === BookingType.HOTEL ? (booking as HotelBooking).total : (booking as FlightBooking).pricing.total;
     const currency = type === BookingType.HOTEL ? (booking as HotelBooking).currency : (booking as FlightBooking).pricing.currency;
-    if (currency !== 'USD' || amount < 0.5) throw new BadRequestException({ code: 'INVALID_PAYMENT_AMOUNT', message: 'Stripe payments require a USD amount of at least $0.50.' });
+    if (currency !== PLATFORM_CURRENCY || amount < 0.5) throw new BadRequestException({ code: 'INVALID_PAYMENT_AMOUNT', message: `Stripe payments require a ${PLATFORM_CURRENCY} amount of at least 0.50.` });
     const bookingObjectId = new Types.ObjectId(bookingId);
     if (!isRetry && await this.payments.exists({ bookingType: type, bookingId: bookingObjectId })) {
       throw new ConflictException({ code: 'PAYMENT_RETRY_REQUIRED', message: 'This booking already has a payment attempt. Use retry only after the latest attempt has failed.' });
@@ -548,7 +548,7 @@ export class PaymentsService {
     const secret = this.config.get('STRIPE_SECRET_KEY', { infer: true });
     if (!secret) throw new ServiceUnavailableException({ code: 'STRIPE_NOT_CONFIGURED', message: 'Stripe test keys are not configured.' });
     const body = new URLSearchParams({
-      amount: String(toMinorUnits(amount)), currency: 'usd', payment_method: paymentMethodId, confirm: 'true',
+      amount: String(toMinorUnits(amount)), currency: PLATFORM_CURRENCY.toLowerCase(), payment_method: paymentMethodId, confirm: 'true',
       'metadata[booking_type]': type, 'metadata[booking_id]': bookingId,
       'automatic_payment_methods[enabled]': 'true',
       'automatic_payment_methods[allow_redirects]': 'never',

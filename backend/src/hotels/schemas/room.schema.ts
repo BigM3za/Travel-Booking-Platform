@@ -44,7 +44,7 @@ export class Room {
   @Prop({ type: Number, required: true, min: 1, validate: Number.isInteger })
   maxOccupancy: number;
 
-  /** USD per night, > 0. Edits never affect existing reservations (HTL-05, A-27). */
+  /** EGP per night, > 0. Edits never affect existing reservations (HTL-05, A-27). */
   @Prop({ type: Number, required: true, min: 0.01 })
   pricePerNight: number;
 

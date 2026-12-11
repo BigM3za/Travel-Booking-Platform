@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { DateTime } from 'luxon';
+import { PLATFORM_CURRENCY } from '../common/constants';
 import { roundMoney } from '../common/money';
 import { BookingStatus, CancelledBy, PassengerType } from '../common/enums';
 import { CancellationTier } from '../common/schemas';
@@ -33,7 +34,7 @@ export interface FlightPricingResult {
   fareTotal: number;
   baggageTotal: number;
   total: number;
-  currency: 'USD';
+  currency: typeof PLATFORM_CURRENCY;
 }
 
 export interface RefundResult {
@@ -223,7 +224,7 @@ export function calculateFlightPricing(
   const baggageTotal = roundMoney(
     passengers.reduce((total, passenger) => total + passenger.extraBags * extraBagPrice, 0),
   );
-  return { fareTotal, baggageTotal, total: roundMoney(fareTotal + baggageTotal), currency: 'USD' };
+  return { fareTotal, baggageTotal, total: roundMoney(fareTotal + baggageTotal), currency: PLATFORM_CURRENCY };
 }
 
 export function groupFlightBooking(

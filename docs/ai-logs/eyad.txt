@@ -1,6 +1,6 @@
 ================================================
 Date: 2026-11-01
-Student: Eyad
+Student: Eyad Nada
 Tool: agy cli
 Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, GEN-08, GEN-10, A-28, A-29, A-30, A-31, A-44, A-47, A-50
 Prompt:
@@ -29,7 +29,7 @@ The agy CLI generated:
 The student reviewed the plan, code, Swagger annotations, and verified the test suite.
 ================================================
 Date: 2026-11-03
-Student: Eyad
+Student: Eyad Nada
 Tool: agy cli
 Related Requirement: ITN-01, ITN-05, ITN-18, ITN-21, A-31, A-56
 Prompt:
@@ -44,7 +44,7 @@ The agy CLI updated ItinerariesService, ItinerariesModule, assumptions.md, trace
 All 109 tests across all 8 test suites pass cleanly.
 ================================================
 Date: 2026-11-06
-Student: Eyad
+Student: Eyad Nada
 Tool: agy cli
 Related Requirement: ITN-21, A-56, A-57
 Prompt:
@@ -54,7 +54,7 @@ The agy CLI merged origin/develop, resolved the assumptions.md conflict, updated
 ================================================
 ================================================
 Date: 2026-11-20
-Student: Eyad
+Student: Eyad Nada
 Tool: Codex (GPT-6)
 Related Requirement: GEN-09, GEN-10
 Prompt:
@@ -146,4 +146,15 @@ Prompt:
 Finish my Member 7 Milestone 2 follow-ups: integrate the shared flight UI, fix the flaky privacy test and the false save/delete errors, update the documents and AI log, verify the changes, and send Mazen a PR update.
 How the output was used:
 Hermes wired Member 3's shared flight filters and results into the itinerary editor, kept the first-day-city endpoint and trip date defaults, and added a refresh of search panels when dates or cities change. It gated the trip-details form until hydration and made a failed cache refresh non-blocking after a successful write. The browser tests now cover one-way and return booking links, immediate guest removal after sending PRIVATE, and save/delete with an interrupted refresh action. Hermes recorded the SSR decision as A-700, updated the rendering, explanation and traceability docs, and fixed the three missing log separators. The final checks passed: frontend lint, typecheck, build, 258 unit tests and all 30 browser tests against a seeded in-memory backend. No shared database or live payments were used.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Eyad Nada
+Tool: Hermes Agent (OpenAI Codex)
+Related Requirement: ITN-20, ITN-21
+Prompt:
+Standardize my name in the Member 7 AI log, address the SSR discussion point, and open a PR for Mazen to merge.
+How the output was used:
+Hermes standardized four Student fields and added a discussion answer explaining why the public itinerary detail uses uncached SSR rather than ISR. This was a documentation-only change; the route and its behavior were left unchanged.
 ================================================

@@ -601,3 +601,13 @@ How the output was used:
 2. My part: it marked GEN-03, GEN-04 and ACC-10 (frontend) done in traceability with the evidence. GEN-03: every component that deletes, cancels, deactivates, suspends, hides or resets asks for confirmation. GEN-04: EmptyState is used in 38 places and there are 39 loading.tsx files. ACC-10: the returnTo login spec. It marked GEN-16 done with one known defect, which it re-checked against the Next.js 16 docs: Member 8's 8 error pages pass reset instead of retry, so "Try again" does not re-fetch. That is Member 8's file to fix, so it was recorded rather than changed. It also added a Milestone 2 release line to traceability, updated the README release steps for Milestone 2, and regenerated AI_PROMPTS.txt from the current logs.
 3. Left for others and for me: Member 8 to put their full name in their AI log and fix the retry defect, Member 7 to use one Student name, then I regenerate AI_PROMPTS.txt, merge develop into main and tag milestone-2.
 ================================================
+================================================
+Date: 2026-12-11
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: PAY-01, HTL-17, FLT-23 (evaluation preparation, PR 2 of 3)
+Prompt:
+"PR 2 'refactor(PAY-01): shared payment success handling': the shared success method plus public syncPaymentFromStripe(paymentId), exactly as you described (re-reads the PaymentIntent from Stripe, checks amount, currency and metadata, does nothing if the webhook already confirmed it). Add tests."
+How the output was used:
+Claude Code moved the webhook's success handling in Member 6's PaymentsService into one method, applySucceededIntent, and added syncPaymentFromStripe(paymentId), a service method with no endpoint. It reads the PaymentIntent back from Stripe and goes through the same checks (amount in minor units, currency against the stored payment, booking type and id) and the same transaction. Marking a payment paid now happens only once, so a webhook after a sync keeps the original paid time. 4 new tests: sync confirms once and a later webhook changes nothing; webhook first, then the sync does nothing without calling Stripe; mismatched amount, currency or booking and an unpaid PaymentIntent change nothing; an expired hold is refunded in full. Recorded as A-68, PAY-01 in traceability, and Member 6's explanation and README. Checked: backend 643 of 643 tests (run alone) and typecheck.
+================================================

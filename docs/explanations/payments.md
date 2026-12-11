@@ -8,6 +8,8 @@ Before payment, the owner can view the booking's stored policy snapshot at `GET 
 
 `POST /api/payments/webhook` is excluded from cookie authentication and instead verifies Stripe's timestamped HMAC signature against the raw request body. Processed event IDs are stored in `webhook_events` so duplicate delivery does not repeat the state change. A successful event confirms an active booking and its inventory in a transaction; a late successful payment for an expired hold creates a full refund instead. A failed event leaves the hold pending so the user can retry before expiration. A scheduled job cancels open PaymentIntents after their holds expire.
 
+The success handling is one method, `applySucceededIntent`, used by two callers. The webhook passes the event's PaymentIntent. `syncPaymentFromStripe(paymentId)` (service only, no endpoint; added by the Team Leader for the evaluation seed, A-68) re-reads the PaymentIntent from Stripe itself. Both check the amount in minor units, the currency and the booking metadata against the stored payment, mark the payment paid once, and confirm the booking (or refund in full if the hold already expired) in one transaction. If the payment is already paid, the sync does nothing without calling Stripe, and a webhook arriving after a sync changes nothing.
+
 Hotel cancellation is a two-step flow at `POST /api/hotel-bookings/:id/cancel`. The first request uses `{ "confirm": false }` and returns the refund percentage, amount, currency and local days before check-in without changing the reservation or inventory. The confirmation request uses `{ "confirm": true, "expectedRefundAmount": ..., "expectedRefundPercent": ... }`. The server recomputes the quote inside the transaction and rejects a stale quote so the user must preview again. A positive refund creates a Refund record, calls Stripe's Refunds API, records its status, and notifies the user. A zero-refund cancellation still requires confirmation but creates no Stripe refund. `GET /api/refunds/:id` exposes only the owner's refund.
 
 ## Design decisions
@@ -15,6 +17,7 @@ Hotel cancellation is a two-step flow at `POST /api/hotel-bookings/:id/cancel`. 
 - Prices, PaymentIntents and refunds use USD. Amounts are taken from the booking, rounded to cents, and converted to Stripe minor units only at the API boundary.
 - The server stores Stripe IDs, amount, currency, attempt number, status and error text; it does not store card data or PaymentMethod IDs.
 - Booking confirmation only happens after signature verification and a successful PaymentIntent event. The booking state and inventory update share a transaction.
+- A payment is marked paid only from Stripe's own data: a signed webhook event, or the PaymentIntent read back from Stripe by `syncPaymentFromStripe`. Both use the same checks and the same transaction (A-68).
 - Event IDs are persisted for webhook idempotency. Refund calls use the refund record ID as Stripe's idempotency key.
 - Booking policy snapshots are immutable inputs to cancellation refund calculations.
 - Hotel cancellation is previewed before it is committed; confirmation is bound to the exact refund amount and percent shown to the user.

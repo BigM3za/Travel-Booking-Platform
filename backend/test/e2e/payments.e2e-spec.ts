@@ -395,6 +395,86 @@ describe('Member 6 policies, payments and refunds (PAY-01, PAY-02, PAY-03, PAY-0
     expect(await notifications.countDocuments({ type: NotificationType.BOOKING_CONFIRMED })).toBe(0);
   });
 
+  describe('syncPaymentFromStripe: the webhook success path, started from the stored payment (PAY-01, A-68)', () => {
+    async function paidHold(intentId: string) {
+      const bookingId = await createBooking();
+      await acceptPolicies(bookingId);
+      stripeFetch.mockResolvedValueOnce(stripeResponse({ id: intentId, status: 'succeeded' }));
+      const created = await t.http.post('/api/payments').set(...asUser(user)).send({ bookingType: 'HOTEL', bookingId, paymentMethodId: 'pm_card_visa' }).expect(201);
+      return { bookingId, paymentId: String(created.body.id), intentId };
+    }
+    const succeededIntent = (intentId: string, bookingId: string, overrides: object = {}) =>
+      stripeResponse({ id: intentId, status: 'succeeded', amount_received: 10000, currency: 'usd', metadata: { booking_type: 'HOTEL', booking_id: bookingId }, ...overrides });
+
+    it('re-reads the PaymentIntent from Stripe, confirms the booking once, and a later webhook changes nothing', async () => {
+      const { bookingId, paymentId, intentId } = await paidHold('pi_member6_sync');
+      stripeFetch.mockResolvedValueOnce(succeededIntent(intentId, bookingId));
+
+      const synced = await t.app.get(PaymentsService).syncPaymentFromStripe(paymentId);
+      expect(synced).toEqual({ id: paymentId, status: PaymentStatus.SUCCEEDED, stripeStatus: 'succeeded', changed: true });
+      const [url, options] = stripeFetch.mock.calls[1] as [string, RequestInit];
+      expect(url).toBe(`https://api.stripe.com/v1/payment_intents/${intentId}`);
+      expect(options.method).toBe('GET');
+      const confirmed = await bookings.findById(bookingId).lean();
+      expect(confirmed).toMatchObject({ status: BookingStatus.CONFIRMED, reference: expect.stringMatching(/^HB-[A-F0-9]{6}$/) });
+      expect(await roomNights.countDocuments({ bookingId: new Types.ObjectId(bookingId), kind: RoomNightKind.BOOKED })).toBe(2);
+      const paidAt = (await payments.findById(paymentId).lean())!.succeededAt;
+
+      // Calling it again does nothing and does not even ask Stripe.
+      expect(await t.app.get(PaymentsService).syncPaymentFromStripe(paymentId)).toEqual({ id: paymentId, status: PaymentStatus.SUCCEEDED, changed: false });
+      expect(stripeFetch).toHaveBeenCalledTimes(2);
+
+      // The signed webhook for the same PaymentIntent arrives afterwards: accepted, nothing changes.
+      const event = paymentSucceededEvent('evt_member6_after_sync', intentId, bookingId, 10000);
+      await sendWebhook(event, signatureFor(event)).expect(200);
+      expect(await bookings.findById(bookingId).lean()).toMatchObject({ status: BookingStatus.CONFIRMED, reference: confirmed!.reference });
+      expect((await payments.findById(paymentId).lean())!.succeededAt).toEqual(paidAt);
+      expect(await refunds.countDocuments({})).toBe(0);
+      expect(await notifications.countDocuments({ userId: new Types.ObjectId(user.id), type: NotificationType.BOOKING_CONFIRMED })).toBe(1);
+    });
+
+    it('does nothing when the webhook confirmed the booking first', async () => {
+      const { bookingId, paymentId, intentId } = await paidHold('pi_member6_webhook_first');
+      const event = paymentSucceededEvent('evt_member6_webhook_first', intentId, bookingId, 10000);
+      await sendWebhook(event, signatureFor(event)).expect(200);
+      const reference = (await bookings.findById(bookingId).lean())!.reference;
+
+      expect(await t.app.get(PaymentsService).syncPaymentFromStripe(paymentId)).toMatchObject({ status: PaymentStatus.SUCCEEDED, changed: false });
+      expect(stripeFetch).toHaveBeenCalledTimes(1);
+      expect(await bookings.findById(bookingId).lean()).toMatchObject({ status: BookingStatus.CONFIRMED, reference });
+      expect(await notifications.countDocuments({ type: NotificationType.BOOKING_CONFIRMED })).toBe(1);
+    });
+
+    it('refuses a PaymentIntent whose amount, currency or booking does not match, and leaves an unpaid one alone', async () => {
+      const { bookingId, paymentId, intentId } = await paidHold('pi_member6_sync_mismatch');
+      stripeFetch
+        .mockResolvedValueOnce(succeededIntent(intentId, bookingId, { amount_received: 5000 }))
+        .mockResolvedValueOnce(succeededIntent(intentId, bookingId, { currency: 'eur' }))
+        .mockResolvedValueOnce(succeededIntent(intentId, bookingId, { metadata: { booking_type: 'HOTEL', booking_id: new Types.ObjectId().toString() } }))
+        .mockResolvedValueOnce(stripeResponse({ id: intentId, status: 'requires_payment_method' }));
+      for (let i = 0; i < 3; i++) {
+        await expect(t.app.get(PaymentsService).syncPaymentFromStripe(paymentId)).rejects.toMatchObject({ response: { code: 'STRIPE_PAYMENT_MISMATCH' } });
+      }
+      expect(await t.app.get(PaymentsService).syncPaymentFromStripe(paymentId)).toEqual({ id: paymentId, status: PaymentStatus.PENDING, stripeStatus: 'requires_payment_method', changed: false });
+
+      expect(await bookings.findById(bookingId).lean()).toMatchObject({ status: BookingStatus.PENDING_PAYMENT });
+      expect(await payments.findById(paymentId).lean()).toMatchObject({ status: PaymentStatus.PENDING });
+      expect(await notifications.countDocuments({ type: NotificationType.BOOKING_CONFIRMED })).toBe(0);
+    });
+
+    it('refunds in full instead of confirming when the hold had already expired', async () => {
+      const { bookingId, paymentId, intentId } = await paidHold('pi_member6_sync_late');
+      await bookings.updateOne({ _id: bookingId }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+      stripeFetch
+        .mockResolvedValueOnce(succeededIntent(intentId, bookingId))
+        .mockResolvedValueOnce(stripeResponse({ id: 're_member6_sync_late', status: 'succeeded' }));
+
+      await t.app.get(PaymentsService).syncPaymentFromStripe(paymentId);
+      expect(await bookings.findById(bookingId).lean()).toMatchObject({ status: BookingStatus.EXPIRED });
+      expect(await refunds.findOne({ paymentId: new Types.ObjectId(paymentId) }).lean()).toMatchObject({ status: RefundStatus.REFUNDED, refundPercent: 100 });
+    });
+  });
+
   it('does not confirm a hold whose success event arrives after expiry, releases its rooms and refunds in full', async () => {
     const bookingId = await createBooking();
     await acceptPolicies(bookingId);

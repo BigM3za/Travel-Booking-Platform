@@ -1312,3 +1312,14 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** `/explore/[id]` uses uncached SSR so every request checks current backend visibility, including after a change made through Swagger or a deletion. The separate author listing still uses ISR; its refresh is best-effort after a successful editor write and does not determine whether the write succeeded.
 - **Owner:** Member 7 (Eyad Nada)
 - **Status:** implemented; uncached SSR approved in PR #102.
+
+### A-68: Confirming a payment from the PaymentIntent read back from Stripe
+- **Sources:** PAY-01, HTL-17, FLT-23; the final evaluation pack (Seed List rows STR, FB1, FB3 to FB5, HB2, HB4, HB5: "Payments must be real Stripe test transactions")
+- **Ambiguity:** PAY-01 says a booking is confirmed only after the webhook verifies success. The evaluation seed must create Confirmed bookings paid with real Stripe test payments, but it runs without a public URL or `stripe listen`, so no webhook may reach it.
+- **Interpretation:**
+  - The webhook's success handling is one shared method. A second caller, `PaymentsService.syncPaymentFromStripe(paymentId)`, reads the PaymentIntent back from Stripe with the secret key and passes it to that method only if Stripe says `succeeded`. Stripe's own data is still the only proof of payment, exactly as with a signed webhook.
+  - Both callers check the amount (minor units), the currency and the booking type and id in the metadata against the stored payment, mark the payment paid once, and confirm the booking in one transaction, or refund in full when the hold had already expired.
+  - It is idempotent in both orders: if the payment is already paid, the sync does nothing (and doesn't call Stripe); a webhook arriving after a sync finds the booking confirmed and changes nothing.
+  - It is a service method, not an endpoint, so no client can trigger it. The live payment flow is unchanged: the checkout still waits for the signed webhook.
+- **Owner:** Member 1 (Team Leader), in Member 6's payments module
+- **Status:** confirmed (Team Leader, 2026-12-11)

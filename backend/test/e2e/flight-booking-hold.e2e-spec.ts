@@ -57,7 +57,7 @@ describe('Flight booking hold (FLT-22)', () => {
     expect(await bookings.countDocuments({ 'segments.flightId': flight._id })).toBe(0);
   });
 
-  it('holds a one-way booking and stores a preliminary USD snapshot', async () => {
+  it('holds a one-way booking and stores a preliminary EGP snapshot', async () => {
     const user = makeUser();
     const { flight } = await createFlight(4);
     const response = await t.http
@@ -71,7 +71,7 @@ describe('Flight booking hold (FLT-22)', () => {
       tripType: TripType.ONE_WAY,
       passengerCounts: { adults: 1, children: 1, infants: 0 },
       seatCount: 2,
-      pricing: { fareTotal: 400, baggageTotal: 0, total: 400, currency: 'USD' },
+      pricing: { fareTotal: 400, baggageTotal: 0, total: 400, currency: 'EGP' },
     });
     expect(new Date(response.body.expiresAt).getTime()).toBeGreaterThan(Date.now());
 
@@ -81,7 +81,7 @@ describe('Flight booking hold (FLT-22)', () => {
     expect(storedBooking).toMatchObject({
       status: BookingStatus.PENDING_PAYMENT,
       seatCount: 2,
-      pricing: { total: 400, currency: 'USD' },
+      pricing: { total: 400, currency: 'EGP' },
     });
   });
 

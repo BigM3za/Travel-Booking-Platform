@@ -8,7 +8,7 @@ import { CancellationTier, CancellationTierSchema, ImageRef, ImageRefSchema } fr
 /** FLT-08: extra bags. Each extra bag has the same max weight as the cabin's free bags. */
 @Schema({ _id: false })
 export class BaggagePolicy {
-  /** USD per extra bag, > 0. */
+  /** EGP per extra bag, > 0. */
   @Prop({ type: Number, required: true, min: 0.01 })
   extraBagPrice: number;
 

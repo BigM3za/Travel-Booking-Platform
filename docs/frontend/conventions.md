@@ -329,7 +329,7 @@ GEN-03: every delete, cancel, suspend, deactivate or reset asks first.
 ```tsx
 <ConfirmButton
   title="Cancel this booking?"
-  description={<>You will get <Money amount={preview.refundAmount} currency="USD" /> back under the airline's policy.</>}
+  description={<>You will get <Money amount={preview.refundAmount} /> back under the airline's policy.</>}
   confirmLabel="Cancel booking"
   successMessage="Booking cancelled"
   onConfirm={async () => {
@@ -423,7 +423,7 @@ A failed load shows its own error and a retry inside the picker. Need the raw li
 GEN-06, in `components/ui/format.tsx` (server-compatible):
 
 ```tsx
-<Money amount={cabin.totalPrice} currency="USD" />                                  // $520.00
+<Money amount={cabin.totalPrice} />                                                 // EGP 520.00 (PLATFORM_CURRENCY, lib/config/currency.ts)
 <LocalTime value={flight.departure.at} timeZone={flight.departure.airport.timezone} /> // Mon, 10 Jun 2030, 08:00 EEST
 <LocalTime value={x} timeZone="Asia/Dubai" style="time" />                          // 09:00 GST
 <DateOnly value={booking.checkIn} />                                                // Mon, 10 Jun 2030

@@ -3,6 +3,7 @@
 // that stay on every request, so the page never offers a room someone else has just taken. The guests-per-room
 // form and the hold run in the browser; after the hold the shared checkout shows the 10-minute countdown,
 // the summary and the payment step.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PageContainer, PageHeader } from '@/components/layout/page';
@@ -83,7 +84,7 @@ export default async function HotelBookingPage({ params, searchParams }: PagePro
         <EmptyState title="No rooms to book" action={<ButtonLink href={backHref}>Back to the hotel</ButtonLink>} />
       ) : (
         <div className="grid gap-6 md:grid-cols-[1fr_minmax(0,20rem)]">
-          <HotelBookingForm hotelId={id} request={request} rooms={rooms} currency="USD" />
+          <HotelBookingForm hotelId={id} request={request} rooms={rooms} currency={PLATFORM_CURRENCY} />
           <Card className="h-fit">
             <CardTitle>Good to know</CardTitle>
             <p className="mt-2 text-sm">Check-in from {hotel.policies.checkInTime}, check-out by {hotel.policies.checkOutTime} (hotel local time).</p>

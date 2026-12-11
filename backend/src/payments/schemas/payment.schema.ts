@@ -19,7 +19,7 @@ export class Payment {
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   userId: Types.ObjectId;
 
-  /** USD, taken from the booking by the server, never from the client. */
+  /** EGP, taken from the booking by the server, never from the client. */
   @Prop({ type: Number, required: true, min: 0.5 })
   amount: number;
 

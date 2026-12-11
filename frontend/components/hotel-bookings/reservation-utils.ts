@@ -1,6 +1,7 @@
 // Owner: Member 6. HTL-20, HTL-21, GEN-11, PAY-03: pure logic of "My hotel reservations" and the reservation
 // details. No React, so it is unit-tested (tests/unit/hotel-bookings-reservations.test.ts). Every status,
 // amount and refund comes from the backend; these helpers only choose words, tabs and links.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import type { BadgeTone } from '@/components/ui/badge';
 import type { BookingPayment, BookingStatus, CancellationTier } from '@/components/checkout/checkout-utils';
 import { formatMoney } from '@/lib/format/money';
@@ -85,7 +86,7 @@ export interface BookingRefund {
 }
 
 /** PAY-03: the refund status as shown on the details page. */
-export function refundText(refund: BookingRefund | null | undefined, currency = 'USD'): { label: string; tone: BadgeTone } | null {
+export function refundText(refund: BookingRefund | null | undefined, currency = PLATFORM_CURRENCY): { label: string; tone: BadgeTone } | null {
   if (!refund) return null;
   const amount = formatMoney(refund.amount, currency);
   if (refund.status === 'REFUNDED') return { label: `${amount} refunded`, tone: 'success' };

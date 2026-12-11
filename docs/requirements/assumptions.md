@@ -21,6 +21,7 @@ Every place where the Excel (authoritative), the project PDF or the work plan is
 | 2026-10-30 | Confirmed endpoints: `POST /api/auth/refresh` and `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate` (Member 2); `POST /api/airlines/:id/logo` (Member 3); `POST /api/hotels/:id/images` and `DELETE /api/hotels/:id/images/:imageId` (Member 5); `PATCH /api/admin/content/:type/:id/hide` (Member 8); `GET /api/countries`, `/api/cities`, `/api/currencies`, `/api/attractions` (Member 1). | A-11, A-15, A-19, A-32, A-40 confirmed |
 | 2026-11-06 | The instructors' 2026-11-03 update (project PDF, requirements Excel, reference datasets) is adopted. The seed takes airport time zones from the official `time_zone` column and refreshes the reference data on every run. | A-57; A-01, A-07, A-19 confirmed by the official files; A-02 extended; A-03 resolved; A-04 mostly resolved; A-12 superseded |
 | 2026-10-30 | Every other `proposed` entry is the working interpretation for the data model and implementation. Owners may challenge one in their first PR; they must not silently do something else. | All remaining `proposed` entries |
+| 2026-12-11 | Platform currency is **EGP**, as the course's final evaluation pack requires. | A-67 replaces A-06 |
 
 Entries still marked `proposed` are the working interpretation (decision of 2026-10-30) until the Team Leader or the owning member confirms or replaces them.
 
@@ -124,7 +125,7 @@ Entries still marked `proposed` are the working interpretation (decision of 2026
 - **Ambiguity:** PAY-04 requires one currency but doesn't name it.
 - **Interpretation:** **USD**, set once in config (`PLATFORM_CURRENCY=USD`). All flight and hotel prices, Stripe PaymentIntents and refunds use it. Booking prices are never converted (ITN-18). Itinerary budgets are converted separately.
 - **Owner:** Member 1 (config), Member 6
-- **Status:** confirmed (Team Leader, 2026-10-30): **USD**
+- **Status:** superseded by A-67 (2026-12-11): the platform currency is now **EGP**. The 2026-10-30 decision for USD is kept here as a record.
 
 ### A-08: When a booking becomes Completed
 - **Sources:** GEN-11, HTL-23
@@ -433,7 +434,7 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 ### A-42: How money is stored
 - **Sources:** PAY-04, FLT-12 (infant 10% fare), FLT-09, HTL-10 (percentage refunds), PAY-01
 - **Ambiguity:** the requirements say USD everywhere but not how fractions of a cent are handled.
-- **Interpretation:** USD amounts are stored as numbers rounded to cents with the shared `roundMoney()` (`backend/src/common/money.ts`), after every multiplication by a percentage. They are converted to integer cents only when calling Stripe (`toMinorUnits()`).
+- **Interpretation:** Platform amounts (EGP since A-67) are stored as numbers rounded to 2 decimals with the shared `roundMoney()` (`backend/src/common/money.ts`), after every multiplication by a percentage. They are converted to integer minor units (cents, piastres) only when calling Stripe (`toMinorUnits()`).
 - **Owner:** Member 1 (helper), Members 4, 6
 - **Status:** proposed
 
@@ -1312,6 +1313,19 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Interpretation:** `/explore/[id]` uses uncached SSR so every request checks current backend visibility, including after a change made through Swagger or a deletion. The separate author listing still uses ISR; its refresh is best-effort after a successful editor write and does not determine whether the write succeeded.
 - **Owner:** Member 7 (Eyad Nada)
 - **Status:** implemented; uncached SSR approved in PR #102.
+
+### A-67: The platform currency is EGP (replaces A-06)
+- **Sources:** PAY-04, ITN-18; the course's final evaluation pack (`docs/evaluation/SP1_Final_Evaluation_Student_Pack.xlsx`: "Platform currency: EGP" in the Preparation Guide, row CFG of the Seed List)
+- **Ambiguity:** PAY-04 requires a single currency without naming it, and A-06 chose USD. The evaluation pack, published after Milestone 2, says the platform currency is EGP and prices every Seed List row in EGP (for example a 1,000 fare and a 900 room).
+- **Interpretation:**
+  - Every flight and hotel price, Stripe PaymentIntent, refund and refund notification uses **EGP**. Stripe receives `currency=egp`, and amounts go to Stripe in piastres (2 decimals, `toMinorUnits()`, A-42).
+  - The value lives in one place on each side: `PLATFORM_CURRENCY` in `backend/src/common/constants.ts` and in `frontend/lib/config/currency.ts`. Nothing else hard-codes it. It is a constant, not an environment variable or a value the frontend fetches from the backend, so pages keep their rendering strategies and the frontend build doesn't need the backend.
+  - The payment webhook checks the event's currency against the stored payment's currency.
+  - A new account's preferred currency defaults to EGP. Itinerary budgets still accept any supported currency, and their forms start with EGP.
+  - Exchange rates keep USD as their internal base (A-28). That is a calculation detail of the cache, not the platform currency.
+  - Bookings already stored in USD in a development database keep their currency, but they can no longer be paid, because payment requires the platform currency. The evaluation uses its own database.
+- **Owner:** Member 1 (Team Leader); files of Members 3, 4, 5, 6 and 7 changed by the Team Leader
+- **Status:** confirmed (Team Leader, 2026-12-11)
 
 ### A-68: Confirming a payment from the PaymentIntent read back from Stripe
 - **Sources:** PAY-01, HTL-17, FLT-23; the final evaluation pack (Seed List rows STR, FB1, FB3 to FB5, HB2, HB4, HB5: "Payments must be real Stripe test transactions")

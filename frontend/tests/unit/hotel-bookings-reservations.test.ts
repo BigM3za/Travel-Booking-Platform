@@ -46,12 +46,12 @@ test('offers payment only for a live hold and cancellation only when Confirmed',
 
 test('shows the payment and refund status from the backend (PAY-03)', () => {
   expect(paymentText(null)).toEqual({ label: 'No payment yet', tone: 'neutral' });
-  expect(paymentText({ id: 'p', status: 'SUCCEEDED', amount: 320, currency: 'USD' })).toEqual({ label: 'Paid $320.00', tone: 'success' });
-  expect(paymentText({ id: 'p', status: 'FAILED', amount: 320, currency: 'USD' }).tone).toBe('danger');
-  expect(paymentText({ id: 'p', status: 'PENDING', amount: 320, currency: 'USD' }).label).toBe('Payment processing');
+  expect(paymentText({ id: 'p', status: 'SUCCEEDED', amount: 320, currency: 'EGP' })).toEqual({ label: expect.stringMatching(/^Paid EGP\s320\.00$/), tone: 'success' });
+  expect(paymentText({ id: 'p', status: 'FAILED', amount: 320, currency: 'EGP' }).tone).toBe('danger');
+  expect(paymentText({ id: 'p', status: 'PENDING', amount: 320, currency: 'EGP' }).label).toBe('Payment processing');
   expect(refundText(null)).toBeNull();
-  expect(refundText({ id: 'r', status: 'PENDING', amount: 160, refundPercent: 50 })).toEqual({ label: '$160.00 refund pending', tone: 'warning' });
-  expect(refundText({ id: 'r', status: 'REFUNDED', amount: 160, refundPercent: 50 })?.label).toBe('$160.00 refunded');
+  expect(refundText({ id: 'r', status: 'PENDING', amount: 160, refundPercent: 50 })).toEqual({ label: expect.stringMatching(/^EGP\s160\.00 refund pending$/), tone: 'warning' });
+  expect(refundText({ id: 'r', status: 'REFUNDED', amount: 160, refundPercent: 50 })?.label).toMatch(/^EGP\s160\.00 refunded$/);
   expect(refundText({ id: 'r', status: 'FAILED', amount: 160, refundPercent: 50 })?.tone).toBe('danger');
 });
 

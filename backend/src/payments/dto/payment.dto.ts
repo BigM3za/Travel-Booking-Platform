@@ -43,7 +43,7 @@ export class PaymentAttemptResponseDto {
   @ApiProperty() stripePaymentIntentId: string;
   @ApiProperty({ enum: PaymentStatus }) status: PaymentStatus;
   @ApiProperty({ example: 100 }) amount: number;
-  @ApiProperty({ example: 'USD' }) currency: string;
+  @ApiProperty({ example: 'EGP' }) currency: string;
   @ApiProperty({ example: 1 }) attempt: number;
   @ApiProperty({ required: false }) clientSecret?: string;
 }

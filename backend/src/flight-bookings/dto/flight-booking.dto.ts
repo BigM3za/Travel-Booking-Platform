@@ -195,7 +195,7 @@ export class FlightBookingCancellationResponseDto {
   @ApiProperty({ example: 315.5 })
   refundAmount: number;
 
-  @ApiProperty({ example: 'USD' })
+  @ApiProperty({ example: 'EGP' })
   currency: string;
 
   @ApiPropertyOptional({ example: 10 })
@@ -247,7 +247,7 @@ export class FlightPricingResponseDto {
   @ApiProperty({ example: 420 })
   total: number;
 
-  @ApiProperty({ example: 'USD' })
+  @ApiProperty({ example: 'EGP' })
   currency: string;
 }
 
@@ -346,7 +346,7 @@ export class FlightBookingListItemDto {
   @ApiProperty({ example: 2 })
   passengerCount: number;
 
-  @ApiProperty({ example: 'USD' })
+  @ApiProperty({ example: 'EGP' })
   currency: string;
 
   @ApiProperty({ example: 420 })
@@ -406,7 +406,7 @@ export class FlightBookingPaymentStatusDto {
   @ApiProperty({ example: 420 })
   amount: number;
 
-  @ApiProperty({ example: 'USD' })
+  @ApiProperty({ example: 'EGP' })
   currency: string;
 
   @ApiPropertyOptional({ nullable: true })

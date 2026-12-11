@@ -1,5 +1,6 @@
 // GEN-06: money and local-time formatting.
 import { expect, test } from '@playwright/test';
+import { PLATFORM_CURRENCY } from '../../lib/config/currency';
 import {
   addDays,
   formatDateOnly,
@@ -63,4 +64,10 @@ test('formats money in the currency the backend sent', () => {
   expect(formatMoney(10, 'XXXX')).toBe('10.00 XXXX');
   expect(formatMoney(undefined)).toBe('—');
   expect(formatMoney(Number.NaN)).toBe('—');
+});
+
+test('formats platform prices in EGP by default (PAY-04, A-67)', () => {
+  expect(PLATFORM_CURRENCY).toBe('EGP');
+  expect(formatMoney(900)).toMatch(/EGP\s?900\.00/);
+  expect(formatMoney(500, '')).toMatch(/EGP\s?500\.00/);
 });

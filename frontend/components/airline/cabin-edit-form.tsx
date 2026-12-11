@@ -1,6 +1,7 @@
 'use client';
 // Owner: Member 3. FLT-05: edit one cabin of a Scheduled flight: seats, price and baggage. Only the changed fields are sent.
 // The seat total can't go below the seats already booked or on hold (SEATS_BELOW_BOOKED); existing bookings keep their price.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import { useRouter } from 'next/navigation';
 import { FormError, FormField, SubmitButton, errorAt, useApiForm } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -42,7 +43,7 @@ export function CabinEditForm({ flightId, cabin }: { flightId: string; cabin: Ed
         >
           <Input {...form.register('seatsTotal')} inputMode="numeric" />
         </FormField>
-        <FormField label="Price (USD)" hint="Per adult or child. Existing bookings keep their price." error={errorAt(errors, 'price')} required>
+        <FormField label={`Price (${PLATFORM_CURRENCY})`} hint="Per adult or child. Existing bookings keep their price." error={errorAt(errors, 'price')} required>
           <Input {...form.register('price')} inputMode="decimal" />
         </FormField>
         <FormField label="Free bags" error={errorAt(errors, 'freeBags')} required>

@@ -32,7 +32,7 @@ export class ReservedRoom {
   @Prop({ type: Number, required: true, min: 1 })
   maxOccupancy: number;
 
-  /** USD per night at hold time. */
+  /** EGP per night at hold time. */
   @Prop({ type: Number, required: true, min: 0 })
   pricePerNight: number;
 
@@ -95,7 +95,7 @@ export class HotelBooking {
   @Prop({ type: [ReservedRoomSchema], required: true })
   rooms: ReservedRoom[];
 
-  /** Sum of the room subtotals, USD rounded to cents (A-42). Set by the server. */
+  /** Sum of the room subtotals, EGP rounded to 2 decimals (A-42). Set by the server. */
   @Prop({ type: Number, required: true, min: 0 })
   total: number;
 

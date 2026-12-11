@@ -401,8 +401,227 @@ searches return results.
 ================================================
 
 ================================================
+Date: 2026-11-23
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-14 (frontend foundation, Phase 1: scaffold)
+Prompt:
+New task: my Milestone 2 work as Member 1 (Team Leader): the Next.js frontend
+foundation, in five phases (scaffold; data and auth; layout and UI kit;
+notifications; tests and docs), one PR per phase, stopping after each.
+Phase 1: Scaffold. frontend/ app, port 3001, /api and /uploads forwarding,
+frontend/.env.example (BACKEND_URL for server code,
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY), README section, and frontend rules added
+to CLAUDE.md (folder ownership per the work plan, no new packages without
+the leader, conventions doc to follow). Check the latest stable Next.js with
+npm view and make sure it runs on our Node version. Never run the seed on
+Atlas, never connect to Atlas, never read backend/.env or frontend/.env.local.
+(On review of the plan I added: manual checks must never use backend/.env or
+Atlas, not even to log in; use an in-memory backend with the seed.)
+How the output was used:
+Claude Code planned all five phases first (approved with the change above).
+For Phase 1 it checked npm (next 16.4.6, needs Node >= 20.9; we use Node 26)
+and scaffolded frontend/ with create-next-app, then pinned every version
+(TypeScript kept at 6.0 like the backend). It turned off the default
+cacheComponents so routes keep the Static/SSR/ISR strategies of the work
+plan (A-64). next.config.ts rewrites /api and /uploads to BACKEND_URL
+(server-only); the rewrite logic is a small unit-tested function run by
+`npm test` on the Playwright runner (no new package). It wrote
+e2e/support/start-backend.mjs (`npm run backend:memory`): the real compiled
+backend on an in-memory replica set with the seed, NODE_ENV=test so
+backend/.env is ignored, refusing any non-local URI. It checked through
+localhost:3001: countries load, login sets the httpOnly cookies (still
+Path=/api until Member 2's fix), /auth/me answers 200, a foreign Origin gets
+403, /uploads is forwarded. It added frontend/.env.example, the README
+frontend section, the frontend rules in CLAUDE.md, A-64 and
+docs/explanations/frontend-foundation.md. Lint, typecheck, build and unit
+tests pass.
+================================================
+
+================================================
+Date: 2026-11-23
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: ACC-10, ACC-19, ACC-06, ACC-07a, ACC-08, GEN-02, GEN-05 (frontend foundation, Phase 2: data and auth)
+Prompt:
+continue
+(Phase 2 of my plan: serverFetch (server components, forwards the request's
+cookies), apiClient (client components; credentials included; only one
+refresh at a time; retry once after 401), a typed ApiError that maps the
+backend error envelope to field errors, _id to id normalisation, pagination
+types. Current user: getCurrentUser() on the server, an AuthProvider on the
+client, requireUser() and requireRole(), middleware that sends guests on
+protected routes to /login?returnTo=... (ACC-10), and the role home map.)
+How the output was used:
+Claude Code wrote lib/api (serverFetch, publicFetch for ISR/static pages
+without cookies, apiClient, ApiError, normalizeIds, query building,
+pagination helpers) and lib/auth (routes and role homes, safeReturnTo,
+getCurrentUser/requireUser/requireRole/requireModerator, AuthProvider with
+useAuth), plus proxy.ts (Next 16's middleware) that redirects guests and
+refreshes an expired access cookie before server rendering, role layouts
+for /admin, /airline, /hotel and a /forbidden page (A-65). 33 unit tests
+cover the single-flight refresh with concurrent 401s, the session-over
+path, field-error mapping, id normalisation, the route list and returnTo
+safety. It checked by hand against the in-memory seeded backend (never
+Atlas): guests are redirected with returnTo, and, simulating Member 2's
+Path=/ cookie change, SSR sees the user, wrong roles get /forbidden and a
+refresh-only request is refreshed by the proxy. Today the cookies are
+still Path=/api, so SSR private pages wait for Member 2's fix.
+================================================
+================================================
+Date: 2026-11-24
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-02, GEN-03, GEN-04, GEN-05, GEN-06, GEN-08, GEN-12, GEN-14, GEN-15, GEN-16, GEN-17, FLT-02, A-66 (frontend foundation, Phase 3: layout and UI kit)
+Prompt:
+--continue
+(Phase 3 of my approved plan: the app shell with navigation for each role,
+the components/ui kit (buttons, inputs, form helpers that put backend field
+errors on the fields, confirm dialog, modal, toast, card, badge, tabs, URL
+pagination, empty/loading/error states, image upload, country/city/airport/
+currency pickers, Money and LocalTime), the global loading/error/not-found
+pages, the home page with flight and hotel search, and a dev-only /ui page.)
+How the output was used:
+Claude Code wrote the shell (header with a phone menu and an account menu,
+footer, PageContainer/PageHeader); lib/navigation.ts links only to
+work-plan routes, with travellers' own pages in the account menu and each
+staff role's screens in a second row. It wrote the UI kit with no new
+package (native <dialog> and <select>), useApiForm/applyApiErrors (backend
+details[].field paths go under the matching field, everything else to the
+top of the form), the formatters in lib/format, and the home page (Static +
+Client) whose search opens /flights and /hotels with the backend's own query
+names (A-66, coordinated with Members 3 and 5). Unit tests grew from 33 to
+65 (formatters, form-error mapping, pagination, upload checks, reference
+loader, navigation, search checks). Lint, typecheck, build and tests pass;
+the build shows / as static. It checked by hand in Chrome against the
+in-memory seeded backend (never Atlas): guest, traveller and admin
+navigation, the phone menu, search validation and the result URLs, backend
+field errors on /ui, the confirm dialog keeping a failed action's error,
+and no horizontal scrolling on a Pixel 7 viewport. From the screenshots it
+changed the form's top message to "Validation failed: ..." and the dialog's
+dismiss button to "Go back".
+================================================
+================================================
+Date: 2026-12-01
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-14, GEN-02, GEN-03, GEN-04, GEN-05, GEN-06, GEN-08, GEN-16, ACC-10
+Prompt:
+Status check and one docs fix (Member 1, Team Leader). Part A, read-only:
+which foundation phases are merged and why docs/frontend/conventions.md is
+missing; every PR since 24 Nov with its review; each member's carry-over and
+pages against docs/team-work-plan-m2.pdf; whether Member 2's cookie Path=/ fix
+is merged; frontend npm ci, lint, typecheck, build and npm test, and backend
+npm test. Part B: if conventions.md exists on no branch, write it from the
+code as it is now (folder ownership, serverFetch/publicFetch/apiClient, auth
+helpers and role layouts, forms with backend field errors, states, confirm
+dialog, pagination, image upload, pickers, formatting, SEO metadata,
+Playwright tests, PR checklist, one complete worked example page) on branch
+docs/frontend-conventions and open a PR to develop, without merging it or
+changing code.
+How the output was used:
+Claude Code found that conventions.md was never written on any branch: it
+was planned for foundation Phase 5, which was not started. It read lib/,
+components/ui, components/layout, proxy.ts, the role layouts and members'
+merged pages, and wrote docs/frontend/conventions.md describing only what
+exists on develop, with /notifications as the worked example (built only on
+GET /api/notifications and PATCH /api/notifications/:id/read). It states
+plainly that npm run e2e is not merged yet, and that Next.js 16 error
+boundaries should use retry (reset does not re-fetch), after checking the
+Next.js docs in node_modules. Code was not changed. The status report
+(PRs, member progress, check results, including a date-dependent backend
+test failing from 1 Dec) was given in the session for me to act on.
+================================================
+================================================
+Date: 2026-12-06
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-01, GEN-16, GEN-04, GEN-14
+Prompt:
+Tell me what is left in the whole project; give me the tasks of every member
+with his name beside it so I can send the message to the group. Then: "Yes
+please handle my parts."
+How the output was used:
+Claude Code compared docs/team-work-plan-m2.pdf with the pages, PRs,
+traceability, rendering rows and AI logs on develop and wrote a per-member
+status message for the team (sent by me). For my own Member 1 items it then
+built, on branch chore/GEN-16-e2e-runner:
+1. The npm run e2e runner (frontend/playwright.config.ts): Playwright starts
+   the real backend on an in-memory, seeded MongoDB (port 3100, never Atlas)
+   and a production Next.js build in .next-e2e (port 3101). The .next-e2e
+   type paths were committed in tsconfig.json so the build leaves the tree
+   clean. README and conventions.md section 16 updated.
+2. GEN-01 frontend: the notifications bell in the shared header (unread
+   count for every logged-in role, reloaded on page change, tab focus and
+   after "Mark as read"; auth 'probe' so a background request never logs
+   anyone out) and the /notifications SSR page with All/Unread tabs,
+   pagination, "Mark as read", links to bookings and flights, and loading,
+   error and empty states. A lint error (react-hooks/set-state-in-effect)
+   was fixed by setting state only in the promise callback.
+3. Tests: unit tests for the link and badge helpers, and a Playwright test
+   in which an admin suspends and reactivates a fresh traveller, who sees
+   2 unread on the bell, marks one read and sees 1.
+4. Docs: Member 1 rows in rendering.md, Phase 4 and 5 sections in
+   docs/explanations/frontend-foundation.md, GEN-01 and GEN-16 traceability
+   notes. GEN-03/04/14-17 stay in progress because Members 3 and 5 have
+   pages still missing.
+Checks run: npm run lint, typecheck, build and npm test (all pass), and
+npm run e2e: 20 of 20 Playwright tests pass (the 18 existing member tests
+plus the 2 new ones). A temporary 375 px check showed the bell in the
+header with no horizontal scroll; it was deleted afterwards. The in-memory
+backend used the local MongoDB 8.3 binary via MONGOMS_SYSTEM_BINARY. I
+review the PR before merging.
+================================================
+================================================
+Date: 2026-12-09
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-09, GEN-10, ACC-13, ACC-15 (reviews); GEN-01, GEN-16 (my own PR and the proxy fix)
+Prompt:
+"/review-prs" (my review-and-merge skill), then "Can you review everything we've done till now and tell me what is missing from each one of the team." and "Can you merge mine first and finish my part completely ?"
+How the output was used:
+1. Reviews: Claude Code re-tested #88 (Member 8) and #110 (Member 2) merged with the latest develop (backend 638 tests, frontend lint, typecheck, 254 unit tests and build, and their Playwright specs against the in-memory backend), checked the earlier AI log blocker on #88 was really fixed, posted approving reviews and merged both with merge commits.
+2. Team status: it compared develop with the Milestone 2 work plan, traceability, rendering.md, the AI logs and every follow-up from my earlier reviews, and listed what each member still owes. I reviewed the list.
+3. #103 (my e2e runner and notifications): it merged develop into my branch, ran lint, typecheck, 258 unit tests and build, and the whole npm run e2e suite (24 of 25 passed). It traced the one failure to Member 7's spec (the select is changed before hydration under load; it passes 4 of 4 alone), not to my PR, and I merged #103.
+4. Proxy ECONNRESET (the follow-up I promised in #98): Next.js and the backend both dropped idle keep-alive connections after 5 s and raced. Claude Code set keepAliveTimeout to 65 s and headersTimeout to 66 s in configureApp, added a regression test (it fails without the fix), and documented it as Phase 6 in docs/explanations/frontend-foundation.md. Backend: 639 of 639 tests pass. npm run e2e: 25 of 25 pass, with no ECONNRESET in the log.
+================================================
+================================================
+Date: 2026-12-09
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-14, GEN-15, GEN-16, GEN-17
+Prompt:
+"Can you merge mine first and finish my part completely ?" (continued from the entry above)
+How the output was used:
+Claude Code wrote frontend/e2e/release-walkthrough.spec.ts: as guest, traveller, admin, airline moderator and hotel moderator it opens every work-plan page at 375 px. It checks for no HTTP error, no error state, no not-found heading, no sideways scrolling, and a title and description on public pages, and that other roles are refused. Its first version had wrong assumptions (it treated /login itself as a redirect, read refusals before the client-side redirect finished, and used a rooms endpoint that doesn't exist); these were fixed. A throwaway copy then showed the checks fail for a missing flight and an overflowing page. A first missed not-found page (a member's own "Flight not found" page answered 200) led to a stronger heading check. Final run: 5 of 5 pass, so no page is broken. It moved the shared header row in rendering.md to my section, marked GEN-14, GEN-15 and GEN-17 done in traceability with the walkthrough as evidence, noted the one open GEN-16 item (Member 8's error pages use reset, not retry), and added Phase 7 to docs/explanations/frontend-foundation.md.
+================================================
+================================================
+Date: 2026-12-11
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-03, GEN-04, GEN-16, ACC-10 (release)
+Prompt:
+"Tell me after a full review on everything we've done till now what is missing from the members to do so that we can finish and maybe start with bonus or submit." Then: "Can you finish my part please ?"
+How the output was used:
+1. Release review: Claude Code checked develop (9e6d7b3) against the Milestone 2 work plan, the Milestone 1 audit and traceability. All 54 work-plan routes exist, each with a rendering.md row. Every carry-over item and shared piece is merged, and every member has at least 4 merged Milestone 2 PRs. Checks: backend 639 of 639 tests (run alone), frontend lint, typecheck and 258 unit tests, and npm run e2e 34 of 34 (with the production build and the release walkthrough). It recommended submitting over starting bonuses on deadline day, and I agreed.
+2. My part: it marked GEN-03, GEN-04 and ACC-10 (frontend) done in traceability with the evidence. GEN-03: every component that deletes, cancels, deactivates, suspends, hides or resets asks for confirmation. GEN-04: EmptyState is used in 38 places and there are 39 loading.tsx files. ACC-10: the returnTo login spec. It marked GEN-16 done with one known defect, which it re-checked against the Next.js 16 docs: Member 8's 8 error pages pass reset instead of retry, so "Try again" does not re-fetch. That is Member 8's file to fix, so it was recorded rather than changed. It also added a Milestone 2 release line to traceability, updated the README release steps for Milestone 2, and regenerated AI_PROMPTS.txt from the current logs.
+3. Left for others and for me: Member 8 to put their full name in their AI log and fix the retry defect, Member 7 to use one Student name, then I regenerate AI_PROMPTS.txt, merge develop into main and tag milestone-2.
+================================================
+
+================================================
 MEMBER 2 (ziad-abdou.txt)
 ================================================
+================================================
+Date: 2026-11-28
+Student: Ziad Abdou
+Tool: OpenAI Codex
+Related Requirement: ACC-01, ACC-04, ACC-05, ACC-06, ACC-07a, ACC-08, ACC-09, ACC-10, ACC-12, ACC-13, ACC-14, ACC-15, ACC-16, ACC-17, ACC-19, GEN-07
+Prompt:
+Check the Milestone 2 plan for Member 2 and follow the branch and GitHub flow in the project description. Follow-up: "Implement the full Member 2 scope".
+How the output was used:
+Codex implemented the public account forms, private account pages, administration screens, browser tests and rendering/traceability documentation on separate branches. It reused the team's auth, navigation and form helpers, checked the actual API contracts, and handled the missing airline list with real airline lookup by ID. The three combined browser workflows were tested with headless Chrome at phone width using in-memory MongoDB. The team leader reviews the PRs, and the student remains responsible for reviewing and explaining the work.
+================================================
+
 ================================================
 Date: 2026-11-07
 Student: Ziad Abdou
@@ -442,6 +661,39 @@ Prompt:
 The user relayed the team leader's paperwork-only request to mark the merged Member 2 requirements Done and re-check ACC-10, ACC-11, ACC-12 and ACC-15 against other members' completed work, then instructed: "ok update them".
 How the output was used:
 Codex inspected origin/develop at 8003bd5, the official requirement text, account guards, ownership queries, moderator views, deactivated-author handling, provider search/hold checks, payment start/confirmation and existing test assertions. It updated traceability: the twelve explicitly listed merged requirements and ACC-10/11/12 are Done for the backend; ACC-10 retains its frontend redirect boundary. ACC-15 remains In progress because payment start/confirmation does not recheck provider activity for holds created before deactivation. It refreshed the account explanation with current integration evidence. Validation was documentation diff review, exact row/column preservation and the duplicate-assumption check; no runtime tests were rerun for this paperwork-only change. No application code, .env or shared Atlas data was changed. Team-leader review of this documentation update remains pending.
+================================================
+
+================================================
+Date: 2026-11-28
+Student: Ziad Abdou
+Tool: OpenAI Codex
+Related Requirement: ACC-19
+Prompt:
+Check the Milestone 2 plan for Member 2 and follow the project description's branch and GitHub workflow.
+How the output was used:
+Codex compared the assignment with develop, updated the cookie path for private server-rendered pages, handled older cookies, and updated the contract and tests.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Ziad Abdou
+Tool: OpenAI Codex
+Related Requirement: ACC-10, ACC-13, ACC-15, ACC-19
+Prompt:
+Check the airline choices in the moderator form and /admin/providers when Mohamed Sayed's GET /api/airlines lands, update the AI log, and give accounts.md a final check.
+How the output was used:
+Codex reviewed accounts.md against the account controllers and frontend login flow, correcting cookie scope, cleanup and return URLs. After GitHub access was restored, Codex confirmed that PR #105 added GET /api/airlines to develop. It removed the manual ID lookup from both admin pages and updated requirement traceability. Frontend lint, typecheck, production build and all 254 frontend unit tests passed. All three accounts browser scenarios passed against the seeded in-memory backend. A separate phone-width Chrome check loaded the second page of airlines, created an airline moderator, verified its returned assignment, and deactivated and reactivated the same airline through /admin/providers.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Ziad Abdou
+Tool: OpenAI Codex
+Related Requirement: ACC-09, ACC-13
+Prompt:
+Fix clearing a saved profile phone number (follow-up from #73) and add the optional airline-moderator case to accounts-admin.spec.ts.
+How the output was used:
+The form sends null when the phone field is cleared. The API removes the stored phone in the same update as the other profile fields. Requests that omit phone keep its value. The profile browser test saves a number, clears it and checks both results after reload. The admin browser tests verify the exact hotel or airline assignment and the mandatory first-login password change. All 26 accounts API tests, four accounts browser tests and 258 frontend unit tests passed. Frontend lint, typecheck and the production build passed. Browser tests used installed Chrome and the team's seeded in-memory backend.
 ================================================
 
 ================================================
@@ -591,6 +843,77 @@ Prompt:
 Check whether the infant fare rounding in flight search matches the booking total (A-308) by reading Member 4's code only, and check that my flights code never writes to bookings (A-304).
 How the output was used:
 Claude compared Member 4's calculateFlightPricing (A-42) with my search code. Both round each infant fare first and then the total, so I did not need to ask Member 4. I changed totalFare in flight-search.service.ts to use the same formula as booking (fare * 0.1) and recorded A-314. A search for the word "booking" in my flights code showed only read-only lookups, so A-304 stays as written. Member 4's code was only read, not changed. I ran typecheck and the flight e2e tests. I did not test a fare that lands exactly on half a cent, so the formula change is a safety step and not a confirmed bug fix.
+================================================
+
+================================================
+Date: 2026-12-04 to 2026-12-05
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-01, FLT-30, GEN-04, GEN-05, A-317
+Prompt:
+Short version, not word for word. PR 1 of my Milestone 2 work: add GET /api/airlines (public, paginated, search and sort; admins also see inactive airlines and can filter with isActive), GET /api/airlines/:id/flights (assigned moderator only, any status, UTC plus local times and seat counters) and an AIRLINE_CREATED audit entry written in the same transaction as the airline, with an e2e test.
+How the output was used:
+The chat wrote the endpoints, the audit entry and backend/test/e2e/airlines-lists.e2e-spec.ts on branch feature/FLT-01-airline-lists (3 commits). I ran the full backend suite (49 suites, 638 tests passed). No other AI tool was used. On 2026-12-10 I found a bug in the flight list of this PR; it is described in the entry dated 2026-12-10.
+================================================
+================================================
+Date: 2026-12-04 to 2026-12-05
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-11, FLT-12, FLT-15, FLT-17, GEN-06, A-307, A-308
+Prompt:
+Short version, not word for word. PR 2: the /flights search page and the /flights/[id] details page, server-rendered with all search state in the URL, copying Eyad Alsayed's /hotels pattern, with embeddable FlightSearchForm and FlightResults. A round trip picks the outbound flight first and then the return list, and "Book" links match Mohamed Nasr's /flights/{id}/book page.
+How the output was used:
+The chat wrote frontend/components/flights/, the two pages with their loading and not-found states and tests/unit/flights-search-params.test.ts on branch feature/FLT-11-search-ui (2 commits). I ran lint, build and npm test (212 unit tests passed). No other AI tool was used. I did not record a browser check of this PR when I made it.
+================================================
+================================================
+Date: 2026-12-04 to 2026-12-05
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-01, FLT-08, FLT-09, FLT-30, GEN-08, A-315 to A-317
+Prompt:
+Short version, not word for word. PR 3: the airline moderator pages /airline (the page login sends moderators to, which was a 404), /airline/profile with the logo upload, /airline/policies with the baggage and cancellation editors, and /airline/flights, copying Member 1's page conventions and the existing hotel and admin pages. I uploaded the real files of those pages first so the chat would not guess the helpers.
+How the output was used:
+The chat wrote the dashboard helpers, schemas and forms (commits b7924f3, d3f1d6b, 27b0779 on branch feature/FLT-04-flight-management, which holds PR 3 and PR 4), loading and error states for every page and unit tests in tests/unit/airline-dashboard.test.ts. No other AI tool was used. I tried the pages in the browser. On 2026-12-10 lint, build and npm test were run on the PR 5 branch, which contains this code, and all passed.
+================================================
+================================================
+Date: 2026-12-04 to 2026-12-05
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-01, FLT-03, FLT-04, FLT-05, FLT-06, GEN-03
+Prompt:
+Short version, not word for word. PR 4: /airline/flights/new, /airline/flights/[id] (edit times, cabins, prices and seats, and cancel with a confirmation dialog), a link from the flights list to Member 4's bookings page, and /admin/airlines (list, create form, deactivate through Member 2's provider action).
+How the output was used:
+The chat wrote the flight form schemas and helpers, the create, schedule, cabin and cancel components, the two pages and /admin/airlines (commits 0810b10, bbcec83, faa2318, de57acf), with unit tests in tests/unit/airline-flight-forms.test.ts. No other AI tool was used. I tried create, edit and cancel in the browser. On 2026-12-10 lint, build and npm test were run on the PR 5 branch, which contains this code, and all passed.
+================================================
+================================================
+Date: 2026-12-06
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-01, FLT-03, FLT-04, FLT-05, FLT-06, FLT-30, GEN-16, A-315 to A-317
+Prompt:
+Short version, not word for word. PR 5: 1 to 3 Playwright tests for my airline workflow, my rows for docs/frontend/rendering.md and docs/requirements/traceability.md, the frontend section of docs/explanations/flights.md and my AI log. I uploaded a dump of the docs, Member 4's e2e spec and conventions.md, and then a dump of all my page and component files.
+How the output was used:
+The chat noticed that PR 1 and PR 2 were not merged and that PR 3 and PR 4 share one branch. It wrote e2e/flights-airline.spec.ts (three tests: a moderator creates a flight, adds and edits a cabin, finds it in the list and cancels it after the dialog; the access rules for guest, traveller and another airline's flight; an administrator creates an airline), modelled on Mohamed Nasr's flight-booking.spec.ts, plus a temporary Playwright config that is not committed, the rendering and traceability rows, A-315 to A-317 and the flights.md section. The tests were written from the page source without running them. I ran them on 2026-12-10 with npm run e2e and all 3 passed. The first runs failed for two reasons: the flight list was empty because of a backend bug (see the entry dated 2026-12-10), and two checks matched the same text twice on the page, which I fixed in the test by matching only the visible copy. The /flights search pages are not covered by a browser test yet.
+================================================
+================================================
+Date: 2026-12-10
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-01, FLT-30, A-315 to A-317
+Prompt:
+Short version, not word for word. Finish PR 5: run the Playwright tests, find out why the airline flight list was empty in the browser tests, update my branch from develop and resolve the merge conflicts.
+How the output was used:
+I ran every command myself and pasted the results back. The chat first guessed that the pagination helper was the cause, and that guess was wrong. A temporary debug line in the compiled backend (not committed) showed 1260 flights in total, 0 matching the airline id as a string and 540 matching it as an ObjectId. The cause was GET /api/airlines/:id/flights in backend/src/flights/airline-flights.service.ts comparing the airline id as a string, while the seed and the API store it as an ObjectId. The test helper makeFlight in backend/test/e2e/airlines-lists.e2e-spec.ts, which the chat wrote for PR 1, also stored a string, so PR 1's own tests passed and hid the bug. The fix uses new Types.ObjectId(airlineId) in the service and in the test helper. I ran PR 1's tests and checked the real backend (540 flights), and the fix was merged in PR #105. The chat also gave the steps to merge develop into my branch and keep both sides of the conflicts in assumptions.md, rendering.md and traceability.md (no teammate text was dropped, no duplicate A numbers), to fix two test selectors, and to install Playwright's Chromium for the team runner. After that the 3 tests, lint, build and npm test passed.
+================================================
+================================================
+Date: 2026-12-10
+Student: Mohamed Sayed
+Tool: Claude (claude.ai chat)
+Related Requirement: FLT-17, GEN-06
+Prompt:
+Short version, not word for word. Fix the two code items from the review: the /flights/[id] title shows city ids, and some helpers were copied into components/airline/ instead of imported.
+How the output was used:
+I pasted the details page, types.ts and the helper files. The flight response only has cityId and no city name, so the chat did not invent a city lookup; the title now uses the airport codes, like the page metadata. cabinLabel, describeRefundTiers, CABIN_CLASSES and CabinClassName were duplicated in airline-utils.ts and flight-form-utils.ts, so I removed the copies and they re-export the ones in flights/flight-utils.ts, so no other import changed. This is PR #NUMBER. I ran lint, npm test and build on that branch and they passed. No other AI tool was used.
 ================================================
 
 ================================================
@@ -763,6 +1086,134 @@ I added unit and e2e coverage, updated assumptions A-37 and A-417, traceability,
 ================================================
 
 ================================================
+Date: 2026-11-28
+Student: Mohamed Nasr
+Tool: Codex
+Related Requirement: FLT-12, FLT-22
+
+Prompt:
+Short version, not word for word. I gave Codex the PR 1 requirements for the Milestone 2 frontend booking page (branch feature/FLT-19-hold-countdown): implement /flights/[id]/book as an SSR + client page, load the outbound flight and optionally the return flight by ID, let the user choose a cabin and passenger counts, POST to /api/flight-bookings/hold, show a countdown from expiresAt, resume from ?bookingId= on refresh without creating a second hold, show an expired state with a start-again button, redirect guests to /login?returnTo=... and refuse admin and moderator roles.
+
+How the output was used:
+Codex produced the first version: frontend/app/flights/[id]/book/page.tsx, loading.tsx, error.tsx, and frontend/components/flight-bookings/flight-booking-hold-form.tsx. The files were not committed. I passed them to Claude Code for review before staging.
+================================================
+
+================================================
+Date: 2026-11-28
+Student: Mohamed Nasr
+Tool: Claude Code (claude-sonnet-4-6)
+Related Requirement: FLT-12, FLT-22
+
+Prompt:
+Review the Codex diff against the PR 1 requirement list (hold form, countdown from expiresAt, resume with ?bookingId=, no second hold on refresh, disabled submit while pending, expired state, round-trip params and error states, guest redirect with returnTo, moderator/admin refused). Fix the two known lint problems: unused type Search in page.tsx and setState called synchronously in useEffect in the hold form. Run npm run lint and npm run build in frontend, show the final diff and a short summary. Do not commit.
+
+How the output was used:
+Claude Code found five problems in total, not two: (1) unused type Search on page.tsx line 15; (2) bookingResult?.booking not narrowing the TypeScript union correctly, causing three TS errors on lines 57-59; (3) cityId missing from the FlightDetails airport interface while the page used it in JSX; (4) refreshCountdown() called synchronously in useEffect. It fixed all four locations, confirmed HOLD_EXPIRED as the only relevant backend error code from the service source, and verified the POST body shape matches HoldFlightBookingDto. npm run lint, npm run typecheck and npm run build all passed after the fixes. I reviewed each change before staging.
+================================================
+
+================================================
+Date: 2026-11-28
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-19, FLT-21, FLT-22
+
+Prompt:
+Short version, not word for word. Build part 2 of /flights/[id]/book on branch feature/FLT-19-passengers-summary: pick the step from GET /api/flight-bookings/:id so a refresh resumes (?bookingId= alone must work for round trips); a passenger form with one block per traveller from the hold's counts, RHF + Zod via the shared form helpers, backend field errors on the right fields, dynamic extra bags with weight, free-bag and max-kg hints, age-rule hint, submit disabled while pending; a summary with each leg in its airports' local times, travellers, fare/baggage/total, the hold countdown, "Edit passengers" only if the backend allows resubmission and "Continue to payment" to Member 6's checkout. Treat a pending hold past expiresAt as expired; confirmed/other statuses get no payment actions. Pure logic in a separate file with unit tests. Plan first, then code; lint, typecheck, build and unit tests; no commit.
+
+How the output was used:
+Claude Code planned first and I amended the plan twice before approving it. It read the backend service and confirmed POST /api/flight-bookings replaces passengers while the hold is PENDING_PAYMENT and not expired, so "Edit passengers" was kept. It also found that the booking detail response has no cabinId and never returns document numbers, so cabins are matched by flight + cabin class and document numbers must be re-entered when editing. It added booking-utils.ts (step logic, countdown, checkout constant 'FLIGHT'), passenger-schema.ts (Zod 4 rules), a countdown hook, the passenger form and the summary, and changed the page and the hold form. 20 new unit tests; npm run lint, typecheck, build and npm test passed. Not checked with a real login yet: e2e is blocked by the cookie Path issue and Member 6's checkout route is not merged. In a follow-up I asked it to remove the hold form's unreachable resume code, add assumptions A-418 to A-420, update my traceability rows for FLT-12, FLT-19, FLT-21 and FLT-22, and add the frontend section to docs/explanations/flight-bookings.md; lint, typecheck, build and npm test passed again. I reviewed the diff before staging.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-12, FLT-19
+
+Prompt:
+Short version, not word for word. Manual testing showed that "Hold seats" on /flights/[id]/book failed with "flightId must be a mongodb id" and "cabinId must be a mongodb id", and the cabin dropdown ignored ?cabinClass=ECONOMY. I asked Claude Code to read the normaliser in frontend/lib/api and confirm the shape the page receives, then read `id` instead of `_id` everywhere in my files (types, cabin options, the hold request body for both legs, the return-cabin lookup and the summary's cabin matching), make the dropdown default follow ?cabinClass=, move the flight-to-cabin mapping into a pure helper with a unit test on a normalised payload, and check whether the Next dev overlay's "1 Issue" was a duplicate-key warning.
+
+How the output was used:
+Claude Code confirmed that serverFetch and apiClient pass every response through normalizeIds, so GET /api/flights/:id arrives with `id` on the flight, the airline and each cabin, and no `_id`. My own FlightDetails type still declared `_id`, so the ids were undefined at runtime without a type error. It moved FlightDetails, FlightCabin and CabinOption into booking-utils.ts with `id`, added the pure helpers toCabinOptions, chooseCabinByClass, findCabinById and buildHoldBody there, and changed page.tsx and the hold form to use them. It added 5 unit tests that start from a raw backend payload with `_id`, run it through the real normalizeIds and check the ids, the default cabin and the hold body for both legs. Lint, typecheck, build and npm test (105 passed, 25 of them mine) passed. It then checked the page on my running in-memory backend while signed in as the seeded demo traveller: ECONOMY was preselected with real cabin ids, the hold request returned 201, the passenger step loaded, and the dev overlay showed no issue. The old "1 Issue" was most likely React's key warning from options with undefined keys; that is inferred, because the old badge was not seen again. Earlier in the same session it merged origin/develop into the branch with a merge commit, keeping A-507 first and then my A-418 to A-420 in assumptions.md, and reported the state of develop. I reviewed the diff before committing.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-25, GEN-11
+
+Prompt:
+Summary, not word for word. On branch feature/FLT-25-my-bookings-ui (stacked on PR 2, not merged yet), build my flight bookings page, /bookings/flights:
+- Page: a server-rendered list of the traveller's bookings from GET /api/flight-bookings. Travellers only; admins and moderators go to /forbidden.
+- Tabs: Upcoming (default), Past, Cancelled and an Expired filter, kept in the URL (?group=&page=) so any view can be shared. Read the backend query and response DTOs first and use their exact names (group=UPCOMING|PAST|CANCELLED or status=EXPIRED, page, limit, sort).
+- Cards: reference, route and flight numbers, departure in the airport's local time with its zone, travellers, total and a status badge. A held booking links back to the booking page to continue; an expired hold shows "Hold expired" with no link.
+- States: loading, error, a different empty state for each tab, pagination and a phone-sized layout.
+- Rules: reuse the shared UI kit, API helpers and my booking-utils.ts; never read _id (responses are normalised to id); no new packages, no shared-file changes, no commit.
+- Docs and tests: rendering.md rows, my traceability rows, my explanation section, assumptions from A-421, and pure unit tests on a sample payload passed through normalizeIds.
+- Plan first and wait for my OK.
+My answers to the plan: take airport time zones from every page of GET /api/airports, with a local-time fallback so the page never fails; only Confirmed, Completed and Cancelled bookings link to details; use requireRole('USER'); add only an append-only Member 4 note to the GEN-11 row. After review: show "No reference yet" on the reference line instead of "Awaiting payment".
+
+How the output was used:
+Claude Code read FlightBookingListQueryDto (group=UPCOMING|PAST|CANCELLED, status=EXPIRED which overrides group, page, limit up to 50, sort firstDepartureAt/createdAt/status), the list item DTO (no expiresAt, no IANA zone), listForUser (stale holds expired before listing) and GET /api/airports (no code filter, so every page is read with Member 1's fetchAllPages and publicFetch cached for an hour, falling back to an empty map). It added app/bookings/flights/page.tsx, loading.tsx and error.tsx, components/flight-bookings/booking-list-utils.ts (tab to query, status badge, continue/details/no link, route label, departure display) and flight-booking-card.tsx, and 8 unit tests in tests/unit/flight-booking-list.test.ts. It added assumptions A-421 (trust the backend status to decide "Continue booking") and A-422 (tabs and sort), the /bookings/flights rendering row, my FLT-25 traceability note and an append-only Member 4 note on GEN-11, and a /bookings/flights section in docs/explanations/flight-bookings.md. After my review, a booking with no reference shows "No reference yet" on the reference line (a pure referenceLabel helper with a unit test), so "Awaiting payment" appears only on the status badge. Lint, typecheck, build and npm test passed. I reviewed the diff before staging.
+================================================
+
+================================================
+Date: 2026-11-30
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-23, FLT-25, FLT-26, PAY-03, GEN-03
+
+Prompt:
+Summary, not word for word. Build PR 4, the flight booking details page /bookings/flights/[id], on a new branch feature/FLT-26-booking-details-ui from develop (my PRs #70 and #76 are merged). Plan first, read-only:
+- Read my work plan section, traceability, assumptions, rendering.md, my explanation doc and the real backend contracts for the detail, cancel (preview with confirm=false, then confirm with the expected amount and percent, 409 REFUND_QUOTE_CHANGED), payment/refund objects and the e-ticket PDF.
+- Page: SSR with requireRole('USER'); friendly not-found; loading and error; reference, status, legs in local time, cabin, travellers, price, payment and refund.
+- Actions: Continue booking for a held booking, e-ticket and cancel for confirmed ones; cancel through a confirmation dialog that shows the refund and previews again on a 409.
+- Pure unit tests, docs (rendering, traceability, explanation, assumptions from A-423) and this log. Frontend only; no new packages.
+My answers to the plan: a refresh-first e-ticket button; Completed bookings also get the e-ticket; "View details" on pending and expired list cards too, keeping "Continue booking" on pending; leave A-417 untouched and correct it through A-423.
+
+How the output was used:
+Claude Code read the backend and found that the 409 REFUND_QUOTE_CHANGED response reaches the browser without the new quote (the global error filter keeps only code, message and details), so the page previews again; this also corrected its own earlier claim. It created app/bookings/flights/[id]/ (page, not-found, loading, error), components/flight-bookings/booking-details-utils.ts (actions per status, payment and refund labels, quote text, exact confirm body, 409 handling), cancel-booking.tsx (ConfirmDialog flow), e-ticket-button.tsx (refreshSession, then open the PDF), flight-booking-details.tsx, a shared AirportTime component and airport-zones.ts (moved out of the list page). It extended BookingDetail with the payment, refund and departure fields, and changed the list cards to the new links (bookingActions), updating their tests. It added tests/unit/flight-booking-details.test.ts on a sample passed through normalizeIds, including the confirm sequence (confirmCancellation) run against a fake POST: a 409 REFUND_QUOTE_CHANGED triggers exactly one new preview and never a second confirm. It added assumptions A-423 and A-424 (A-417 untouched), the rendering row, append-only traceability notes on FLT-23, FLT-25, FLT-26, PAY-03 and GEN-03, and a details section in docs/explanations/flight-bookings.md. Lint, typecheck, build and npm test passed. Not yet verified by me: the e-ticket download and the cancel flow against a real confirmed booking. I will test them manually after the build and record the result here only once I have confirmed it.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-29, GEN-05, GEN-16 (and follow-ups on FLT-25, FLT-26, PAY-03)
+
+Prompt:
+Summary, not word for word. Build PR 5, the airline moderator's bookings page /airline/flights/[id]/bookings, on a new branch from develop (PR 4 is merged). Plan first, read-only:
+- Find the real backend contracts for GET /api/flights/:id/bookings and the CSV export, and how a moderator is tied to an airline.
+- Page: SSR for airline moderators only; table with reference, passengers, cabin, seats, status, price and booking time; pagination, and filters or sort only if the backend supports them; empty, not-found and forbidden states; phone width; CSV export with a plain link.
+- Follow-ups from the leader's review of PR 4 as a separate commit: the retry prop in my three error.tsx files and two traceability.md fixes.
+- Pure unit tests, docs and this log. Frontend and docs only; no new packages.
+My answers to the plan: a CSV link that refreshes the session first, a flight header with a plain-title fallback, and three sort links. I also asked for tests of the three statuses in the backend's real casing, a check that page links keep the sort and a new sort goes back to page 1, seats remaining shown even for an empty list, and a check of the FLT-29 text for columns the backend does not return.
+
+How the output was used:
+Claude Code read the controller, DTOs, service and access helper and found that the items have no price, booking time or id. It checked FLT-29 in the Excel: it asks for reference, passenger names, cabin, seats, status, seats remaining per cabin and the CSV, all of which the backend returns, so price and booking time were left out. It created app/airline/flights/[id]/bookings/ (page, loading, error, not-found), components/flight-bookings/moderator-bookings-utils.ts (row mapping, sort whitelist, links, 403/404 handling), moderator-bookings-table.tsx and export-passengers-link.tsx, added the flight status to the FlightDetails type, and wrote tests/unit/flight-moderator-bookings.test.ts. It added assumptions A-425 and A-426, the rendering row, an append-only FLT-29 traceability note and a section in docs/explanations/flight-bookings.md, and made the PR 4 follow-ups. Lint, typecheck, build and npm test passed.
+Checks were run with a scripted headless Chrome against the in-memory backend (9 checks, all passed). The filled-table checks used test rows written directly into the in-memory database. Not tested with a booking confirmed through a real Stripe payment.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-12, FLT-19, FLT-21, FLT-22, FLT-23, FLT-25, FLT-26, FLT-29, GEN-11
+
+Prompt:
+Summary, not word for word. Complete the remaining items of my Milestone 2 module, following the team leader's review of PR 5:
+- Add 1 to 3 Playwright tests for my main workflow (hold, passengers, summary, checkout), ready for the integration days (4 to 6 December), following the existing checkout and hotel booking specs.
+- Close the other open points of my module and bring its documentation up to date.
+The rules I set for my Milestone 2 work applied here too: frontend and docs only, no new packages, no secrets, the in-memory backend only (never Atlas), and an honest record of what was and was not tested.
+
+How the output was used:
+Claude Code wrote frontend/e2e/flight-booking.spec.ts with three tests: the booking flow up to checkout, a held booking in the list and details (and "not found" for another traveller), and the airline moderator's page with the CSV export. It corrected the A-419 status and a comment in booking-utils.ts (Member 6's checkout route is merged now), my traceability rows and docs/explanations/flight-bookings.md.
+The spec was run against the in-memory backend and a production build of the frontend, with installed Chrome and a temporary Playwright config, because the e2e config is not on develop yet: 24 of 24 passed with each test repeated 8 times in parallel. In one run of the whole e2e folder the booking test failed because the Next.js proxy dropped the registration request (ECONNRESET), so the test setup now retries it; after that it passed in six more runs of the whole folder. In some runs tests of other members failed; most of them also failed in runs without this spec.
+The e-ticket and cancel flows of PR 4 were checked with a scripted headless Chrome against the in-memory backend (5 checks, all passed). The bookings were set to Confirmed, with a payment record, directly in the in-memory database. Not tested with a booking paid or refunded through Stripe.
+================================================
+
+================================================
 MEMBER 5 (eyad-alsayed.txt)
 ================================================
 ================================================
@@ -876,6 +1327,67 @@ The leader asked Member 5 to call AuditLogService in backend/src/hotels for HOTE
 How the output was used:
 Claude wrote the change as a patch: the controllers pass the logged-in user, and each action writes its audit entry with AuditLogService in the same transaction as the change (deactivate/reactivate only when the state really changes; a refused request writes nothing; a failed audit write rolls the action back). It also wrote test/e2e/hotels-audit.e2e-spec.ts (5 tests), Q16 in hotels.md and the HTL-01, HTL-06 and GEN-07 traceability notes. I applied the patch in my Codespace (checksum and git status checked), ran typecheck, the three hotel suites (66 passed), the full suite (44 suites, 566 tests passed) and the build.
 ================================================
+================================================
+Date: 2026-11-25
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-01, HTL-15, GEN-05, A-504, A-506
+Prompt:
+My Milestone 2 carry-over (team-work-plan-m2, Member 5; M1 audit F2 and F7): add GET /api/hotels (admins also see inactive hotels) and paginate GET /api/hotels/:id/rooms/available with the shared envelope. Guide me through it in my Codespace.
+How the output was used:
+Claude wrote the change as a patch: GET /api/hotels (public, paginated with Member 1's paginate(); filters search, cityId, countryCode; admins also see deactivated hotels and can filter by isActive, everyone else only active ones; sort name, starClass, ratingAvg, createdAt) and the available-rooms endpoint in the shared envelope (stay fields on top, items/page/limit/total/totalPages, sort pricePerNight or -pricePerNight). It also wrote 3 new e2e tests, updated 2 existing ones, A-506, the A-504 update, Q17 in hotels.md and the HTL-01, HTL-15 and GEN-05 traceability notes. I applied the patch in my Codespace (checksum and git status checked), ran typecheck, hotels-search and swagger-entry (29 passed), the full suite (48 suites, 608 tests passed) and the build.
+================================================
+================================================
+Date: 2026-11-27
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-02, HTL-11, HTL-12, HTL-15, HTL-24, ITN-25, A-507
+Prompt:
+My next Milestone 2 deliverable (team-work-plan-m2, Member 5, Sun 29 Nov): the /hotels search page and the /hotels/[id] details page (both SSR), with an embeddable HotelSearchForm and HotelResults for Member 7 (ITN-25). Guide me through it in my Codespace.
+How the output was used:
+Claude wrote the pages as a patch: /hotels reads the search from the URL (A-66 names plus price, rating, sort and page), calls GET /api/hotels/search and shows the results with pages, or the backend's message for a refused search; /hotels/[id] shows the profile, photos, amenities, check-in/out times, cancellation tiers, rating and reviews (5 per page), and with dates the free rooms, where the visitor ticks rooms and "Book" opens Member 6's /hotels/[id]/book with roomIds (A-507). It also wrote the loading states, 15 unit tests (tests/unit/hotels-search-params.test.ts), the frontend section of hotels.md (Q18-Q23), A-507 and the traceability notes. I applied the patch in my Codespace (checksum and git status checked), ran lint, typecheck, the unit tests and the build, and tested both pages in the browser against the seeded in-memory backend (npm run backend:memory), including a phone-sized screen. My test found that a search with no destination failed with "Validation failed", because the backend needs a city or a country. Claude sent a second patch: the form now requires a country, a URL with no destination shows a prompt without calling the backend, and the backend's field errors appear under the fields. I applied it, re-ran the checks (80 tests passed, build OK) and re-tested in the browser.
+================================================
+================================================
+Date: 2026-12-02
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-23, HTL-24, GEN-09, A-507, A-508
+Prompt:
+My review form for Member 6 (team-work-plan-m2, HTL-23: rating 1-5, text up to 1000, edit and delete) is late, and Mazen's PR #68 follow-ups are open (rendering.md rows, Member 8's report button on reviews, A-507 agreement). Prepare it as a patch and guide me through it in my Codespace.
+How the output was used:
+Claude found that the API had no way to read a traveller's review of a reservation, so a page could not show it (or edit or delete it) after a reload.
+It added GET /api/hotel-bookings/:id/review (my review, or null; another user's booking is 404), added userId to every review view, and wrote 3 backend e2e tests (A-508).
+On the frontend it wrote BookingReview (server) and ReviewForm (client) for Member 6's /bookings/hotels/[id]: star rating, optional text with a counter, then the review with Edit and Delete (with confirmation), plus 3 unit tests.
+It also put Member 8's Report button on each review of /hotels/[id] (hidden on your own), added my rows to docs/frontend/rendering.md, marked A-507 as agreed, and updated hotels.md (Q24-Q25) and traceability.
+I applied the patch in my Codespace (checksum and diff size checked), ran the whole backend e2e suite (37 suites, 508 tests passed), lint, typecheck, the frontend unit tests (191 passed) and the build, and checked that the new endpoint is in Swagger.
+================================================
+================================================
+Date: 2026-12-07
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-01, HTL-03, HTL-04, HTL-05, HTL-06, HTL-08, HTL-09, HTL-10, A-509
+Prompt:
+Mazen's Milestone 2 status: the hotel moderator dashboard is missing (moderators get a 404 after login) and the freeze is today. Build /hotel, /hotel/profile, /hotel/policies, /hotel/rooms, /hotel/rooms/[id] and /hotel/availability as a patch and guide me through it in my Codespace.
+How the output was used:
+Claude wrote the six pages, built like Member 3's airline dashboard: one loader that reads the moderator's ONE hotel (requireModerator, GET /api/hotels/:id), forms that mirror the backend DTOs, confirmations before deactivating or deleting, and the backend's errors shown in the forms and dialogs.
+It used the existing endpoints only; blocks are read from the status view (A-509). It also wrote 9 unit tests, 6 rendering.md rows, traceability notes, the hotels.md dashboard section (Q26-Q29), and fixed the comment Mazen flagged in types.ts.
+I applied the patch in my Codespace (checksum and diff size checked), ran lint, typecheck, the unit tests (250 passed) and the build, and tested every page as mod.nile-garden@travel.test against the seeded in-memory backend, including a phone-sized screen.
+Logging in first failed with "Request origin is not allowed"; Claude found that Codespaces rewrites the Origin header, and starting the backend with E2E_CORS_ORIGINS fixed it (no code change).
+My test also found the photo upload hint repeated "JPG or PNG"; Claude gave a one-line fix, which I applied and re-checked (250 passed).
+================================================
+================================================
+Date: 2026-12-07
+Student: Eyad Alsayed
+Tool: Claude (claude.ai chat)
+Related Requirement: HTL-01, HTL-03, HTL-04, HTL-06, HTL-08, ACC-15, A-510
+Prompt:
+Start PR B: build /admin/hotels (hotel list and create form) and my 1-3 Playwright tests for the hotel workflows, as a patch, and guide me through it in my Codespace.
+How the output was used:
+Claude wrote /admin/hotels like Member 3's /admin/airlines: every hotel (deactivated ones too) with status tabs, name, country and city filters, a sort and pages kept in the URL; a New hotel form that reuses my /hotel/profile form; and Deactivate/Reactivate with Member 2's confirmation.
+It also wrote 4 unit tests, 3 Playwright tests (admin creates and deactivates a hotel; a new moderator adds a room, dates and a block; a traveller gets /forbidden), A-510, the rendering row, traceability notes and hotels.md Q30-Q33.
+It noticed that other members' booking tests use the first hotel by name, so my test hotels start with "Z" and are in Riyadh and Tokyo.
+I applied the patch on the latest develop (checksum checked), ran lint, typecheck, the unit tests (254 passed) and the build, and ran my 3 browser tests with the other hotel tests on the in-memory seeded backend using Member 1's runner config from PR #103 (not committed): 12 passed.
+================================================
 
 ================================================
 MEMBER 6 (mohamed-reyad-mohamed.txt)
@@ -983,6 +1495,76 @@ Act on the team leader's follow-ups (indentation nit, live Stripe check) and gui
 How the output was used:
 Claude Code fixed the stray indentation on the automatic_payment_methods lines and walked me through the live run. Problems along the way: the new Stripe CLI needs --events (quoted in PowerShell), a TLS certificate error to Atlas (fixed with NODE_OPTIONS=--use-system-ca), the 15-minute access cookie and 10-minute hold expiring between steps, and Swagger's pre-filled search parameters. I ran the run myself: a pm_card_visa PaymentIntent was confirmed by the signed webhook, the two-step cancellation refund reached REFUNDED, pm_card_chargeDeclined failed with a notification, the retry (attempt 2) confirmed, and refund.updated webhooks returned 200. I cancelled the test bookings afterwards. Claude Code updated the PAY-01 and PAY-03 rows, the payments explanation and the README to record the live verification.
 ================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: PAY-03, HTL-16, HTL-17, HTL-18, HTL-20, HTL-22
+Prompt:
+I am Member 6. Read the Milestone 2 work plan and the team leader's message, find what is still not finished for me and do it. Then: I want to make at least 3 PRs.
+How the output was used:
+Claude Code compared my Milestone 2 section with develop. The refund notification was already sent inside the flight cancellation transaction, so nothing was needed there. It split my backend carry-over into three PRs: (1) an e2e test where 12 parallel holds race for 3 rooms and exactly 3 succeed (HTL-18); (2) Swagger response schemas for the four hotel-booking routes, with a test that reads the Swagger document; (3) the latest payment and refund (status and amounts only, no Stripe ids) on GET /api/hotel-bookings/:id, with an e2e test (PAY-03). It updated traceability (HTL-18, PAY-03) and the hotel-bookings explanation. Typecheck passes and the hotel-bookings suite passes on each branch. In the full run the only failures were the known Swagger read ECONNRESET flakes and Member 4's date-dependent unit test that the leader's PR #79 fixes. Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: PAY-01, PAY-02, PAY-04, HTL-17, FLT-23
+Prompt:
+Build my checkout pages (/checkout/[type]/[id] and its result page) from the Milestone 2 work plan. Load Stripe.js from js.stripe.com instead of adding npm packages.
+How the output was used:
+Claude Code built the SSR checkout page (booking summary, policy snapshot in plain English, hold countdown) with a client form that records policy acceptance, creates a PaymentMethod in Stripe's iframe and calls POST /api/payments or the retry endpoint, and the SSR result page that re-reads the booking until the webhook confirms it. It added unit tests for the pure checkout logic, a Playwright spec (guest redirect, traveller up to the payment step, another user's booking is not found), rendering.md rows, A-601 and A-602, traceability notes and the payments explanation. In the browser against the in-memory backend it checked hotel and flight checkout, the policy error, Stripe's card errors, the not-found page and phone width, and fixed a bug where a missing booking showed a generic error instead of "not found". The live charge (4242 and 4000 0000 0000 0002) still has to be run by me with the real test keys and stripe listen. Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-16, HTL-18
+Prompt:
+Start the hotel booking page (/hotels/[id]/book) from my Milestone 2 section.
+How the output was used:
+Claude Code built the SSR page that reads Member 5's hand-over (A-507), checks which picked rooms are still free, and a client form for adults and children's ages per room that mirrors the backend's occupancy rules and holds all rooms with one POST /api/hotel-bookings before opening the shared checkout. It added unit tests for the pure logic, a Playwright spec (two rooms with a child, an over-capacity error, hold, checkout; a broken hand-over), the rendering row, A-603, traceability notes and the hotel-bookings explanation. In the browser against the in-memory backend it checked the hold, the per-field errors, the "rooms no longer free" case and phone width. The first Playwright run failed because the test typed before React had hydrated the form; the test now waits for hydration. Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-20, HTL-21, PAY-03, GEN-11
+Prompt:
+Start the reservations PR: /bookings/hotels and /bookings/hotels/[id] from my Milestone 2 section.
+How the output was used:
+Claude Code built the SSR list with Upcoming / Past / Cancelled / Expired holds tabs and pagination in the URL, and the SSR details page with the reservation, payment and refund status and a client cancel dialog that previews the refund and confirms with the exact quote (re-previewing on REFUND_QUOTE_CHANGED). It reused the checkout's summary and policy cards. It added unit tests for the pure logic, a Playwright spec (a held reservation in the list and its details; another user's reservation is not found), rendering rows, A-604, traceability notes and the hotel-bookings explanation. In the browser against the in-memory backend it checked the list, the details and phone width. The cancel dialog could not be run there, because a reservation only becomes Confirmed after a real Stripe payment; I will check it with stripe listen. Member 5's review form is not on develop yet, so no review form is shown for now (A-604). Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-22
+Prompt:
+Start the hotel moderator reservations page (/hotel/reservations) from my Milestone 2 section.
+How the output was used:
+Claude Code saw that HTL-22 asks for the guest but the moderator endpoint returned only a user id, so in my hotel-bookings module it added the guest's account name (not the email) and an id to each reservation, with a Swagger schema and an e2e assertion. It then built the SSR page that uses the moderator's own hotel from their account, with guest, dates, rooms and guests, status and total, paginated in the URL. It added a unit test, a Playwright spec (a new guest's hold appears for the Nile Garden moderator; a traveller is sent to /forbidden), the rendering row, A-605, the HTL-22 traceability note and the hotel-bookings explanation. While writing the backend test it first put the guest account into the wrong test; it found this by debugging the failing assertion and moved it. The Playwright specs pass with one or two workers; with more, the local in-memory backend sometimes refused connections, which is an environment limit, not a page bug. Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-12-10
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-23, HTL-16, HTL-18, HTL-20, HTL-21, HTL-22, PAY-01, PAY-02, PAY-04
+Prompt:
+My team leader's release review asked me to: make HTL-23 reachable by showing Member 5's BookingReview on /bookings/hotels/[id]; record a live Stripe run from the frontend; and fix the traceability rows that run the Milestone 1 and Milestone 2 text together. Finish all of it and open the PR.
+How the output was used:
+Claude Code added Member 5's <BookingReview> (merged in #99) to the side column of /bookings/hotels/[id] and replaced the comment saying the form wasn't on develop. Because the seeded data has no Completed stay and the e2e backend has no Stripe keys, it checked the page by hand on a scratch copy of the in-memory backend (never Atlas) that added one Completed and one Confirmed stay for user1: the Completed stay showed "How was your stay?", a 4-star review saved and then showed with Edit and Delete; the Confirmed stay showed the "reviews open after check-out" note; both at phone width. It added a Playwright assertion that an unpaid hold shows no review section. It put the missing ". " between the Milestone 1 and Milestone 2 notes in the HTL-16, 18, 20, 21, 22, 23 and PAY-01, 02, 04 traceability rows, added the wiring to the HTL-23 row, updated A-604, the rendering row and the hotel-bookings explanation (new TA question 14). The live Stripe run from the frontend (4242 succeeds, 0002 declines, retry, paid cancel) needs my Stripe test keys and stripe listen, so Claude Code did not do it and did not record it as done; I run it myself before the release. Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-12-10
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: PAY-01
+Prompt:
+A teammate reported that in dev mode a second checkout without a page refresh shows a card box that can't be typed in, caused by the Strict Mode cleanup in checkout-form.tsx, with a suggested fix. Make the fix on a new branch and open a PR.
+How the output was used:
+Claude Code confirmed the cause in node_modules/next/dist/client/script.js (onReady runs once per Script component once Stripe.js is cached) and replaced the cleanup-only effect with one that also calls mountCard. On the in-memory backend (never Atlas), with the dev server started with a placeholder pk_test key (frontend/.env.local untouched), it opened one hold's checkout and then moved to a second hold's checkout with client-side navigation: before the fix the second page had no card iframe while Pay was enabled; after it the iframe was there. Typing a card number could not be checked with the browser tool, which also failed on a fresh page load, so a real typed payment on a second checkout still needs my Stripe test key. Lint, typecheck, build and the 258 unit tests pass. It added TA question 13 to the payments explanation and a note to the PAY-01 traceability row. Reviewed and tested by the student at the checkpoint.
+================================================
 
 ================================================
 MEMBER 7 (eyad.txt)
@@ -1051,6 +1633,91 @@ I am Eyad, Member 7. Review the project history, moderation contract and related
 How the output was used:
 Added ItineraryModeration and registered it with ModerationRegistry from ItinerariesModule. Reports now check itinerary visibility; admin hide/unhide uses a conditional update and logs only actual changes through the existing moderation service; admin deletion uses the itinerary cleanup path and leaves independent clones intact. Added four itinerary moderation e2e tests and updated the shared moderation test's missing-itinerary expectations from 501 to 404. Updated the itineraries README, content moderation contract, itineraries explanation and GEN-09/GEN-10 traceability rows. Targeted moderation tests passed (2 suites, 24 tests); the full backend suite passed (47 suites, 598 tests), and typecheck and build passed. Pushed the feature branch and opened PR #46 to develop. (Moved here from eyad-alsayed.txt by the Team Leader: the entry was saved in Member 5's log by mistake.)
 ================================================
+================================================
+Date: 2026-11-24
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21
+Prompt:
+As Member 7, move itinerary role checks into @Roles on the itinerary routes. Add regression coverage, update traceability and the itinerary documentation, test the backend, and open a PR to develop for the team lead to review and merge.
+How the output was used:
+Added @Roles(Role.USER) to all private itinerary, activity, budget and transport-cost routes. Removed the handler-level requireTraveller role check while retaining requireUser() for owner-scoped service calls. Public itinerary search and viewing remain public; cloning is traveller-only. Updated 403 Swagger responses, tested all 22 protected routes against ADMIN, AIRLINE_MODERATOR and HOTEL_MODERATOR before DTO validation, and updated the itinerary README, explanation and ITN-01 traceability row. Four focused suites passed (54 tests); the full backend suite passed (48 suites, 606 tests); typecheck, build and git diff --check passed. Pushed `feature/ITN-01-itinerary-role-guards` and opened PR #63 to `develop`, requesting review from `BigM3za`.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Eyad Nada
+Tool: Antigravity (Gemini 4 Hydrogen Medium)
+Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-25, ITN-26, GEN-08
+Prompt:
+Continue and verify the Member 7 Milestone 2 frontend itinerary pages (/itineraries, /itineraries/new, /itineraries/[id], /itineraries/[id]/edit), run the Playwright E2E test against the in-memory backend and production frontend, fix any failures, update documentation and traceability, and verify all frontend checks.
+How the output was used:
+Implemented the private itinerary list, creation form, overview, and full editor (details, day add/edit/reorder/delete, activities and image uploads, daily budgets, intercity transport, currency-converted budget summary with rate date and stale-rate notice, Member 5 hotel search integration, and temporary itinerary-specific flight search against GET /api/itineraries/:id/flights with the Member 3 shared component gap documented; Explore/public pages out of scope). During E2E testing, fixed FormField/Controller label association on picker fields (CityPicker, CurrencyPicker, AirportPicker) and omitted empty optional activity time in activitySchema so the backend accepts activities without a time. Verified in frontend/: npm run typecheck passed, npm run lint passed, npm test passed (166 tests), npm run build passed, and npx playwright test -c playwright.itinerary.config.ts passed (1 test in frontend/e2e/itineraries.spec.ts) before removing the temporary playwright.itinerary.config.ts. Updated docs/frontend/rendering.md, docs/explanations/itineraries.md, and docs/requirements/traceability.md.
+================================================
+================================================
+Date: 2026-12-04
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-25, ITN-26
+Prompt:
+Bring my open Milestone 2 itinerary PR up to date with develop, preserve both sides of the frontend rendering documentation conflict, address the review's E2E fixture nits, and run the required frontend checks.
+How the output was used:
+Merged the latest origin/develop into feature/ITN-01-itinerary-pages and resolved docs/frontend/rendering.md by keeping Member 6's hotel-booking rows in their section and the Member 7 itinerary rows after them. Added the Member 7 ownership header to the itinerary Playwright spec and read the seeded traveller password from E2E_SEED_PASSWORD with the documented fallback. Frontend lint and typecheck passed, all 193 unit tests passed, and the production build passed. The build printed a non-blocking Turbopack workspace-root warning.
+================================================
+================================================
+Date: 2026-12-04
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-03, ITN-09, ITN-10, ITN-14, ITN-16
+Prompt:
+Address the non-blocking private-page review follow-ups: resolve city IDs to names across paginated reference data in every itinerary view, and make clearing an activity's optional time persist correctly. Add focused unit coverage and update my explanation and traceability notes.
+How the output was used:
+Added a server-side city-name resolver that requests reference pages until all itinerary city IDs are found, and reused the resolved names in the private list, detail, editor, budget summary, transport-day selectors and embedded travel-search context. After a successful editor mutation, the client resolves newly selected city IDs using the existing cached reference-data loader and surfaces lookup errors. Activity form submissions now send `time: null` when the optional field is blank; the backend DTO accepts null and the service assigns it, while leaving an omitted field unchanged. Added unit tests for lookup beyond page 1 and the explicit-null activity payload, and expanded the Playwright flow to verify clearing an existing activity time through the actual edit form and confirming the persisted result after reload. Updated the Member 7 traceability and explanation notes. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), `npm run build`, and both itinerary browser E2E tests passed using a temporary local-only Playwright config with the in-memory backend. The build printed the existing non-blocking Turbopack workspace-root warning.
+================================================
+
+================================================
+Date: 2026-12-04
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-21
+Prompt:
+Build Member 7's public itinerary search page according to the Milestone 2 work plan: SSR, URL-backed keyword/country/city/duration filters and pagination, metadata, and loading/error/empty states. Add focused tests, document the rendering choice, and run the frontend checks.
+How the output was used:
+Added `/explore` with search parameters preserved by URL submission and pagination, public uncached SSR data, author/destination/date summaries, metadata and the required loading/error/empty states. Country and city choices use shared reference pickers; changing country clears the city filter. Added URL parser tests and the SSR rationale to the rendering table. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), and `npm run build` passed. The private itinerary Playwright flow passed with the in-memory backend; public search-to-detail/report/clone browser coverage was added in the subsequent ITN-21 detail change and passed.
+================================================
+
+================================================
+Date: 2026-12-04
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-21, GEN-09
+Prompt:
+Complete the Member 7 public itinerary pages from the work plan: an ISR public detail page with SEO metadata and author credit, the Member 8 report button, and a private clone flow. Verify search, report and clone together against the in-memory backend, then update traceability, rendering and explanation docs.
+How the output was used:
+Added `/explore/[id]` as a 60-second ISR page using `publicFetch` without cookies; private, missing and hidden plans resolve to not-found. The read-only detail displays the author, backend-derived days/dates, activities, images, daily budgets and transport costs. Added author links, Member 8's `ReportButton`, and a traveller-only clone action that opens the independent private copy. Added loading/error states, metadata, and a Playwright flow in which a second user discovers, reports and clones the owner's public plan. Updated ITN-20/21 traceability, the rendering table and itinerary explanation. `npm run lint`, `npm run typecheck`, `npm test` (200 tests), `npm run build`, and both in-memory itinerary browser E2E tests passed. The build printed the non-blocking Turbopack workspace-root warning.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Eyad Nada
+Tool: Codex (GPT-6)
+Related Requirement: ITN-01, ITN-20, ITN-21
+Prompt:
+Fix PR #102's privacy regression so making a public itinerary private or deleting it removes the public page immediately. Reproduce with a guest browser after the owner changes visibility through the editor UI, then verify and push the fix.
+How the output was used:
+Confirmed the editor sends and saves `visibility: PRIVATE` and the backend returns 404 to an unauthenticated guest API request. Next.js continued serving a cached ISR page in production despite on-demand path/tag invalidation. To honor ITN-20's immediate removal rule, changed `/explore/[id]` to uncached SSR `publicFetch` so each guest request checks current visibility; kept ISR invalidation for the Member 8 author page after owner changes/deletion. Updated rendering and explanation docs to record the security-driven SSR choice. Added an E2E regression that loads as a guest, switches visibility through the owner editor, then confirms guest API 404 and the page's not-found response. Production browser E2E, lint, typecheck, 200 unit tests and build passed; the build's workspace-root warning is non-blocking.
+================================================
+
+================================================
+Date: 2026-12-09
+Student: Eyad Nada
+Tool: Hermes Agent (OpenAI Codex)
+Related Requirement: ITN-01, ITN-20, ITN-21, ITN-26
+Prompt:
+Finish my Member 7 Milestone 2 follow-ups: integrate the shared flight UI, fix the flaky privacy test and the false save/delete errors, update the documents and AI log, verify the changes, and send Mazen a PR update.
+How the output was used:
+Hermes wired Member 3's shared flight filters and results into the itinerary editor, kept the first-day-city endpoint and trip date defaults, and added a refresh of search panels when dates or cities change. It gated the trip-details form until hydration and made a failed cache refresh non-blocking after a successful write. The browser tests now cover one-way and return booking links, immediate guest removal after sending PRIVATE, and save/delete with an interrupted refresh action. Hermes recorded the SSR decision as A-700, updated the rendering, explanation and traceability docs, and fixed the three missing log separators. The final checks passed: frontend lint, typecheck, build, 258 unit tests and all 30 browser tests against a seeded in-memory backend. No shared database or live payments were used.
+================================================
 
 ================================================
 MEMBER 8 (mekabaty.txt)
@@ -1109,5 +1776,39 @@ Prompt:
 "Yes, do both": the two optional follow-ups from the Team Leader's PR #21 review (import AccountsModule in the moderation module; avoid duplicate audit entries when two admins hide the same item at once).
 How the output was used:
 Claude Code changed moderation.module.ts to import AccountsModule for the User model instead of registering it with forFeature. It changed ModeratableContentService.setHidden to return whether the flag actually changed, using a conditional update on isHidden in the POST and COMMENT handlers, and ReportsService now writes the CONTENT_HIDDEN/UNHIDDEN audit entry only for a real change (or when reports were closed); the response gained a `changed` field. It added 3 e2e tests, including two concurrency tests (5 admins hiding the same post or comment at once give one change, one audit entry and a comment count lowered once), and updated the contract §3 and §5, A-806 and docs/explanations/moderation.md. Full suite passed.
+================================================
+================================================
+Date: 2026-12-01
+Student: mekabaty
+Tool: Claude Code
+Related Requirement: BLG-01, BLG-02, BLG-03, BLG-04, BLG-05, BLG-06, BLG-07, BLG-08, BLG-09, BLG-10, BLG-12, GEN-09, GEN-10
+Prompt:
+"i am mekabaty and i want you to take full control on my laptop and make all the changes you need so that my part i completed but leave the github things i will do it personally" (with the project description PDF attached). Claude Code read CLAUDE.md, the Milestone 2 work plan (Member 8 section), the frontend foundation and my backend module, then built all my Milestone 2 pages.
+How the output was used:
+Claude Code built the 8 Member 8 pages in frontend/app: /blog (SSR, keyword and tag search in the URL), /blog/tags/[tag] (SSR), /blog/[id] (ISR 60 s with SEO metadata; likes, comments and reports as client parts), /authors/[id] (ISR, posts and public itineraries), /blog/new and /blog/[id]/edit (SSR + client editor with draft/publish, tags and photos, delete with confirmation), /blog/mine (SSR, drafts included) and /admin/reports (SSR, dismiss/hide/unhide/delete with confirmation and audit note). It built the shared ReportButton for Members 5 and 7 (components/moderation/report-button.tsx) and a server function that refreshes the cached pages after edits and moderation. Every page has loading, error and empty states. It added 2 Playwright tests (e2e/blog.spec.ts) and 2 unit test files; lint, typecheck, build and the 157 unit tests passed, and the e2e tests passed 3 runs in a row against the in-memory seeded backend (never Atlas). It recorded A-807 to A-809 and updated traceability.md, docs/frontend/rendering.md and docs/explanations/blog.md. It did not read .env files and did not change shared files. In this step it ran no git or GitHub commands; I reviewed the pages at the checkpoint.
+Correction (2026-12-08): this entry first said that I would create the branches, commits and PRs myself. That stopped being true later the same day: at my request Claude Code created the branches and commits (each carries "Co-Authored-By: Claude Opus 5.5") and, from 2 Dec, the pull requests too. That work is logged in the next entry.
+================================================
+================================================
+Date: 2026-12-08
+Student: mekabaty
+Tool: Claude Code
+Related Requirement: BLG-01, BLG-02, BLG-03, BLG-04, BLG-05, BLG-06, BLG-07, BLG-08, BLG-09, BLG-10, BLG-12, GEN-09, GEN-10
+Prompt:
+Git and GitHub work for my Milestone 2 pages (1 to 2 Dec), in these prompts: "can you do all of that on your own ?" (after Claude Code explained how to split the work into 4 PRs in GitHub Desktop); "Yes, update them" (the titles and descriptions of #80 to #83); "Yes, post it" (an apology comment on #83); "i want you to re do it so that the pull requests are there for the leader to check them before merging".
+How the output was used:
+- 1 Dec, branches and commits: Claude Code created 4 stacked branches from develop (feature/GEN-09-report-button, feature/BLG-02-blog-pages, feature/BLG-01-post-editor, feature/GEN-10-moderation-ui), committed my files in 5 Conventional Commits co-authored by Claude, typechecked each commit on its own and pushed the branches. GitHub CLI was not installed yet, so it gave me pre-filled PR links, and I opened #80 to #83 myself.
+- 1 Dec, self-merge: I then merged #83 myself, which brought #80 to #82 into develop as well, without the Team Leader's review. That was my mistake, not Claude Code's; it had told me the Team Leader reviews and merges.
+- 2 Dec, PR descriptions: after I installed and signed in to GitHub CLI, Claude Code gave #80 to #83 proper titles and descriptions (requirement IDs, a note that they were merged before review) and, after I approved the text, posted an apology comment on #83 asking the Team Leader to choose between reviewing and reverting.
+- 2 Dec, revert and reopened PRs: Claude Code created branch revert/GEN-10-unreviewed-merge with a revert of the #83 merge (co-authored by Claude) and opened PR #84; it checked that develop after the revert equals develop before #83. It cherry-picked the same 5 commits onto 4 new stacked branches feature/...-v2 and opened #85 to #88 (each based on the previous one, descriptions ending "Generated with Claude Code"); it checked that the final branch matches the original code exactly. It did not merge anything; when I asked whether it could remove the code from develop itself, it advised against merging #84 without the Team Leader. The Team Leader merged #84 to #87 on 2 Dec.
+I checked the PRs and their descriptions on GitHub before the Team Leader's review.
+================================================
+Date: 2026-12-08
+Student: mekabaty
+Tool: Claude Code
+Related Requirement: GEN-09, GEN-10
+Prompt:
+I pasted the Team Leader's Milestone 2 status message (6 Dec) with my 4 items for PR #88: fix the AI log as the review asks, resolve the merge conflict with develop, put "." or ";" between the Milestone 1 and Milestone 2 text in my traceability rows, and update moderation.md with the frontend part.
+How the output was used:
+Claude Code read the Team Leader's review and comments on #88, merged develop into feature/GEN-10-moderation-ui-v2 and resolved the conflicts in docs/frontend/rendering.md and docs/requirements/assumptions.md (kept Members 5, 6 and 7's sections and A-600 to A-605 plus my A-807 to A-809; the duplicate-number check prints nothing) and in docs/requirements/traceability.md (my GEN-09 and GEN-10 notes, Member 6's GEN-11 row from develop). It added a period before "Milestone 2 frontend (Member 8)" in my 13 traceability rows, added the frontend section and updated the status line in docs/explanations/moderation.md, corrected my 1 Dec AI log entry and added the entry above for the git and PR work. It ran lint, typecheck, unit tests and build before pushing to #88. It did not merge the PR.
 ================================================
 

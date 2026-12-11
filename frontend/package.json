@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "next dev -p 3001",
     "build": "next build",
+    "build:record": "node scripts/record-build.mjs",
     "start": "next start -p 3001",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",

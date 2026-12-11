@@ -1358,3 +1358,54 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - A change made outside the frontend (for example straight through Swagger) can show the old page for up to 60 seconds. If a refresh fails, the editor now says the public pages update within a minute.
 - **Owner:** Member 7 (Eyad Nada); the change was made by the Team Leader (Member 1) for the final evaluation
 - **Status:** implemented (2026-12-11)
+
+### A-70: How the evaluation seed fills the Seed List
+- **Sources:** the final evaluation pack (`docs/evaluation/SP1_Final_Evaluation_Student_Pack.xlsx`, Seed List); ACC-18, GEN-12, FLT-03, HTL-11, HTL-23, PAY-01, PAY-03
+- **Ambiguity:** the Seed List asks for data the normal flows can't create (bookings in the past, an expired hold, a departed flight), and leaves some owners and details open.
+- **Interpretation:**
+  - Every row goes through the real services where they allow it: registration, moderator creation, airlines, flights, hotels, rooms, holds, policy acceptance, payments, cancellations, reviews, itineraries, posts, reports and suspension. Every Seed List date is relative to D in Cairo local time.
+  - Paid bookings are paid with the Stripe test method `pm_card_visa` and confirmed through the webhook's success path (A-68). Cancelled history (FB2, HB6) goes through the cancel services, with real Stripe refunds. Expired holds (FB7, HB3) are paid with `pm_card_chargeDeclined`; their hold is aged past 10 minutes, then the real expiry jobs release the inventory and cancel the PaymentIntent.
+  - History rows the services refuse (F6 and FB6, HB1, the eleven RV1 stays) are booked and paid on a future date, then their dates are moved at least 7 days before the earlier of today and D by direct writes, and they are marked Departed or Completed. The RV1 reviews are then written through `ReviewsService`, with their dates spread out.
+  - U1 to U7 own exactly what their rows say. Extra travellers T01 to T12 cover the rest: T01-T10 (with U5) write the RV1 reviews, T01-T11 write P4-P14, and T12 owns HOLD-F5 and HB3. Reporters are T05-T08, and C3 is T12's comment on P3.
+  - Choices the pack leaves open:
+    - F7 is AL1's CAI -> JFK (Cairo and New York zones), because AL2's row lists only F8, F10 and F11. FB2 is on F7.
+    - EMPTY is CAI -> HND on D+5.
+    - F10 and F11 use DXB.
+    - F3 has a single Economy seat; FB7's expired hold on it released that seat.
+    - F4's departure is moved by its moderator after FB1 and FB3 exist, so U1 has a real schedule-change notification (NOT1).
+  - Moderators are created through the admin service (audit entries, LOG1), then their forced password change is cleared, so the evaluator logs in with the known password. The forced change itself is shown live with NEW-MOD.
+  - Images are synthetic, generated in code (`backend/src/eval/images.ts`) and stored through the upload service (GEN-08).
+- **Owner:** Member 1 (Team Leader)
+- **Status:** confirmed (Team Leader, 2026-12-11)
+
+### A-71: The evaluation database and its scripts
+- **Sources:** the final evaluation pack (Preparation Guide: seeding, reset and re-apply); CLAUDE.md (only the Team Leader seeds; never drop or delete collections on the shared database)
+- **Ambiguity:** the pack asks for a reset script, and CLAUDE.md forbids deleting data on the shared cluster.
+- **Interpretation:**
+  - The evaluation uses a separate database on the same cluster, named by `EVAL_MONGODB_DB_NAME`. The scripts refuse to run unless the name ends in `_eval`, `--confirm` matches it, it differs from `MONGODB_DB_NAME`, the Stripe key starts with `sk_test_`, and the live connection is that database.
+  - Reset (Team Leader only) is the single exception to "never delete": it empties every collection of that database except the reference data and the FX cache (`deleteMany`, so indexes stay), deletes its stored images in `EVAL_UPLOAD_DIR`, and seeds again. The development database is never touched.
+  - The seed refuses a database that already has data. It stops before writing anything if the official reference data lacks the second Egyptian city and airport (`SECOND_CITY` in `backend/src/eval/seed-list.ts`, now Luxor / LXR); these are never invented.
+  - The evaluator kit (`eval-kit/`) and the evaluation upload folder are git-ignored. The demo password comes from `EVAL_PASSWORD` and is never hard-coded or printed.
+- **Owner:** Member 1 (Team Leader)
+- **Status:** confirmed (Team Leader, 2026-12-11)
+
+### A-72: Another official city in place of Luxor while the datasets lack it
+- **Sources:** the final evaluation pack (Seed List rows F1, F2, H4, I1, I2, I4; "No invented cities/airports"); A-70, A-71
+- **Ambiguity:** the Seed List needs a second Egyptian city (Luxor), but the official datasets don't have it, and the course may not update them before the evaluation.
+- **Interpretation:**
+  - `--second-city=<official city id>` (seed, reset and check; default `luxor`) replaces Luxor at run time with an official city and its official airport. Nothing is invented. Without the option nothing changes, and the seed still refuses to run without the official Luxor rows.
+  - Every amount stays as in the pack: F1/F2 cabins and prices, I4's 4,500 EGP, FB3's 500 refund and HB4's 450 refund (FB3 and HB4 don't use the second city).
+  - F3, F4 and F5 never move: a city whose airport they use (RUH, LHR, CDG) is refused. Rows that would share the new route or airport move to another official airport: F6 (history), F7, F10/F11 and EMPTY. With Frankfurt, only F6 moves (CAI -> FRA becomes CAI -> DXB; it is a past, departed flight that search never shows).
+  - The official data has no other Egyptian city, so the substitute is in another country. I1, I2 and I4 then list its country next to Egypt, because the itinerary pages name each city by its country. The intercity transport mode becomes "Flight" instead of "Train"; amounts stay. H4 gets a neutral name in that city, and I1's activities there use the city's official attraction.
+  - **Recommended: `frankfurt`** (FRA, Germany, Europe/Berlin):
+    - its airport carries no future flight of the Seed List;
+    - it is one hour from Cairo in December, so every D+n date and local time stays easy to follow;
+    - it has an official attraction for I1.
+
+    The others were rejected:
+    - Riyadh, London and Paris are on F3, F4 and F5's routes;
+    - Dubai carries F8 to F11 and the ITN-S02 searches;
+    - New York and Tokyo are 7 hours or more from Cairo, and New York would move F7, Tokyo would move EMPTY.
+  - The substitution is stored with the seed. It is printed at the top of the kit, in the seed's output, and as the first row of the check. A check run with a different `--second-city` reports a mismatch.
+- **Owner:** Member 1 (Team Leader)
+- **Status:** confirmed (Team Leader, 2026-12-11)

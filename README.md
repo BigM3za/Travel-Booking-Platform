@@ -44,6 +44,9 @@ npm install
 | `FXRATES_API_KEY`, `FXRATES_API_BASE_URL` | for exchange rates (Member 7's budget summary) | Team Leader, privately |
 | `UPLOAD_DIR` | no (default `uploads`, i.e. `backend/uploads/`, git-ignored) | where uploaded images are stored; served at `/uploads/<file>` |
 | `SEED_PASSWORD` | only for `npm run seed` | Team Leader only |
+| `EVAL_MONGODB_DB_NAME` | only for the evaluation scripts (section 12) | Team Leader: the evaluation database, ending in `_eval`, different from `MONGODB_DB_NAME` |
+| `EVAL_PASSWORD` | only for the evaluation scripts | Team Leader: the password of every evaluation account (ACC-01 rules) |
+| `EVAL_UPLOAD_DIR` | no (default `uploads-eval`, git-ignored) | the evaluation backend's image folder |
 
 The app checks these variables at startup and stops with a clear message naming any that are missing (it never prints their values).
 
@@ -181,3 +184,26 @@ The frontend (`frontend/`) follows the same split: Member 1 owns the layout, pro
 4. `python scripts/combine_ai_logs.py --check` reports nothing, then `python scripts/combine_ai_logs.py` writes `AI_PROMPTS.txt`. Run it again after any member's last AI log change.
 5. Reseed Atlas (section 6) and walk through [docs/api/evaluation-demo.md](docs/api/evaluation-demo.md) in Swagger and every role's workflow in the frontend.
 6. Merge `develop` into `main` and tag the milestone: `milestone-1` (20 Nov 2026, `e4fde73`), then `milestone-2` (Milestone 2).
+
+## 12. Evaluation (Team Leader only)
+The final evaluation follows the course's pack in `docs/evaluation/`. The day's checklist, the S1 and FX failure demos, and the Seed IDs per scenario are in **[docs/evaluation/EVALUATION_DAY.md](docs/evaluation/EVALUATION_DAY.md)**.
+
+The scripts work only on a separate evaluation database on the same cluster: `EVAL_MONGODB_DB_NAME`, ending in `_eval`. They refuse to run unless `--confirm` matches it, it differs from `MONGODB_DB_NAME` and the Stripe key is a test key. Run them from `backend/` (PowerShell), with D the evaluation date:
+
+```powershell
+npm run seed:eval    -- --date=2026-12-14 --confirm=travel_booking_eval   # every Seed List row + eval-kit/ + the check table
+npm run check:eval   -- --confirm=travel_booking_eval [--stripe]          # Seed ID | OK/MISSING/MANUAL | details
+npm run start:eval                                                        # the backend on the evaluation database
+npm run reapply:eval -- --confirm=travel_booking_eval --item=all          # or HOLD-F5, U4, S1, FX1, FX-STALE (comma-separated)
+npm run reset:eval   -- --date=2026-12-14 --confirm=travel_booking_eval   # after the evaluation: wipe (reference data kept) and seed again
+```
+
+While the official datasets lack Luxor, add `--second-city=frankfurt` to `seed:eval`, `reset:eval` and `check:eval`. It uses the official city Frankfurt for the Luxor rows (A-72; what changes is listed in EVALUATION_DAY.md).
+
+During the slot, also keep `stripe listen --events "payment_intent.succeeded,payment_intent.payment_failed,refund.updated" --forward-to localhost:3000/api/payments/webhook` running.
+
+In `frontend/`, `npm run build:record` saves the full `next build` output to `docs/evaluation/next-build-output.txt` (Seed List row BUILD). Run it on the version being evaluated.
+
+The seed writes `eval-kit/` at the repository root: every account and password, the details for live creation, F7's local and UTC times, the EMPTY search, D, the Stripe PaymentIntents and the upload test files. It is git-ignored: never commit it.
+
+The tests run the same scripts on the in-memory replica set with Stripe faked: `test/e2e/eval-seed.e2e-spec.ts`.

@@ -644,3 +644,21 @@ How the output was used:
 2. #124: the skip rule moved into the tested logic (isServerFunctionCall: POST and Next-Action, nothing else). A unit test covers POST with the header (passes through), GET and HEAD with the header and POST without it (sent to /login), and a Playwright test sends a real GET with the header to /account and gets a 307 to /login.
 3. Audit: there are three server functions. revalidateBlogPages and revalidateItineraryPages ask the backend who is signed in (getCurrentUser, GET /api/auth/me) and refuse guests; revalidatePagesThatAreGone needs no session but only acts on pages the backend answers 404 for. None relies on the proxy, and none changes data, so nothing needed fixing. Recorded in A-69. Checked: lint, typecheck, 259 unit tests, npm run e2e 38 of 38.
 ================================================
+================================================
+Date: 2026-12-11
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: ACC-18, GEN-12, PAY-01, PAY-03, PAY-04, GEN-08, ITN-18 (final evaluation: seed, check, re-apply, reset)
+Prompt:
+"When I tell you '#124 merged': create feature/eval-seed from the updated develop, commit docs/evaluation/ first, then build the whole evaluation plan with all the rules we agreed, without stopping unless you hit a real blocker. When done: run all tests on the in-memory replica set, open the PR, and give me the .env lines, the commands in order, and what is still blocked by the missing Luxor/LXR data." (Before that: merging develop into #124 with a merge commit, resolving the appended entries, and rerunning every check.)
+How the output was used:
+Claude Code added backend/src/eval/:
+- seed-list.ts: the Seed List as data, with Luxor/LXR named once (SECOND_CITY).
+- Guards for the _eval database name, --confirm, the dev database, a test-only Stripe key, the password, and D not in the past.
+- The seed itself, through the real services: registrations, moderators (audit), airlines with logos, flights, hotels, rooms, holds, policy acceptance, pm_card_visa payments confirmed by syncPaymentFromStripe, cancellations with real refunds, declined and expired holds handled by the real jobs, itineraries, posts, likes, comments, reports and a suspension. History rows are booked normally, then moved into the past (A-70).
+- Re-apply items (HOLD-F5, U4, S1, FX1, FX-STALE), a check script (one row per Seed ID: OK, MISSING or MANUAL), the evaluator kit with test files, the reset, and the npm commands. start:eval runs the backend on the eval database.
+- Synthetic PNG and JPEG images generated in code; both formats were verified to decode in a real decoder.
+- npm run build:record in frontend/.
+- Docs: docs/evaluation/EVALUATION_DAY.md, the README Evaluation section, the .env.example names, .gitignore for eval-kit/, A-70 and A-71, traceability, and docs/explanations/evaluation.md.
+The seed stops before writing anything without official Luxor/LXR rows. test/e2e/eval-seed.e2e-spec.ts runs everything on the in-memory replica set with Stripe and FX faked, using a test-only Luxor stand-in in its own copy of the data. It covers the refusals, a full seed with no MISSING row, real refunds of 500 (FB3) and 450 (HB4), the hold, lock and inactive session, reset, and a Stripe account that rejects EGP. The scripts were never run against Atlas: I run them myself.
+================================================

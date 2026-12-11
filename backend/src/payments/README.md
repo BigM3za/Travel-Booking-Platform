@@ -37,6 +37,7 @@ Policy, Stripe PaymentIntent, webhook, two-step hotel cancellation (refund previ
 - Mark the webhook `@SkipAuth()`; Stripe authenticates with its signature, not a cookie.
 - Needs `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; amounts in EGP (`PLATFORM_CURRENCY`, A-67) via `common/money.ts`.
 - Stripe keys are optional in environment validation; payment routes return a configuration error when they are not supplied.
+- `syncPaymentFromStripe(paymentId)` confirms a payment through the webhook's success path after reading its PaymentIntent back from Stripe. It is a service method for the evaluation seed (A-68), not an endpoint.
 
 ## Conventions
 

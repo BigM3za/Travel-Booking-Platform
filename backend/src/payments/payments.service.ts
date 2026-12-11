@@ -320,12 +320,7 @@ export class PaymentsService {
       await session.withTransaction(async () => {
         await this.webhookEvents.create([{ _id: event.id, type: event.type, processedAt: new Date() }], { session });
         if (event.type === 'payment_intent.succeeded') {
-          if (event.data.object.amount_received !== toMinorUnits(payment.amount) || event.data.object.currency?.toLowerCase() !== payment.currency.toLowerCase() ||
-              event.data.object.metadata?.booking_type !== payment.bookingType || event.data.object.metadata?.booking_id !== payment.bookingId.toString()) {
-            throw new BadRequestException({ code: 'STRIPE_PAYMENT_MISMATCH', message: 'Payment amount or booking metadata did not match the stored payment.' });
-          }
-          await this.payments.updateOne({ _id: payment._id }, { $set: { status: PaymentStatus.SUCCEEDED, activeAttempt: false, succeededAt: new Date(), failureMessage: undefined } }, { session });
-          lateRefundId = await this.confirmBooking(payment, session);
+          lateRefundId = await this.applySucceededIntent(payment, event.data.object, session);
         } else if (event.type === 'payment_intent.payment_failed') {
           if (payment.status === PaymentStatus.SUCCEEDED) return;
           await this.payments.updateOne({ _id: payment._id, status: { $ne: PaymentStatus.SUCCEEDED } }, { $set: { status: PaymentStatus.FAILED, activeAttempt: false, failureMessage: event.data.object.last_payment_error?.message?.slice(0, 500) } }, { session });
@@ -338,6 +333,80 @@ export class PaymentsService {
     } finally { await session.endSession(); }
     if (lateRefundId) await this.submitStripeRefund(lateRefundId);
     return { received: true, duplicate };
+  }
+
+  /**
+   * PAY-01: marks a payment paid from its PaymentIntent as Stripe reports it, through the same code path as the
+   * signed `payment_intent.succeeded` webhook. It re-reads the PaymentIntent from Stripe (it never trusts the
+   * caller), checks the amount, currency and booking metadata against the stored payment, then confirms the
+   * booking in one transaction. It does nothing if the payment is already marked paid (for example because the
+   * webhook arrived first), and a webhook arriving afterwards changes nothing either.
+   * Used by the evaluation seed to confirm bookings paid with a Stripe test method (A-68). Not exposed as an endpoint.
+   */
+  async syncPaymentFromStripe(paymentId: string): Promise<{ id: string; status: PaymentStatus; stripeStatus?: string; changed: boolean }> {
+    if (!Types.ObjectId.isValid(paymentId)) throw new BadRequestException({ code: 'INVALID_ID', message: 'Payment id is invalid.' });
+    const stored = await this.payments.findById(paymentId).lean() as (Payment & { _id: Types.ObjectId }) | null;
+    if (!stored) throw new NotFoundException({ code: 'PAYMENT_NOT_FOUND', message: 'Payment not found.' });
+    if (stored.status === PaymentStatus.SUCCEEDED) return { id: paymentId, status: stored.status, changed: false };
+    if (!stored.stripePaymentIntentId) {
+      throw new ConflictException({ code: 'PAYMENT_HAS_NO_INTENT', message: 'This payment attempt has no Stripe PaymentIntent.' });
+    }
+    const intent = await this.retrieveStripeIntent(stored.stripePaymentIntentId);
+    if (intent.status !== 'succeeded') return { id: paymentId, status: stored.status, stripeStatus: intent.status, changed: false };
+
+    let lateRefundId: Types.ObjectId | undefined;
+    let changed = false;
+    const session = await this.payments.db.startSession();
+    try {
+      await session.withTransaction(async () => {
+        changed = false;
+        const payment = await this.payments.findById(stored._id).session(session).lean() as (Payment & { _id: Types.ObjectId }) | null;
+        if (!payment || payment.status === PaymentStatus.SUCCEEDED) return;
+        lateRefundId = await this.applySucceededIntent(payment, intent, session);
+        changed = true;
+      });
+    } finally { await session.endSession(); }
+    if (lateRefundId) await this.submitStripeRefund(lateRefundId);
+    const latest = await this.payments.findById(stored._id).select('status').lean();
+    return { id: paymentId, status: latest!.status, stripeStatus: intent.status, changed };
+  }
+
+  /**
+   * The success handling shared by the webhook and syncPaymentFromStripe: the PaymentIntent must match the stored
+   * payment (amount in minor units, currency, booking type and id), then the payment is marked paid (once) and the
+   * booking confirmed, or refunded in full if its hold had already expired. Returns a refund to submit after commit.
+   */
+  private async applySucceededIntent(
+    payment: Payment & { _id: Types.ObjectId },
+    intent: { amount_received?: number; currency?: string; metadata?: Record<string, string> },
+    session: ClientSession,
+  ): Promise<Types.ObjectId | undefined> {
+    if (intent.amount_received !== toMinorUnits(payment.amount) || intent.currency?.toLowerCase() !== payment.currency.toLowerCase() ||
+        intent.metadata?.booking_type !== payment.bookingType || intent.metadata?.booking_id !== payment.bookingId.toString()) {
+      throw new BadRequestException({ code: 'STRIPE_PAYMENT_MISMATCH', message: 'Payment amount or booking metadata did not match the stored payment.' });
+    }
+    await this.payments.updateOne(
+      { _id: payment._id, status: { $ne: PaymentStatus.SUCCEEDED } },
+      { $set: { status: PaymentStatus.SUCCEEDED, activeAttempt: false, succeededAt: new Date(), failureMessage: undefined } },
+      { session },
+    );
+    return this.confirmBooking(payment, session);
+  }
+
+  private async retrieveStripeIntent(intentId: string): Promise<StripePaymentIntent & { amount_received?: number; currency?: string; metadata?: Record<string, string> }> {
+    const secret = this.config.get('STRIPE_SECRET_KEY', { infer: true });
+    if (!secret) throw new ServiceUnavailableException({ code: 'STRIPE_NOT_CONFIGURED', message: 'Stripe test keys are not configured.' });
+    let response: Response;
+    try {
+      response = await fetch(`https://api.stripe.com/v1/payment_intents/${encodeURIComponent(intentId)}`, {
+        method: 'GET', headers: { Authorization: `Bearer ${secret}` },
+      });
+    } catch {
+      throw new ServiceUnavailableException({ code: 'STRIPE_UNAVAILABLE', message: 'Stripe could not be reached.' });
+    }
+    const result = await response.json() as StripePaymentIntent & { amount_received?: number; currency?: string; metadata?: Record<string, string>; error?: { message?: string } };
+    if (!response.ok || !result.id) throw new ServiceUnavailableException({ code: 'STRIPE_ERROR', message: result.error?.message ?? 'Stripe could not read the payment.' });
+    return result;
   }
 
   private async handleRefundWebhook(event: StripeEvent) {

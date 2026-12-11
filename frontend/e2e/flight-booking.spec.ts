@@ -72,7 +72,7 @@ test('a traveller holds seats, adds passengers with a bag, reviews the price and
   const cabin = page.getByLabel('Outbound cabin');
   await expect(async () => {
     await cabin.selectOption({ label: await cabin.locator('option', { hasText: 'BUSINESS' }).innerText() });
-    await expect(page.getByText('Outbound fare $520.00')).toBeVisible({ timeout: 1000 });
+    await expect(page.getByText('Outbound fare EGP 520.00')).toBeVisible({ timeout: 1000 });
   }).toPass();
   await cabin.selectOption(economy(flight).id);
 
@@ -111,14 +111,14 @@ test('a traveller holds seats, adds passengers with a bag, reviews the price and
   await expect(page.getByText('Sara Test')).toBeVisible();
   await expect(page.getByText('Baby Test')).toBeVisible();
   await expect(page.getByText('1 extra bag: 12.5 kg')).toBeVisible();
-  for (const amount of ['$198.00', '$40.00', '$238.00']) await expect(page.getByText(amount, { exact: true })).toBeVisible();
+  for (const amount of ['EGP 198.00', 'EGP 40.00', 'EGP 238.00']) await expect(page.getByText(amount, { exact: true })).toBeVisible();
 
   // Hand-over to Member 6's checkout. Its error state has the same heading, so check what only a loaded flight shows.
   await page.getByRole('link', { name: 'Continue to payment' }).click();
   await expect(page).toHaveURL(new RegExp(`/checkout/FLIGHT/${bookingId}$`));
   await expect(page.getByText('Review your flights, accept the policies and pay.').filter({ visible: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Policies' }).filter({ visible: true })).toBeVisible();
-  await expect(page.getByText('$238.00').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('EGP 238.00').filter({ visible: true }).first()).toBeVisible();
 });
 
 test('a held booking is resumed from My flight bookings, and looks missing to another traveller', async ({ page, browser }) => {

@@ -1,6 +1,7 @@
 // Owner: Member 5. HTL-03, HTL-06: the hotel's rooms (inactive ones too) and the form to add one. SSR + client: the
 // rooms are read with the moderator's cookies on every request; the add form runs in the browser and opens the new
 // room's page. The hotel is the moderator's ONE hotel, never taken from the URL.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { loadMyHotel } from '@/components/hotels/manage/load-hotel';
@@ -73,7 +74,7 @@ export default async function HotelRoomsPage() {
                     </div>
                     <div className="flex items-center gap-3 sm:flex-col sm:items-end">
                       <span className="font-semibold">
-                        <Money amount={room.pricePerNight} currency="USD" />
+                        <Money amount={room.pricePerNight} currency={PLATFORM_CURRENCY} />
                         <span className="text-sm font-normal text-muted"> / night</span>
                       </span>
                       <ButtonLink href={`/hotel/rooms/${room.id}`} variant="secondary" size="sm">

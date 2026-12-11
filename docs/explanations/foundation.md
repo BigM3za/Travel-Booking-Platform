@@ -29,7 +29,7 @@ When a member starts work, they read their rows in `traceability.md`, the full t
 - **Deterministic output.** Rerunning on an unchanged Excel produces a byte-identical file, so any diff in a PR means the Excel really changed.
 - **Excel IDs in Swagger and commits**, even where the PDF uses an old or different ID (ACC-03, BLG-11, and ITN-09 on the itinerary hotel search; the 2026-11-03 PDF fixed all but `GET /api/users/me`). This is so graders can trace every endpoint to an Excel row (A-04).
 - **Original reference IDs are kept as natural keys** (`CAI`, `cairo`, `EG`, `att-1`), because graders use these exact records. Airport time zones come from the official `time_zone` column (added on 2026-11-03), and each city takes its airport's zone (A-01, A-02).
-- **"Proposed" is visible everywhere.** Nothing invented is presented as a requirement. Every interpretation is listed with its status, and the Team Leader's decisions are logged at the top of assumptions.md (USD platform currency, time zones, owners, exchange-rate fallback).
+- **"Proposed" is visible everywhere.** Nothing invented is presented as a requirement. Every interpretation is listed with its status, and the Team Leader's decisions are logged at the top of assumptions.md (platform currency, now EGP under A-67; time zones, owners, exchange-rate fallback).
 
 ### Questions a TA is likely to ask
 1. **How do you know you covered every requirement?**

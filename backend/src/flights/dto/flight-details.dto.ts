@@ -54,7 +54,7 @@ export class CabinDetailsDto {
   @ApiProperty({ enum: CabinClass, example: CabinClass.ECONOMY })
   cabinClass: CabinClass;
 
-  @ApiProperty({ example: 250, description: 'USD fare per adult or child.' })
+  @ApiProperty({ example: 250, description: 'EGP fare per adult or child.' })
   price: number;
 
   @ApiProperty({ example: 3, description: 'Seats that can still be booked (total - booked - held).' })
@@ -98,7 +98,7 @@ export class FlightDetailsDto {
   @ApiProperty({
     example: { extraBagPrice: 25, maxExtraBags: 2 },
     nullable: true,
-    description: 'Extra bag price (USD) and maximum extra bags per passenger; null if the airline set none (FLT-08).',
+    description: 'Extra bag price (EGP) and maximum extra bags per passenger; null if the airline set none (FLT-08).',
   })
   extraBagPolicy: { extraBagPrice: number; maxExtraBags: number } | null;
 

@@ -48,7 +48,7 @@ The server calculates prices; clients do not submit the final total. For every s
   charged once per booking rather than once per segment.
 - All intermediate totals and the final total are rounded to cents with the shared `roundMoney`
   helper.
-- The currency is USD, matching the platform-wide currency rule.
+- The currency is EGP (A-67), matching the platform-wide currency rule.
 
 For example, with two segments priced at `$200` and `$250`, one adult, one child, and one
 infant:
@@ -84,7 +84,7 @@ NOT_ENOUGH_SEATS`.
 
 The stored price is preliminary because passenger details and baggage arrive at
 the later FLT-19 details step. Hold-time pricing uses the passenger counts and
-zero extra bags, stores USD and `baggageTotal: 0`, and is recomputed from the
+zero extra bags, stores EGP and `baggageTotal: 0`, and is recomputed from the
 real passengers and bags later. `expiresAt` is `now + HOLD_MINUTES` (10
 minutes), and the airline's cancellation and baggage policies are copied into
 the booking snapshot.
@@ -201,7 +201,7 @@ for the existing payment support flow.
 
 `GET /api/flight-bookings/:id/e-ticket` is owner-only and returns a downloadable `application/pdf`
 for Confirmed or Completed bookings. It uses the immutable flight snapshots, the generated booking
-reference, passenger names and types, cabin, seat count, baggage and USD totals. Each segment
+reference, passenger names and types, cabin, seat count, baggage and EGP totals. Each segment
 shows both airport-local wall time and the authoritative UTC instant. Passenger document numbers
 are omitted. A Pending Payment, Expired or Cancelled booking receives `409 ETICKET_NOT_AVAILABLE`.
 

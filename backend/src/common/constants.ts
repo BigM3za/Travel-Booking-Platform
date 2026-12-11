@@ -1,7 +1,7 @@
 // Owner: Member 1 (shared). Limits from the Excel; change them only if the Excel changes.
 
-/** PAY-04, A-06: the single platform currency for prices, payments and refunds. */
-export const PLATFORM_CURRENCY = 'USD';
+/** PAY-04, A-67 (replaces A-06): the single platform currency for prices, payments and refunds. */
+export const PLATFORM_CURRENCY = 'EGP';
 
 /** GEN-12, A-07: the supported currencies (the distinct Countries.currency values). */
 export const SUPPORTED_CURRENCIES = ['AED', 'EGP', 'EUR', 'GBP', 'JPY', 'SAR', 'USD'] as const;

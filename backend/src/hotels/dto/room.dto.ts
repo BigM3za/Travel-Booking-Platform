@@ -32,7 +32,7 @@ export class CreateRoomDto {
   @Min(1)
   maxOccupancy: number;
 
-  @ApiProperty({ example: 90, description: 'USD per night, > 0, at most 2 decimals.' })
+  @ApiProperty({ example: 90, description: 'EGP per night, > 0, at most 2 decimals.' })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
@@ -55,7 +55,7 @@ export class UpdateRoomDto {
   @Min(1)
   maxOccupancy?: number;
 
-  @ApiPropertyOptional({ example: 110, description: 'USD per night, > 0. Existing reservations keep their price.' })
+  @ApiPropertyOptional({ example: 110, description: 'EGP per night, > 0. Existing reservations keep their price.' })
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })

@@ -1,5 +1,6 @@
 'use client';
 // Owner: Member 3. FLT-08: the airline's extra-bag price and the most extra bags per passenger (PUT replaces both).
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import { useRouter } from 'next/navigation';
 import { FormError, FormField, SubmitButton, errorAt, useApiForm } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -30,7 +31,7 @@ export function BaggagePolicyForm({
   return (
     <form onSubmit={form.submit} noValidate className="space-y-4">
       <FormError form={form} />
-      <FormField label="Price per extra bag (USD)" error={errorAt(errors, 'extraBagPrice')} required>
+      <FormField label={`Price per extra bag (${PLATFORM_CURRENCY})`} error={errorAt(errors, 'extraBagPrice')} required>
         <Input {...form.register('extraBagPrice')} inputMode="decimal" placeholder="25" />
       </FormField>
       <FormField

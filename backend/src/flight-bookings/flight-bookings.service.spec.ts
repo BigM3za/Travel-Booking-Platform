@@ -84,17 +84,17 @@ describe('FlightBookingsService payment and refund details (PAY-03)', () => {
   });
 
   it('returns a succeeded payment without Stripe credentials', async () => {
-    const payment = { _id: new Types.ObjectId(), status: 'SUCCEEDED', amount: 360, currency: 'USD', succeededAt: new Date() };
+    const payment = { _id: new Types.ObjectId(), status: 'SUCCEEDED', amount: 360, currency: 'EGP', succeededAt: new Date() };
     const result = await getBookingDetails(payment, null);
-    expect(result.payment).toMatchObject({ id: payment._id.toString(), status: 'SUCCEEDED', amount: 360, currency: 'USD' });
+    expect(result.payment).toMatchObject({ id: payment._id.toString(), status: 'SUCCEEDED', amount: 360, currency: 'EGP' });
     expect(result.payment).not.toHaveProperty('clientSecret');
     expect(result.payment).not.toHaveProperty('stripePaymentIntentId');
   });
 
   it('returns a failed payment status', async () => {
-    const payment = { _id: new Types.ObjectId(), status: 'FAILED', amount: 360, currency: 'USD' };
+    const payment = { _id: new Types.ObjectId(), status: 'FAILED', amount: 360, currency: 'EGP' };
     const result = await getBookingDetails(payment, null);
-    expect(result.payment).toMatchObject({ id: payment._id.toString(), status: 'FAILED', amount: 360, currency: 'USD', succeededAt: null });
+    expect(result.payment).toMatchObject({ id: payment._id.toString(), status: 'FAILED', amount: 360, currency: 'EGP', succeededAt: null });
   });
 
   it('returns the latest refund status and failure message', async () => {
@@ -113,7 +113,7 @@ describe('FlightBookingsService zero-refund cancellation notification (GEN-01)',
       confirmationRequired: false,
       refundPercent: 0,
       refundAmount: 0,
-      currency: 'USD',
+      currency: 'EGP',
       daysBefore: 0,
     };
     (service as unknown as { withTransaction: jest.Mock }).withTransaction = jest.fn().mockResolvedValue(result);
@@ -203,7 +203,7 @@ async function getBookingDetails(payment: Record<string, unknown> | null, refund
     }],
     passengerCounts: { adults: 1, children: 0, infants: 0 }, passengers: [],
     expiresAt: new Date(now + 10 * 60 * 1000), firstDepartureAt: departureAt,
-    pricing: { currency: 'USD', total: 360, fareTotal: 360, baggageTotal: 0 },
+    pricing: { currency: 'EGP', total: 360, fareTotal: 360, baggageTotal: 0 },
   };
   const query = <T>(value: T) => {
     const chain = { select: () => chain, sort: () => chain, lean: () => chain, exec: async () => value };

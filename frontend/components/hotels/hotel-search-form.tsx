@@ -7,6 +7,7 @@
 //   <HotelSearchForm initial={readHotelSearch(params)} />                                   // /hotels
 //   <HotelSearchForm initial={state} variant="filters" pathname={`/itineraries/${id}`} keep={{ group: '2' }} />
 // The "filters" variant leaves out the destination and dates, which come from the itinerary's city group.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -149,7 +150,7 @@ export function HotelSearchForm({ initial, pathname = '/hotels', keep, variant =
       </div>
 
       <fieldset className="space-y-3">
-        <legend className="text-sm font-medium">Price per night (USD)</legend>
+        <legend className="text-sm font-medium">Price per night ({PLATFORM_CURRENCY})</legend>
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Min" error={errorAt(errors, 'minPrice')}>
             <Input inputMode="decimal" placeholder="Any" {...form.register('minPrice')} />

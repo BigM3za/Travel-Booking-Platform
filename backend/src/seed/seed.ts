@@ -9,6 +9,7 @@
 //  - flights are created for the next 60 days, so a later rerun only adds the missing days;
 //  - each seeded room's availability is extended to today + 180 days.
 import { Connection, Model, Types } from 'mongoose';
+import { PLATFORM_CURRENCY } from '../common/constants';
 import { FlightStatus, ProviderType, Role } from '../common/enums';
 import { hashPassword } from '../common/security/password';
 import { addDays, dateOnlyToUtc, localToUtc, todayIn } from '../common/time';
@@ -202,7 +203,7 @@ async function userDocument(
     name: u.name,
     role: u.role,
     passwordHash: await hashPassword(password),
-    preferredCurrency: u.preferredCurrency ?? 'USD',
+    preferredCurrency: u.preferredCurrency ?? PLATFORM_CURRENCY,
     termsAcceptedAt: u.role === Role.USER ? now : undefined,
     mustChangePassword: false,
     moderatorAssignment,

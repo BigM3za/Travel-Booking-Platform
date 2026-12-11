@@ -35,7 +35,7 @@ export const createFlightSchema = z.object({ flightNumber, ...scheduleShape }).r
 /** FLT-05: the airports and local times of an existing flight (the flight number cannot change). */
 export const scheduleSchema = z.object(scheduleShape).refine(differentAirports, differentAirportsIssue);
 
-/** FLT-04, FLT-05: USD fare (more than 0, at most 2 decimals), seats, free bags and the bag weight limit. */
+/** FLT-04, FLT-05: fare in the platform currency EGP (more than 0, at most 2 decimals), seats, free bags and the bag weight limit. */
 const cabinShape = {
   seatsTotal: whole('Enter a whole number of seats').pipe(z.number().min(1, 'At least 1 seat')),
   price: z

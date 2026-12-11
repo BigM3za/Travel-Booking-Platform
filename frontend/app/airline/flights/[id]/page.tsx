@@ -3,6 +3,7 @@
 // cached, because seats change with every booking; the forms run in the browser, call the API and refresh the page.
 // Only the moderator's own airline can edit: the backend answers 403 for another airline's flight and 409 once the flight
 // is not Scheduled. Private page: no SEO needed.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cabinLabel, flightStatusBadge } from '@/components/airline/airline-utils';
@@ -123,7 +124,7 @@ export default async function AirlineFlightPage({ params }: PageProps<'/airline/
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <CardTitle>{cabinLabel(cabin.cabinClass)}</CardTitle>
                 <p className="text-sm text-muted">
-                  <Money amount={cabin.price} currency="USD" /> · {cabinUsageLine(cabin)}
+                  <Money amount={cabin.price} currency={PLATFORM_CURRENCY} /> · {cabinUsageLine(cabin)}
                 </p>
               </div>
               {editable ? (

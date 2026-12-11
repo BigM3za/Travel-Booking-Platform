@@ -20,7 +20,7 @@ export class Refund {
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   userId: Types.ObjectId;
 
-  /** USD rounded to cents, > 0. */
+  /** EGP rounded to 2 decimals, > 0. */
   @Prop({ type: Number, required: true, min: 0.01 })
   amount: number;
 

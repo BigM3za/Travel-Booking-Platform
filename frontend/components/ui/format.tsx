@@ -1,6 +1,6 @@
 // Owner: Member 1. GEN-06: money and times, formatted the same way on every page. Server-compatible.
 //
-//   <Money amount={cabin.totalPrice} currency="USD" />                        // "$520.00"
+//   <Money amount={cabin.totalPrice} />                                       // "EGP 520.00" (PLATFORM_CURRENCY by default)
 //   <LocalTime value={flight.departure.at} timeZone={flight.departure.airport.timezone} />
 //     -> "Mon, 10 Jun 2030, 08:00 EEST" in the AIRPORT's zone, whatever the viewer's zone is
 //   <LocalTime value={flight.departure.at} timeZone="Asia/Dubai" style="time" />  // "09:00 GST"
@@ -8,11 +8,12 @@
 //
 // Pass the UTC instant (`at`), not the backend's `local` string: the zone abbreviation is computed from it,
 // and <time dateTime> keeps the exact instant for machines and screen readers.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import { formatDateOnly, formatInZone, zoneAbbreviation, type DateTimeStyle } from '@/lib/format/datetime';
 import { formatMoney } from '@/lib/format/money';
 import { cx } from './cx';
 
-export function Money({ amount, currency = 'USD', className }: { amount: number | null | undefined; currency?: string; className?: string }) {
+export function Money({ amount, currency = PLATFORM_CURRENCY, className }: { amount: number | null | undefined; currency?: string; className?: string }) {
   return <span className={cx('tabular-nums', className)}>{formatMoney(amount, currency)}</span>;
 }
 

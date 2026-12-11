@@ -1,5 +1,6 @@
 'use client';
 // Owner: Member 7. ITN-01/05/07/08/10/12/14/16/18/20 editor and budget summary.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import { useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { Controller } from 'react-hook-form';
@@ -283,7 +284,7 @@ function DayEditor({ itineraryId, day, dayCount, cityNames, onMutate, onItinerar
 }
 
 function ActivityEditor({ activity, onMutate, onItineraryChange }: { activity: ItineraryActivity; onMutate: (method: MutationMethod, path: string, body?: unknown) => Promise<Itinerary>; onItineraryChange: (itinerary: Itinerary) => void }) {
-  const form = useApiForm({ schema: activitySchema, defaultValues: { name: activity.name, description: activity.description, time: activity.time ?? '', amount: activity.cost ? String(activity.cost.amount) : '', currency: activity.cost?.currency ?? 'USD' }, onSubmit: (values) => onMutate('patch', `/activities/${activity.id}`, values) });
+  const form = useApiForm({ schema: activitySchema, defaultValues: { name: activity.name, description: activity.description, time: activity.time ?? '', amount: activity.cost ? String(activity.cost.amount) : '', currency: activity.cost?.currency ?? PLATFORM_CURRENCY }, onSubmit: (values) => onMutate('patch', `/activities/${activity.id}`, values) });
   return (
     <div className="rounded-md border border-border p-3">
       <form onSubmit={form.submit} noValidate className="space-y-3">
@@ -304,14 +305,14 @@ function ActivityEditor({ activity, onMutate, onItineraryChange }: { activity: I
 }
 
 function AddActivityForm({ onAdd }: { onAdd: (body: unknown) => Promise<Itinerary> }) {
-  const form = useApiForm({ schema: activitySchema, defaultValues: { name: '', description: '', time: '', amount: '', currency: 'USD' }, onSubmit: async (values) => { await onAdd(values); form.reset({ name: '', description: '', time: '', amount: '', currency: 'USD' }); } });
+  const form = useApiForm({ schema: activitySchema, defaultValues: { name: '', description: '', time: '', amount: '', currency: PLATFORM_CURRENCY }, onSubmit: async (values) => { await onAdd(values); form.reset({ name: '', description: '', time: '', amount: '', currency: PLATFORM_CURRENCY }); } });
   return <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-primary">Add activity</summary><form onSubmit={form.submit} noValidate className="mt-3 space-y-3"><FormError form={form} /><FormField label="Activity name" error={errorAt(form.formState.errors, 'name')} required><Input {...form.register('name')} maxLength={150} /></FormField><FormField label="Description" error={errorAt(form.formState.errors, 'description')}><Textarea {...form.register('description')} rows={2} maxLength={2000} /></FormField><div className="grid grid-cols-3 gap-2"><FormField label="Time" error={errorAt(form.formState.errors, 'time')}><Input type="time" {...form.register('time')} /></FormField><FormField label="Cost" error={errorAt(form.formState.errors, 'amount')}><Input type="number" min={0} step="0.01" {...form.register('amount')} /></FormField><Controller name="currency" control={form.control} render={({ field }) => <FormField label="Currency"><CurrencyPicker {...field} /></FormField>} /></div><SubmitButton form={form}>Add activity</SubmitButton></form></details>;
 }
 
 const budgetSchema = z.object({ category: z.enum(['FOOD', 'ACCOMMODATION', 'IN_CITY_TRANSPORT', 'ACTIVITIES']), amount: z.coerce.number().finite().min(0, 'Enter 0 or more'), currency: z.string().min(1, 'Choose a currency'), description: z.string().max(200) });
 
 function AddBudgetForm({ onAdd }: { onAdd: (body: z.output<typeof budgetSchema>) => Promise<Itinerary> }) {
-  const form = useApiForm({ schema: budgetSchema, defaultValues: { category: 'FOOD' as BudgetCategory, amount: 0, currency: 'USD', description: '' }, onSubmit: async (values) => { await onAdd(values); form.reset({ category: 'FOOD', amount: 0, currency: 'USD', description: '' }); } });
+  const form = useApiForm({ schema: budgetSchema, defaultValues: { category: 'FOOD' as BudgetCategory, amount: 0, currency: PLATFORM_CURRENCY, description: '' }, onSubmit: async (values) => { await onAdd(values); form.reset({ category: 'FOOD', amount: 0, currency: PLATFORM_CURRENCY, description: '' }); } });
   return <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-primary">Add budget entry</summary><form onSubmit={form.submit} noValidate className="mt-3 space-y-3"><FormError form={form} /><div className="grid grid-cols-2 gap-2"><FormField label="Category" error={errorAt(form.formState.errors, 'category')}><Select {...form.register('category')}>{categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</Select></FormField><FormField label="Amount" error={errorAt(form.formState.errors, 'amount')}><Input type="number" min={0} step="0.01" {...form.register('amount', { valueAsNumber: true })} /></FormField></div><div className="grid grid-cols-2 gap-2"><Controller name="currency" control={form.control} render={({ field }) => <FormField label="Currency" error={errorAt(form.formState.errors, 'currency')}><CurrencyPicker {...field} /></FormField>} /><FormField label="Note" error={errorAt(form.formState.errors, 'description')}><Input {...form.register('description')} maxLength={200} /></FormField></div><SubmitButton form={form}>Add budget entry</SubmitButton></form></details>;
 }
 
@@ -323,7 +324,7 @@ function BudgetEntryEditor({ entry, onMutate }: { entry: ItineraryBudgetEntry; o
 const transportSchema = z.object({ mode: z.string().trim().min(1, 'Enter a transport mode').max(50), fromCityId: z.string().min(1, 'Choose the origin city'), toCityId: z.string().min(1, 'Choose the destination city'), amount: z.coerce.number().finite().min(0, 'Enter 0 or more'), currency: z.string().min(1), dayId: z.string().min(1, 'Choose the itinerary day') });
 
 function TransportCostsEditor({ itinerary, cityNames, onMutate }: { itinerary: Itinerary; cityNames: CityNames; onMutate: (method: MutationMethod, path: string, body?: unknown) => Promise<Itinerary> }) {
-  const form = useApiForm({ schema: transportSchema, defaultValues: { mode: 'Train', fromCityId: '', toCityId: '', amount: 0, currency: 'USD', dayId: itinerary.days[0]?.id ?? '' }, onSubmit: async (values) => { await onMutate('post', `/itineraries/${itinerary.id}/transport-costs`, values); form.reset({ mode: 'Train', fromCityId: '', toCityId: '', amount: 0, currency: 'USD', dayId: itinerary.days[0]?.id ?? '' }); } });
+  const form = useApiForm({ schema: transportSchema, defaultValues: { mode: 'Train', fromCityId: '', toCityId: '', amount: 0, currency: PLATFORM_CURRENCY, dayId: itinerary.days[0]?.id ?? '' }, onSubmit: async (values) => { await onMutate('post', `/itineraries/${itinerary.id}/transport-costs`, values); form.reset({ mode: 'Train', fromCityId: '', toCityId: '', amount: 0, currency: PLATFORM_CURRENCY, dayId: itinerary.days[0]?.id ?? '' }); } });
   return (
     <Card>
       <CardTitle>Between-city transport</CardTitle>

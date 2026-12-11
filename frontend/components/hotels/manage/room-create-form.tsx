@@ -1,6 +1,7 @@
 'use client';
 // Owner: Member 5. HTL-03: add a room (POST /api/hotels/:id/rooms), then open its page to add bookable dates. The room
 // number/name must be unique in the hotel (409 ROOM_NAME_TAKEN appears under the field, GEN-02).
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import { useRouter } from 'next/navigation';
 import { FormError, FormField, SubmitButton, errorAt, useApiForm } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -41,7 +42,7 @@ export function RoomCreateForm({ hotelId }: { hotelId: string }) {
         <FormField label="Max guests" error={errorAt(errors, 'maxOccupancy')} required>
           <Input {...form.register('maxOccupancy')} inputMode="numeric" />
         </FormField>
-        <FormField label="Price per night (USD)" error={errorAt(errors, 'pricePerNight')} required>
+        <FormField label={`Price per night (${PLATFORM_CURRENCY})`} error={errorAt(errors, 'pricePerNight')} required>
           <Input {...form.register('pricePerNight')} inputMode="decimal" placeholder="90" />
         </FormField>
       </div>

@@ -50,7 +50,7 @@ describe('Flight booking passenger details (FLT-19, FLT-21)', () => {
     expect(response.body).toMatchObject({
       status: BookingStatus.PENDING_PAYMENT,
       passengers: [{ type: PassengerType.ADULT, fullName: 'Test Passenger', extraBags: [{ weightKg: 20 }] }],
-      pricing: { fareTotal: 200, baggageTotal: 20, total: 220, currency: 'USD' },
+      pricing: { fareTotal: 200, baggageTotal: 20, total: 220, currency: 'EGP' },
     });
     expect(response.body.passengers[0]).not.toHaveProperty('documentNumber');
     expect((await bookings.findById(hold.body.id).lean())?.pricing).toMatchObject({

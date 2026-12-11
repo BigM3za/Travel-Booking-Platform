@@ -1,5 +1,6 @@
 // Owner: Member 6. PAY-02, PAY-04: what is being paid for, and the policies the traveller accepts first.
 // Server-compatible (no hooks), used by the checkout and result pages.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import { Card, CardTitle } from '@/components/ui/card';
 import { DateOnly, Money } from '@/components/ui/format';
 import { describeTiers, splitLocalTime, type BookingPolicies, type CheckoutBooking, type CheckoutType } from './checkout-utils';
@@ -72,7 +73,7 @@ export function PoliciesCard({ type, policies }: { type: CheckoutType; policies:
         <>
           <h3 className="mt-3 text-sm font-semibold">Baggage</h3>
           <p className="mt-1 text-sm">
-            Up to {policies.baggagePolicy.maxExtraBags} extra bag{policies.baggagePolicy.maxExtraBags === 1 ? '' : 's'} per passenger, <Money amount={policies.baggagePolicy.extraBagPrice} currency="USD" /> each.
+            Up to {policies.baggagePolicy.maxExtraBags} extra bag{policies.baggagePolicy.maxExtraBags === 1 ? '' : 's'} per passenger, <Money amount={policies.baggagePolicy.extraBagPrice} currency={PLATFORM_CURRENCY} /> each.
           </p>
         </>
       )}

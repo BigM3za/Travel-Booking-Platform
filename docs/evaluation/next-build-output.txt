@@ -1,0 +1,89 @@
+# next build output (Seed List row BUILD)
+# Built: 2026-12-11T14:16:49.011Z
+# Commit: f08712593852dc01590a5b7a38ece5fef78caeac on feature/eval-seed
+# Command: npm run build (next build) in frontend/
+
+> travel-booking-frontend@0.1.0 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 37ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 2.0s
+  Running TypeScript ...
+  Finished TypeScript in 2.1s ...
+  Collecting page data using 19 workers ...
+  Generating static pages using 19 workers (0/41) ...
+  Generating static pages using 19 workers (10/41) 
+  Generating static pages using 19 workers (20/41) 
+  Generating static pages using 19 workers (30/41) 
+✓ Generating static pages using 19 workers (41/41) in 576ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /account
+├ ƒ /account/password
+├ ƒ /admin
+├ ƒ /admin/accounts
+├ ƒ /admin/airlines
+├ ƒ /admin/audit-logs
+├ ƒ /admin/bookings
+├ ƒ /admin/hotels
+├ ƒ /admin/moderators/new
+├ ƒ /admin/providers
+├ ƒ /admin/reports
+├ ƒ /airline
+├ ƒ /airline/flights
+├ ƒ /airline/flights/[id]
+├ ƒ /airline/flights/[id]/bookings
+├ ƒ /airline/flights/new
+├ ƒ /airline/policies
+├ ƒ /airline/profile
+├ ● /authors/[id]
+├ ƒ /blog
+├ ● /blog/[id]
+├ ƒ /blog/[id]/edit
+├ ƒ /blog/mine
+├ ƒ /blog/new
+├ ƒ /blog/tags/[tag]
+├ ƒ /bookings/flights
+├ ƒ /bookings/flights/[id]
+├ ƒ /bookings/hotels
+├ ƒ /bookings/hotels/[id]
+├ ƒ /checkout/[type]/[id]
+├ ƒ /checkout/[type]/[id]/result
+├ ƒ /explore
+├ ● /explore/[id]
+├ ƒ /flights
+├ ƒ /flights/[id]
+├ ƒ /flights/[id]/book
+├ ○ /forbidden
+├ ƒ /hotel
+├ ƒ /hotel/availability
+├ ƒ /hotel/policies
+├ ƒ /hotel/profile
+├ ƒ /hotel/reservations
+├ ƒ /hotel/rooms
+├ ƒ /hotel/rooms/[id]
+├ ƒ /hotels
+├ ƒ /hotels/[id]
+├ ƒ /hotels/[id]/book
+├ ƒ /itineraries
+├ ƒ /itineraries/[id]
+├ ƒ /itineraries/[id]/edit
+├ ƒ /itineraries/new
+├ ○ /login
+├ ƒ /notifications
+├ ○ /register
+└ ○ /ui
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+

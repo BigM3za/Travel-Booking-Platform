@@ -59,7 +59,7 @@ export class FlightSegment {
   @Prop({ type: Date, required: true })
   arrivalAt: Date;
 
-  /** Agreed USD fare per adult or child seat at hold time. */
+  /** Agreed EGP fare per adult or child seat at hold time. */
   @Prop({ type: Number, required: true, min: 0 })
   unitFare: number;
 
@@ -119,7 +119,7 @@ export class Passenger {
 }
 export const PassengerSchema = SchemaFactory.createForClass(Passenger);
 
-/** USD amounts rounded to cents (A-42). Set by the server, never by the client. */
+/** EGP amounts rounded to 2 decimals (A-42). Set by the server, never by the client. */
 @Schema({ _id: false })
 export class FlightPricing {
   /** Seats x unitFare per segment, plus infants at 10%. */

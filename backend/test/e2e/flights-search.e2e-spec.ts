@@ -110,7 +110,7 @@ describe('Flight search (FLT-11, FLT-12, FLT-15, FLT-30)', () => {
     expect(sr1).toMatchObject({
       durationMinutes: 240,
       fromPrice: 300,
-      currency: 'USD',
+      currency: 'EGP',
       airline: { name: 'Search Air', code: 'SA', logoUrl: null },
       departure: { at: '2030-06-10T05:00:00.000Z', local: utcToLocal(at('2030-06-10T05:00:00Z'), tz['CAI']), airport: { code: 'CAI' } },
       arrival: { at: '2030-06-10T09:00:00.000Z', local: utcToLocal(at('2030-06-10T09:00:00Z'), tz[arrCode]), airport: { code: arrCode } },
@@ -137,7 +137,7 @@ describe('Flight search (FLT-11, FLT-12, FLT-15, FLT-30)', () => {
   });
 
   it('FLT-12b: seats needed are adults + children; infants take no seat and pay 10%', async () => {
-    // 5 adults + 5 infants need only 5 seats: SR2 (5 seats, USD 200) still qualifies.
+    // 5 adults + 5 infants need only 5 seats: SR2 (5 seats, EGP 200) still qualifies.
     const ok = await search('departureDate=2030-06-10&adults=5&infants=5&sort=price').expect(200);
     const sr2 = ok.body.outbound.items.find((i: { flightNumber: string }) => i.flightNumber === 'SR2');
     expect(sr2.fromPrice).toBe(1100); // 5 x 200 + 5 x 20

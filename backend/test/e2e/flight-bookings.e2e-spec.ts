@@ -97,7 +97,7 @@ describe('Flight bookings read endpoints (FLT-21, FLT-25)', () => {
       passengers: [{ fullName: 'Test Passenger' }],
     });
     expect(response.body.passengers[0]).not.toHaveProperty('documentNumber');
-    expect(response.body.pricing.currency).toBe('USD');
+    expect(response.body.pricing.currency).toBe('EGP');
   });
 
   it('does not disclose another owner booking and rejects malformed ids', async () => {
@@ -169,7 +169,7 @@ function booking(
         extraBags: [],
       },
     ],
-    pricing: { fareTotal: 200, baggageTotal: 0, total: 200, currency: 'USD' },
+    pricing: { fareTotal: 200, baggageTotal: 0, total: 200, currency: 'EGP' },
     policySnapshot: { cancellationTiers: [] },
     expiresAt: new Date(Date.now() + 600_000),
     reference,

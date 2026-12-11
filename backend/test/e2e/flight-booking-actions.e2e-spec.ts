@@ -95,7 +95,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
       bookingId: confirmed.booking._id,
       userId: new Types.ObjectId(alice.id),
       amount: 200,
-      currency: 'USD',
+      currency: 'EGP',
       stripePaymentIntentId: `pi_test_${new Types.ObjectId().toString()}`,
       activeAttempt: false,
       status: PaymentStatus.SUCCEEDED,
@@ -107,7 +107,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
       .get(`/api/flight-bookings/${confirmed.booking._id}`)
       .set(...asUser(alice))
       .expect(200);
-    expect(paid.body.payment).toMatchObject({ id: payment._id.toString(), status: 'SUCCEEDED', amount: 200, currency: 'USD' });
+    expect(paid.body.payment).toMatchObject({ id: payment._id.toString(), status: 'SUCCEEDED', amount: 200, currency: 'EGP' });
     expect(paid.body.refund).toBeNull();
     expect(paid.body.payment).not.toHaveProperty('stripePaymentIntentId');
     expect(paid.body.payment).not.toHaveProperty('clientSecret');
@@ -118,7 +118,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
       bookingId: confirmed.booking._id,
       userId: new Types.ObjectId(alice.id),
       amount: 100,
-      currency: 'USD',
+      currency: 'EGP',
       refundPercent: 50,
       cancelledBy: CancelledBy.USER,
       status: RefundStatus.PENDING,
@@ -140,7 +140,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
       bookingId: confirmed.booking._id,
       userId: new Types.ObjectId(alice.id),
       amount: 200,
-      currency: 'USD',
+      currency: 'EGP',
       stripePaymentIntentId: `pi_test_${new Types.ObjectId().toString()}`,
       activeAttempt: false,
       status: PaymentStatus.SUCCEEDED,
@@ -157,7 +157,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
       confirmationRequired: true,
       refundPercent: 50,
       refundAmount: 100,
-      currency: 'USD',
+      currency: 'EGP',
     });
     expect((await bookings.findById(confirmed.booking._id).lean())?.status).toBe(BookingStatus.CONFIRMED);
 
@@ -226,7 +226,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
       bookingId: confirmed.booking._id,
       userId: new Types.ObjectId(alice.id),
       amount: 200,
-      currency: 'USD',
+      currency: 'EGP',
       stripePaymentIntentId: `pi_test_${new Types.ObjectId().toString()}`,
       activeAttempt: false,
       status: PaymentStatus.SUCCEEDED,
@@ -296,7 +296,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
       bookingId: confirmed.booking._id,
       userId: new Types.ObjectId(alice.id),
       amount: 200,
-      currency: 'USD',
+      currency: 'EGP',
       stripePaymentIntentId: `pi_test_${new Types.ObjectId().toString()}`,
       activeAttempt: false,
       status: PaymentStatus.SUCCEEDED,
@@ -412,7 +412,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
           extraBags: [],
         },
       ],
-      pricing: { fareTotal: 200, baggageTotal: 0, total: 200, currency: 'USD' },
+      pricing: { fareTotal: 200, baggageTotal: 0, total: 200, currency: 'EGP' },
       policySnapshot: { cancellationTiers: [{ daysBefore: 10, refundPercent: 50 }] },
       expiresAt: new Date(now.getTime() + 600_000),
       reference: `FB-${new Types.ObjectId().toString().slice(-6).toUpperCase()}`,

@@ -123,7 +123,7 @@ export class BudgetSummaryQueryDto {
   @ApiPropertyOptional({
     example: 'EUR',
     enum: SUPPORTED_CURRENCIES,
-    description: 'Target currency for the budget summary (defaults to user preferredCurrency or USD)',
+    description: 'Target currency for the budget summary (defaults to the user preferredCurrency, else the platform currency EGP)',
   })
   @IsOptional()
   @IsString()

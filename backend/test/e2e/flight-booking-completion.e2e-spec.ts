@@ -213,7 +213,7 @@ async function createBooking(
         extraBags: [],
       },
     ],
-    pricing: { fareTotal: 200 * segments.length, baggageTotal: 0, total: 200 * segments.length, currency: 'USD' },
+    pricing: { fareTotal: 200 * segments.length, baggageTotal: 0, total: 200 * segments.length, currency: 'EGP' },
     policySnapshot: { cancellationTiers: [] },
     expiresAt: new Date(Date.now() + 600_000),
     firstDepartureAt,

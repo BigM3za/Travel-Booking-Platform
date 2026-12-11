@@ -37,7 +37,7 @@ export interface FlightSearchState extends Party {
   /** Makes it a round trip (FLT-12a). */
   returnDate?: string;
   cabinClass?: CabinClassName;
-  /** Total price for the whole party, USD (FLT-15). */
+  /** Total price for the whole party, in the platform currency EGP (FLT-15). */
   minPrice?: number;
   maxPrice?: number;
   sort?: FlightSort;

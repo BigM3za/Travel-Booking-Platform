@@ -2,6 +2,7 @@
 // Owner: Member 5. HTL-15: the rooms free for the whole stay, with type, beds, max occupancy, price per night and
 // the stay's total, and a way to pick one or more of them to book. "Book" opens Member 6's booking page with the
 // picked rooms (A-507); that page assigns the guests per room, holds the rooms and goes on to checkout.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import { useState } from 'react';
 import { ButtonLink } from '@/components/ui/button';
 import { Money } from '@/components/ui/format';
@@ -14,7 +15,7 @@ export function AvailableRooms({
   hotelId,
   stay,
   rooms,
-  currency = 'USD',
+  currency = PLATFORM_CURRENCY,
 }: {
   hotelId: string;
   stay: Stay;

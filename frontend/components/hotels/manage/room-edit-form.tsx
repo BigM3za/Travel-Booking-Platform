@@ -3,6 +3,7 @@
 // deactivate, reactivate or delete it. Price changes don't touch existing reservations (they keep their price). The
 // backend refuses deactivation or deletion while the room has a Confirmed or Pending Payment reservation, and
 // deletion of a room that was ever reserved: its message is shown in the dialog, never hidden.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ConfirmButton } from '@/components/ui/confirm-dialog';
@@ -43,7 +44,7 @@ export function RoomEditForm({ hotelId, room }: { hotelId: string; room: Room })
         <FormField label="Max guests" error={errorAt(errors, 'maxOccupancy')} required>
           <Input {...form.register('maxOccupancy')} inputMode="numeric" />
         </FormField>
-        <FormField label="Price per night (USD)" error={errorAt(errors, 'pricePerNight')} required>
+        <FormField label={`Price per night (${PLATFORM_CURRENCY})`} error={errorAt(errors, 'pricePerNight')} required>
           <Input {...form.register('pricePerNight')} inputMode="decimal" />
         </FormField>
       </div>

@@ -69,14 +69,14 @@ export class ItineraryFlightsQueryDto extends ListQueryDto {
   @IsEnum(CabinClass)
   cabinClass?: CabinClass;
 
-  @ApiPropertyOptional({ description: 'Inclusive minimum total price for the party, USD (FLT-15).' })
+  @ApiPropertyOptional({ description: 'Inclusive minimum total price for the party, EGP (FLT-15).' })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0)
   minPrice?: number;
 
-  @ApiPropertyOptional({ description: 'Inclusive maximum total price for the party, USD (FLT-15).' })
+  @ApiPropertyOptional({ description: 'Inclusive maximum total price for the party, EGP (FLT-15).' })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()

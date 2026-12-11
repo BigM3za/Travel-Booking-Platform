@@ -8,6 +8,7 @@
 //   <FlightSearchForm initial={state} variant="filters" pathname={`/itineraries/${id}/edit`} keep={{ group: '2' }} />
 // The "filters" variant leaves out airports, trip type and dates (the host page supplies them) and keeps passengers,
 // cabin, price filter and sort.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -136,7 +137,7 @@ export function FlightSearchForm({ initial, pathname = '/flights', keep, variant
       </FormField>
 
       <fieldset className="space-y-3">
-        <legend className="text-sm font-medium">Total price for everyone (USD)</legend>
+        <legend className="text-sm font-medium">Total price for everyone ({PLATFORM_CURRENCY})</legend>
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Min" error={errorAt(errors, 'minPrice')}>
             <Input inputMode="decimal" placeholder="Any" {...form.register('minPrice')} />

@@ -204,7 +204,7 @@ describe('flight booking rules', () => {
         ],
         30,
       ),
-    ).toEqual({ fareTotal: 945, baggageTotal: 30, total: 975, currency: 'USD' });
+    ).toEqual({ fareTotal: 945, baggageTotal: 30, total: 975, currency: 'EGP' });
   });
 
   it('rounds each infant fare per segment (A-42)', () => {
@@ -219,7 +219,7 @@ describe('flight booking rules', () => {
         ],
         0,
       ),
-    ).toEqual({ fareTotal: 73.32, baggageTotal: 0, total: 73.32, currency: 'USD' });
+    ).toEqual({ fareTotal: 73.32, baggageTotal: 0, total: 73.32, currency: 'EGP' });
   });
 
   it('groups bookings according to A-36', () => {

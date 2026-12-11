@@ -66,7 +66,7 @@ test('an airline moderator creates a flight, adds and edits a cabin, finds it in
   const editCabin = page.locator('form').filter({ has: page.getByRole('button', { name: 'Save cabin' }) });
   await editCabin.getByLabel(/^Price/).fill('300');
   await editCabin.getByRole('button', { name: 'Save cabin' }).click();
-  await expect(page.getByText('$300.00', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('EGP 300.00', { exact: true }).first()).toBeVisible();
 
   // FLT-30: the flight is in the list as Scheduled, with the link to Member 4's bookings page.
   await page.goto(`/airline/flights?status=scheduled&search=${flightNumber}`);

@@ -1,6 +1,7 @@
 // Owner: Member 3. /flights/[id]: flight details (FLT-17, GEN-06). Rendering: SSR (docs/frontend/rendering.md).
 // Seats left change with every booking, so the page can't be cached; the data is public, so it is fetched without
 // the visitor's cookies (publicFetch, uncached). Every time is shown in its airport's own zone, with the zone.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PageContainer, PageHeader } from '@/components/layout/page';
@@ -114,7 +115,7 @@ export default async function FlightPage({ params, searchParams }: PageProps<'/f
                     <div className="flex items-center justify-between gap-4 sm:justify-end">
                       <div className="sm:text-right">
                         <p className="font-semibold">
-                          <Money amount={cabin.price} currency="USD" />
+                          <Money amount={cabin.price} currency={PLATFORM_CURRENCY} />
                         </p>
                         <p className="text-xs text-muted">per adult or child</p>
                       </div>
@@ -140,7 +141,7 @@ export default async function FlightPage({ params, searchParams }: PageProps<'/f
             <CardTitle>Baggage</CardTitle>
             {flight.extraBagPolicy ? (
               <p className="mt-2 text-sm">
-                Extra bags cost <Money amount={flight.extraBagPolicy.extraBagPrice} currency="USD" /> each, up to{' '}
+                Extra bags cost <Money amount={flight.extraBagPolicy.extraBagPrice} currency={PLATFORM_CURRENCY} /> each, up to{' '}
                 {flight.extraBagPolicy.maxExtraBags} per passenger.
               </p>
             ) : (

@@ -16,7 +16,7 @@ export class HotelReservedRoomDto {
   @ApiProperty({ example: 2 })
   maxOccupancy: number;
 
-  @ApiProperty({ example: 120, description: 'USD per night at hold time.' })
+  @ApiProperty({ example: 120, description: 'EGP per night at hold time.' })
   pricePerNight: number;
 
   @ApiProperty({ example: 2 })
@@ -25,7 +25,7 @@ export class HotelReservedRoomDto {
   @ApiProperty({ type: Number, isArray: true, example: [7] })
   childrenAges: number[];
 
-  @ApiProperty({ example: 360, description: 'nights x pricePerNight, USD.' })
+  @ApiProperty({ example: 360, description: 'nights x pricePerNight, EGP.' })
   subtotal: number;
 }
 
@@ -111,10 +111,10 @@ export class HotelBookingDto {
   @ApiProperty({ type: HotelReservedRoomDto, isArray: true })
   rooms: HotelReservedRoomDto[];
 
-  @ApiProperty({ example: 360, description: 'USD, set by the server.' })
+  @ApiProperty({ example: 360, description: 'EGP, set by the server.' })
   total: number;
 
-  @ApiProperty({ example: 'USD' })
+  @ApiProperty({ example: 'EGP' })
   currency: string;
 
   @ApiProperty({ type: HotelPolicySnapshotDto })
@@ -176,7 +176,7 @@ export class HotelBookingPaymentStatusDto {
   @ApiProperty({ example: 360 })
   amount: number;
 
-  @ApiProperty({ example: 'USD' })
+  @ApiProperty({ example: 'EGP' })
   currency: string;
 
   @ApiPropertyOptional({ nullable: true })

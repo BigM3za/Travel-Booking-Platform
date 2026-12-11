@@ -13,7 +13,7 @@ import {
 
 /** FLT-08: extra bags. */
 export class SetBaggagePolicyDto {
-  @ApiProperty({ example: 25, description: 'USD per extra bag, greater than 0.' })
+  @ApiProperty({ example: 25, description: 'EGP per extra bag, greater than 0.' })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)

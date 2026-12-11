@@ -99,7 +99,7 @@ test('a new hotel moderator adds a room, opens dates for it and blocks a night',
   await addRoom.getByLabel('Type').fill('Double');
   await addRoom.getByLabel('Beds').fill('1');
   await addRoom.getByLabel('Max guests').fill('2');
-  await addRoom.getByLabel('Price per night (USD)').fill('80');
+  await addRoom.getByLabel('Price per night (EGP)').fill('80');
   await addRoom.getByRole('button', { name: 'Add room' }).click();
   await expect(page).toHaveURL(/\/hotel\/rooms\/[a-f0-9]{24}$/);
   await expect(page.getByText('Room 101 added. Now add the dates it can be booked.')).toBeVisible();

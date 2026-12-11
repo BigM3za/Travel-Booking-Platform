@@ -1,6 +1,7 @@
 'use client';
 // Owner: Member 3. FLT-04: add a cabin to a Scheduled flight. Only the classes the flight does not have yet are offered
 // (each class once per flight; the backend answers 409 CABIN_CLASS_EXISTS if two tabs race).
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import { useRouter } from 'next/navigation';
 import { FormError, FormField, SubmitButton, errorAt, useApiForm } from '@/components/ui/form';
 import { Input, Select } from '@/components/ui/input';
@@ -42,7 +43,7 @@ export function AddCabinForm({ flightId, classes }: { flightId: string; classes:
         <FormField label="Seats" error={errorAt(errors, 'seatsTotal')} required>
           <Input {...form.register('seatsTotal')} inputMode="numeric" placeholder="180" />
         </FormField>
-        <FormField label="Price (USD)" error={errorAt(errors, 'price')} required>
+        <FormField label={`Price (${PLATFORM_CURRENCY})`} error={errorAt(errors, 'price')} required>
           <Input {...form.register('price')} inputMode="decimal" placeholder="250" />
         </FormField>
         <FormField label="Free bags" error={errorAt(errors, 'freeBags')} required>

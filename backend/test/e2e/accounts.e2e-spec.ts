@@ -457,7 +457,7 @@ describe('Member 2: accounts, sessions, guards and administration', () => {
         firstDepartureAt: date,
         lastArrivalAt: date,
         segments: [{ airlineId: providerId }],
-        pricing: { total: 100, currency: 'USD' },
+        pricing: { total: 100, currency: 'EGP' },
         createdAt: new Date(),
       });
     await t.connection
@@ -470,7 +470,7 @@ describe('Member 2: accounts, sessions, guards and administration', () => {
         checkIn: date,
         checkOut: date,
         total: 50,
-        currency: 'USD',
+        currency: 'EGP',
         createdAt: new Date(),
       });
     const first = await api().get('/api/admin/bookings?limit=1&sort=amount').set('Cookie', actor.cookies).expect(200);

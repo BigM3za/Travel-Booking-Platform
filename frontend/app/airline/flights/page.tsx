@@ -2,6 +2,7 @@
 // that changes with every booking, read with the moderator's cookies on each request (never cached). The status tab, the
 // flight-number search and the page live in the URL, so the list is shareable and everything is a plain link or a GET form.
 // The airline is the moderator's ONE airline (requireModerator); the backend checks the assignment again.
+import { PLATFORM_CURRENCY } from '@/lib/config/currency';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
@@ -146,7 +147,7 @@ export default async function AirlineFlightsPage({ searchParams }: PageProps<'/a
                       <ul className="mt-2 space-y-0.5 text-muted">
                         {flight.cabins.map((cabin) => (
                           <li key={cabin.id}>
-                            {cabinSummary(cabin)} · <Money amount={cabin.price} currency="USD" />
+                            {cabinSummary(cabin)} · <Money amount={cabin.price} currency={PLATFORM_CURRENCY} />
                           </li>
                         ))}
                       </ul>

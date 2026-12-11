@@ -15,7 +15,7 @@ This is the single data design every module codes against.
 | IDs | ObjectId `_id` everywhere, except reference data. Countries, cities, airports, attractions and currencies use their **original dataset ID as a string `_id`** (`"EG"`, `"cairo"`, `"CAI"`, `"att-1"`, `"USD"`), so graders' IDs work unchanged (A-43). Other collections store these strings directly (`cityId: "cairo"`, `departureAirport: "CAI"`). |
 | Field names | camelCase. The dataset's snake_case columns become `iataCode`, `cityId`, `countryCode`, `attractionId`; the values are unchanged. |
 | Dates and times | Instants (departures, holds, timestamps) are `Date` in UTC. Local flight times are computed from the airport's IANA `timezone` (GEN-06) and never stored, apart from `Flight.departureLocalDate`. Hotel stays and itinerary days are **calendar dates** stored as UTC midnight (A-02). |
-| Money | Platform prices, payments and refunds are USD numbers rounded to cents with `roundMoney()` (A-06, A-42), and converted to cents only at the Stripe boundary (`toMinorUnits()`). Itinerary amounts keep their own currency from the supported list (A-29). |
+| Money | Platform prices, payments and refunds are EGP numbers (`PLATFORM_CURRENCY`) rounded to 2 decimals with `roundMoney()` (A-67, A-42), and converted to minor units (piastres) only at the Stripe boundary (`toMinorUnits()`). Itinerary amounts keep their own currency from the supported list (A-29). |
 | Timestamps | `timestamps: true` (`createdAt`, `updatedAt`) on every collection except the read-only reference data and append-only logs. |
 | Soft flags | `isActive` on Airline, Hotel and Room (provider or room deactivation; A-19, HTL-06). `isHidden` on Post, Comment, Review and Itinerary (moderation; A-32). |
 | Enums | String enums in `common/enums`, values in UPPER_SNAKE_CASE. Booking states are **only** `PENDING_PAYMENT`, `CONFIRMED`, `COMPLETED`, `EXPIRED`, `CANCELLED` (GEN-11, A-05), and `canTransition()` lists the legal moves. |
@@ -140,7 +140,7 @@ In the tables below, **Req** names the Excel IDs or assumptions behind a field. 
 | `role` | `Role`: USER, ADMIN, AIRLINE_MODERATOR, HOTEL_MODERATOR; default USER, never taken from the register body | ACC-18 |
 | `status` | `AccountStatus`: ACTIVE, SUSPENDED, DEACTIVATED | A-18 |
 | `phone` | optional, E.164 (`+` and 7–15 digits) | A-41 |
-| `preferredCurrency` | one of the supported currencies, default USD | ACC-09, A-07 |
+| `preferredCurrency` | one of the supported currencies, default EGP (the platform currency) | ACC-09, A-07, A-67 |
 | `termsAcceptedAt` | Date | ACC-01 |
 | `mustChangePassword` | boolean | ACC-07a, ACC-13, A-17 |
 | `failedLoginCount`, `lockedUntil` | number, Date or null | ACC-05, A-16 |
@@ -219,7 +219,7 @@ In the tables below, **Req** names the Excel IDs or assumptions behind a field. 
 | `passengerCounts` | `{adults ≥ 1, children, infants ≤ adults}` (hook) | FLT-12(b) |
 | `seatCount` | = adults + children (hook); infants take no seat | FLT-12(b) |
 | `passengers[]` | `{_id, type, fullName, dateOfBirth, documentNumber, extraBags[{weightKg}]}`; empty until details are added | FLT-19, A-20, A-21 |
-| `pricing` | `{fareTotal, baggageTotal, total, currency: USD}`, set by the server | FLT-19, PAY-04 |
+| `pricing` | `{fareTotal, baggageTotal, total, currency: EGP}`, set by the server | FLT-19, PAY-04 |
 | `policySnapshot` | `{cancellationTiers, baggagePolicy}` copied at hold time | A-35, FLT-26 |
 | `policyAcceptance` | `{acceptedAt, policySnapshot}`; payment is refused without it | PAY-02 |
 | `expiresAt` | hold time + 10 min | FLT-22 |
@@ -304,7 +304,7 @@ The full operations are in [room-availability.md](contracts/room-availability.md
 | `checkIn`, `checkOut` | calendar dates (UTC midnight); `checkOut > checkIn` (hook) | HTL-18 |
 | `nights` | integer ≥ 1 | |
 | `rooms[]` | embedded ReservedRoom: `roomId`, `roomName`, `roomType`, `maxOccupancy`, `pricePerNight`, `adults`, `childrenAges[]` (0–17), `subtotal`. At least 1 room, no repeats, ≥ 1 adult in total, occupancy never exceeded (hook) | HTL-16, A-39 |
-| `total`, `currency` | USD, set by the server | HTL-16, PAY-04 |
+| `total`, `currency` | EGP, set by the server | HTL-16, PAY-04 |
 | `policySnapshot` | `{cancellationTiers, checkInTime, checkOutTime}` copied at hold time | A-35 |
 | `policyAcceptance` | `{acceptedAt, policySnapshot}` | PAY-02 |
 | `expiresAt`, `expiryReason` | hold + 10 min | HTL-18 |
@@ -323,7 +323,7 @@ The full operations are in [room-availability.md](contracts/room-availability.md
 ### 4.15 Payment, Refund and WebhookEvent (Member 6): PAY-01, PAY-03
 - **Payment** (one document per PaymentIntent attempt):
   - `bookingType` (FLIGHT or HOTEL) + `bookingId`, `userId`
-  - `amount` (USD, ≥ 0.50, Stripe's minimum), `currency`
+  - `amount` (EGP, ≥ 0.50; Stripe also applies its own minimum), `currency`
   - `stripePaymentIntentId` (**unique**)
   - `status` (PENDING, SUCCEEDED, FAILED or CANCELLED), `attempt`, `failureMessage`, `succeededAt`
   - Never card data.

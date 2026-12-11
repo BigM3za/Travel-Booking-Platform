@@ -1,6 +1,6 @@
 ================================================
 Date: 2026-11-12
-Student: mekabaty
+Student: Mohamed Ahmed Elmekabbati
 Tool: Claude Code
 Related Requirement: BLG-01, BLG-02, BLG-03, BLG-04, BLG-08
 Prompt:
@@ -9,7 +9,7 @@ How the output was used:
 Claude Code created branch feature/BLG-01-posts from develop and implemented POST /api/posts, GET /api/posts (with tag filter), GET /api/posts/mine, and GET, PATCH and DELETE /api/posts/:id in backend/src/blog/ (DTOs, PostsService, PostsController with Swagger docs). Drafts, admin-hidden posts (GEN-10) and posts of deactivated authors (A-50) are excluded from public views; tag limits and normalization follow BLG-08; deleting a post removes its comments and likes in one transaction. It wrote 30 e2e tests (backend/test/e2e/blog-posts.e2e-spec.ts) on the in-memory replica set; the full suite (229 tests) passed and the six endpoints were confirmed in the generated Swagger JSON. It recorded assumptions A-800 to A-802, updated traceability.md and wrote docs/explanations/blog.md. It did not read or edit .env and did not touch Atlas. I reviewed the plan, the assumptions and the Swagger test script, and will test the endpoints in Swagger at the checkpoint.
 ================================================
 Date: 2026-11-12
-Student: mekabaty
+Student: Mohamed Ahmed Elmekabbati
 Tool: Claude Code
 Related Requirement: BLG-05, BLG-06, BLG-07
 Prompt:
@@ -18,7 +18,7 @@ How the output was used:
 Claude Code implemented POST /api/posts/:id/comments, PATCH and DELETE /api/comments/:id, and POST and DELETE /api/posts/:id/like (CommentsService, LikesService, controllers with Swagger docs). Likes rely on the unique { postId, userId } index; the like or comment and the post's likeCount/commentCount/interactionScore change in one transaction. It wrote 13 e2e tests, including two concurrency tests (10 parallel likes by one user give exactly one like; 8 users at once give a count of 8); all blog tests passed. It recorded A-803, updated traceability.md and docs/explanations/blog.md. No .env or Atlas access in tests. I will review the code and test it in Swagger at the checkpoint.
 ================================================
 Date: 2026-11-12
-Student: mekabaty
+Student: Mohamed Ahmed Elmekabbati
 Tool: Claude Code
 Related Requirement: BLG-02, BLG-08, BLG-09, BLG-10, BLG-12
 Prompt:
@@ -27,7 +27,7 @@ How the output was used:
 Claude Code added GET /api/tags/:tag/posts, keyword search on GET /api/posts?q= (title, tags and author name, ordered by interaction score then newest, keyword escaped), POST and DELETE /api/posts/:id/images using the shared UploadsService with a conditional push for the 5-image limit, and GET /api/authors/:id with published posts and public itineraries read from Member 7's collection. It wrote 12 e2e tests (blog-discovery.e2e-spec.ts); all 55 blog tests passed. It recorded A-804 and A-805, updated traceability.md and docs/explanations/blog.md. I will review the code and test it in Swagger at the checkpoint.
 ================================================
 Date: 2026-11-12
-Student: mekabaty
+Student: Mohamed Ahmed Elmekabbati
 Tool: Claude Code
 Related Requirement: GEN-09, GEN-10, GEN-07
 Prompt:
@@ -36,7 +36,7 @@ How the output was used:
 Claude Code implemented POST /api/reports, GET /api/admin/reports, PATCH /api/admin/reports/:id (DISMISS, HIDE, DELETE), PATCH /api/admin/content/:type/:id/hide and DELETE /api/admin/content/:type/:id in backend/src/moderation/, with a ModerationRegistry where each content owner registers a ModeratableContentService (contract §3). It wrote the POST and COMMENT handlers in the blog module; REVIEW and ITINERARY answer 501 CONTENT_TYPE_NOT_AVAILABLE until Members 5 and 7 register theirs, and it documented how in content-moderation.md §5. Every admin action writes an audit entry; hiding or deleting closes all open reports about the item. It wrote 16 e2e tests (moderation.e2e-spec.ts), including concurrent duplicate reports. The full suite passed except one assertion in Member 2's accounts test, which counts every /api/admin route and now sees the 4 moderation routes; Claude Code did not edit that file and I will ask Member 2 to narrow the filter. It recorded A-806, updated traceability.md, the contract and docs/explanations/moderation.md. I will review the code and test it in Swagger at the checkpoint.
 ================================================
 Date: 2026-11-15
-Student: mekabaty
+Student: Mohamed Ahmed Elmekabbati
 Tool: Claude Code
 Related Requirement: GEN-09, GEN-10, GEN-07
 Prompt:
@@ -45,11 +45,54 @@ How the output was used:
 Claude Code merged the latest develop into the branch earlier (assumptions.md and traceability.md conflicts kept both sides). For this review it changed only the approved assertion so it counts operations tagged Accounts or Administration instead of every /api/admin path, and removed .vscode/settings.json, each in its own commit. The full suite passed (415 tests, 33 suites) and tsc was clean. The optional follow-ups (importing AccountsModule, avoiding a duplicate audit entry when two admins hide the same item at once) were not done in this step.
 ================================================
 Date: 2026-11-15
-Student: mekabaty
+Student: Mohamed Ahmed Elmekabbati
 Tool: Claude Code
 Related Requirement: GEN-10, GEN-07
 Prompt:
 "Yes, do both": the two optional follow-ups from the Team Leader's PR #21 review (import AccountsModule in the moderation module; avoid duplicate audit entries when two admins hide the same item at once).
 How the output was used:
 Claude Code changed moderation.module.ts to import AccountsModule for the User model instead of registering it with forFeature. It changed ModeratableContentService.setHidden to return whether the flag actually changed, using a conditional update on isHidden in the POST and COMMENT handlers, and ReportsService now writes the CONTENT_HIDDEN/UNHIDDEN audit entry only for a real change (or when reports were closed); the response gained a `changed` field. It added 3 e2e tests, including two concurrency tests (5 admins hiding the same post or comment at once give one change, one audit entry and a comment count lowered once), and updated the contract §3 and §5, A-806 and docs/explanations/moderation.md. Full suite passed.
+================================================
+================================================
+Date: 2026-12-01
+Student: Mohamed Ahmed Elmekabbati
+Tool: Claude Code
+Related Requirement: BLG-01, BLG-02, BLG-03, BLG-04, BLG-05, BLG-06, BLG-07, BLG-08, BLG-09, BLG-10, BLG-12, GEN-09, GEN-10
+Prompt:
+"i am mekabaty and i want you to take full control on my laptop and make all the changes you need so that my part i completed but leave the github things i will do it personally" (with the project description PDF attached). Claude Code read CLAUDE.md, the Milestone 2 work plan (Member 8 section), the frontend foundation and my backend module, then built all my Milestone 2 pages.
+How the output was used:
+Claude Code built the 8 Member 8 pages in frontend/app: /blog (SSR, keyword and tag search in the URL), /blog/tags/[tag] (SSR), /blog/[id] (ISR 60 s with SEO metadata; likes, comments and reports as client parts), /authors/[id] (ISR, posts and public itineraries), /blog/new and /blog/[id]/edit (SSR + client editor with draft/publish, tags and photos, delete with confirmation), /blog/mine (SSR, drafts included) and /admin/reports (SSR, dismiss/hide/unhide/delete with confirmation and audit note). It built the shared ReportButton for Members 5 and 7 (components/moderation/report-button.tsx) and a server function that refreshes the cached pages after edits and moderation. Every page has loading, error and empty states. It added 2 Playwright tests (e2e/blog.spec.ts) and 2 unit test files; lint, typecheck, build and the 157 unit tests passed, and the e2e tests passed 3 runs in a row against the in-memory seeded backend (never Atlas). It recorded A-807 to A-809 and updated traceability.md, docs/frontend/rendering.md and docs/explanations/blog.md. It did not read .env files and did not change shared files. In this step it ran no git or GitHub commands; I reviewed the pages at the checkpoint.
+Correction (2026-12-08): this entry first said that I would create the branches, commits and PRs myself. That stopped being true later the same day: at my request Claude Code created the branches and commits (each carries "Co-Authored-By: Claude Opus 5.5") and, from 2 Dec, the pull requests too. That work is logged in the next entry.
+================================================
+================================================
+Date: 2026-12-08
+Student: Mohamed Ahmed Elmekabbati
+Tool: Claude Code
+Related Requirement: BLG-01, BLG-02, BLG-03, BLG-04, BLG-05, BLG-06, BLG-07, BLG-08, BLG-09, BLG-10, BLG-12, GEN-09, GEN-10
+Prompt:
+Git and GitHub work for my Milestone 2 pages (1 to 2 Dec), in these prompts: "can you do all of that on your own ?" (after Claude Code explained how to split the work into 4 PRs in GitHub Desktop); "Yes, update them" (the titles and descriptions of #80 to #83); "Yes, post it" (an apology comment on #83); "i want you to re do it so that the pull requests are there for the leader to check them before merging".
+How the output was used:
+- 1 Dec, branches and commits: Claude Code created 4 stacked branches from develop (feature/GEN-09-report-button, feature/BLG-02-blog-pages, feature/BLG-01-post-editor, feature/GEN-10-moderation-ui), committed my files in 5 Conventional Commits co-authored by Claude, typechecked each commit on its own and pushed the branches. GitHub CLI was not installed yet, so it gave me pre-filled PR links, and I opened #80 to #83 myself.
+- 1 Dec, self-merge: I then merged #83 myself, which brought #80 to #82 into develop as well, without the Team Leader's review. That was my mistake, not Claude Code's; it had told me the Team Leader reviews and merges.
+- 2 Dec, PR descriptions: after I installed and signed in to GitHub CLI, Claude Code gave #80 to #83 proper titles and descriptions (requirement IDs, a note that they were merged before review) and, after I approved the text, posted an apology comment on #83 asking the Team Leader to choose between reviewing and reverting.
+- 2 Dec, revert and reopened PRs: Claude Code created branch revert/GEN-10-unreviewed-merge with a revert of the #83 merge (co-authored by Claude) and opened PR #84; it checked that develop after the revert equals develop before #83. It cherry-picked the same 5 commits onto 4 new stacked branches feature/...-v2 and opened #85 to #88 (each based on the previous one, descriptions ending "Generated with Claude Code"); it checked that the final branch matches the original code exactly. It did not merge anything; when I asked whether it could remove the code from develop itself, it advised against merging #84 without the Team Leader. The Team Leader merged #84 to #87 on 2 Dec.
+I checked the PRs and their descriptions on GitHub before the Team Leader's review.
+================================================
+Date: 2026-12-08
+Student: Mohamed Ahmed Elmekabbati
+Tool: Claude Code
+Related Requirement: GEN-09, GEN-10
+Prompt:
+I pasted the Team Leader's Milestone 2 status message (6 Dec) with my 4 items for PR #88: fix the AI log as the review asks, resolve the merge conflict with develop, put "." or ";" between the Milestone 1 and Milestone 2 text in my traceability rows, and update moderation.md with the frontend part.
+How the output was used:
+Claude Code read the Team Leader's review and comments on #88, merged develop into feature/GEN-10-moderation-ui-v2 and resolved the conflicts in docs/frontend/rendering.md and docs/requirements/assumptions.md (kept Members 5, 6 and 7's sections and A-600 to A-605 plus my A-807 to A-809; the duplicate-number check prints nothing) and in docs/requirements/traceability.md (my GEN-09 and GEN-10 notes, Member 6's GEN-11 row from develop). It added a period before "Milestone 2 frontend (Member 8)" in my 13 traceability rows, added the frontend section and updated the status line in docs/explanations/moderation.md, corrected my 1 Dec AI log entry and added the entry above for the git and PR work. It ran lint, typecheck, unit tests and build before pushing to #88. It did not merge the PR.
+================================================
+Date: 2026-12-11
+Student: Mohamed Ahmed Elmekabbati
+Tool: Claude Code
+Related Requirement: GEN-09, GEN-10 (Milestone 2 carry-over: AI log name)
+Prompt:
+The Team Leader's note: "Member 8 (Mekabaty): their only carry-over item isn't done. Every entry in docs/ai-logs/mekabaty.txt still says Student: mekabaty instead of their full name." I confirmed my full name as Mohamed Ahmed Elmekabbati.
+How the output was used:
+Claude Code replaced "Student: mekabaty" with "Student: Mohamed Ahmed Elmekabbati" in every entry of this log and added this entry; no other text in the entries changed. It kept the file name mekabaty.txt so the combined AI_PROMPTS.txt still finds it. It made the change on a branch from the latest develop and opened a PR to develop; it did not merge it.
 ================================================

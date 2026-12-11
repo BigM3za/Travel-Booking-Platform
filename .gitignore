@@ -151,4 +151,12 @@ vite.config.ts.timestamp-*
 # Travel Booking Platform
 # Uploaded images are stored on the server's disk, never in Git (GEN-08, A-13).
 backend/uploads/
+# Final evaluation (docs/evaluation/EVALUATION_DAY.md): the evaluator kit holds passwords, and the evaluation
+# backend stores its images in its own folder. Never commit either.
+eval-kit/
+backend/uploads-eval/
 backend/coverage/
+
+# Python bytecode (docs/requirements/scripts)
+__pycache__/
+*.pyc

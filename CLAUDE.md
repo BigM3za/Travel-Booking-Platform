@@ -1,4 +1,4 @@
-# CLAUDE.md: Travel Planning & Booking Platform (Milestone 1, Backend)
+# CLAUDE.md: Travel Planning & Booking Platform (Milestone 1 backend, Milestone 2 frontend)
 
 Read this file at the start of every session. These rules apply to all work in this repo.
 
@@ -6,9 +6,10 @@ Read this file at the start of every session. These rules apply to all work in t
 University project (GIU Software Project I, Winter 2026), built by a team of 8.
 Milestone 1 is the NestJS backend and REST API on MongoDB Atlas. It is graded entirely through Swagger UI.
 Deadline: 20 Nov 2026.
+Milestone 2 is the Next.js frontend in frontend/, connected to that backend: every role's workflows end to end. Deadline: 11 Dec 2026.
 
 ## Who you are working for
-Each team member owns one module, defined in docs/team-work-plan.pdf (Members 1 to 8).
+Each team member owns one module, defined in docs/team-work-plan.pdf (Members 1 to 8). For Milestone 2, each member's pages, carry-over items and shared pieces are in docs/team-work-plan-m2.pdf.
 - The person running the session tells you which member they are. Stay strictly inside that member's scope: their endpoints, rules and deadlines in the work plan.
 - If you don't know which member you are working for, ask before doing anything.
 
@@ -16,7 +17,7 @@ Each team member owns one module, defined in docs/team-work-plan.pdf (Members 1 
 1. **docs/requirements/ Excel sheet**: AUTHORITATIVE for every business rule, limit and acceptance criterion. If the PDF and the Excel disagree, the Excel wins.
 2. **docs/requirements/ project PDF**: architecture, roles, endpoint list (section 8), Git and AI policies.
 3. **docs/requirements/ reference datasets** (countries, cities, airports, attractions): seeded with their original identifiers unchanged. Graders use these exact records.
-4. **docs/team-work-plan.pdf**: who owns what, each member's endpoints and deadlines.
+4. **docs/team-work-plan.pdf** (Milestone 1) and **docs/team-work-plan-m2.pdf** (Milestone 2): who owns what, each member's endpoints, pages, rendering strategies and deadlines.
 5. **docs/data-model.md** and **docs/contracts/**: the shared design and the agreements between modules. Follow them. If one needs to change, propose the change to the user instead of silently diverging.
 6. **docs/requirements/traceability.md**: the live checklist of every requirement ID, its owner and its status.
 
@@ -89,6 +90,36 @@ Never invent requirements. Record every interpretation you make in docs/requirem
 ## Scope
 - Do mandatory requirements first. Do not implement optional or bonus requirements until the user explicitly asks.
 - Never silently stub or fake a feature. If something can't be done properly, stop and tell the user.
+
+## Frontend (Milestone 2)
+Read docs/frontend/conventions.md (how to build a page) and docs/frontend/rendering.md (each route's strategy) before writing frontend code.
+Next.js 16 differs from older versions (for example, middleware is now `proxy.ts`): read the matching guide in frontend/node_modules/next/dist/docs/ before using a Next.js API (frontend/AGENTS.md).
+
+- **Stack (fixed):** Next.js App Router + TypeScript in frontend/, Tailwind CSS, React Hook Form + Zod, Playwright.
+  - No new npm package (UI, state, date, fetch or test library) without the Team Leader's OK. If one seems needed, STOP and tell the user.
+- **Folder ownership:**
+  - Member 1 owns the shared parts: frontend/app/layout.tsx, the global loading/error/not-found pages, the role layouts (app/admin/layout.tsx, app/airline/layout.tsx, app/hotel/layout.tsx), the providers, components/ui/, components/layout/, lib/, proxy.ts, the config files (next.config.ts, tsconfig, eslint, Playwright) and package.json.
+  - Every other member works only in their own route folders (their routes in the Milestone 2 work plan) and components/<their-module>/. A change to a shared file goes through the Team Leader as a small separate PR.
+- **Ports:** backend 3000, frontend 3001. Next.js forwards /api and /uploads to the backend, so the browser sees one origin.
+  - Client code calls relative /api/... URLs through apiClient.
+  - Server code uses serverFetch or publicFetch.
+  - Never call BACKEND_URL or localhost:3000 directly from a component.
+- **Login state (ACC-19):** only the backend's httpOnly cookies.
+  - Never read, decode, store or log a token (no localStorage, sessionStorage or JS-readable cookies).
+  - The current user comes from GET /api/auth/me through Member 1's AuthProvider (client) or getCurrentUser() (server).
+- **Security:** route protection and form checks are convenience only. The backend still checks every rule, role and owner (PDF 7.2, GEN-13, ACC-11). Never hide a backend error to make a page "work".
+- **Every page:**
+  - loading, error and empty states (GEN-04, GEN-16);
+  - confirmation before delete or cancel (GEN-03);
+  - backend field errors shown next to the right fields (GEN-02);
+  - works on a phone-sized screen;
+  - title and description metadata on public pages;
+  - its rendering strategy matches the work plan, with a row and reason in docs/frontend/rendering.md.
+- **Secrets:** the only public frontend setting is NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY, in frontend/.env.local, never committed. Never read or print frontend/.env.local or backend/.env.
+- **Tests:**
+  - Each member adds 1 to 3 Playwright tests for their main workflow (npm run e2e). They run against the in-memory, seeded backend and never touch Atlas.
+  - Manual checks also use the in-memory backend (npm run backend:memory), never backend/.env or Atlas.
+- **Before every PR:** in frontend/, run npm run lint, npm run typecheck, npm run build and npm test, and they must all pass.
 
 ## Git workflow
 - **Branches:**

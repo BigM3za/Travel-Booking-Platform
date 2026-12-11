@@ -14,7 +14,7 @@ import { Itinerary } from '../itineraries/schemas/itinerary.schema';
 import { City } from '../reference-data/schemas/city.schema';
 import { Country } from '../reference-data/schemas/country.schema';
 import { AvailabilityService, canHost, FreeRoom } from './availability.service';
-import { HotelSearchFiltersDto, HotelSearchQueryDto } from './dto/search.dto';
+import { AvailableRoomsQueryDto, HotelSearchFiltersDto, HotelSearchQueryDto } from './dto/search.dto';
 import { hotelNotFound } from './hotel-errors';
 import { canManageHotel, toDateOnly } from './hotel-views';
 import { Hotel } from './schemas/hotel.schema';
@@ -141,6 +141,27 @@ export class HotelSearchService {
           pricePerNight: room.pricePerNight,
           totalPrice: roundMoney(room.pricePerNight * nights),
         })),
+    };
+  }
+
+  /**
+   * HTL-15, GEN-05: GET /api/hotels/:id/rooms/available, one page at a time in the shared envelope. The stay fields
+   * (hotelId, dates, nights, currency) stay at the top. Sort: pricePerNight (default, cheapest first) or -pricePerNight;
+   * equal prices are ordered by room name.
+   */
+  async availableRoomsPage(hotelId: string, query: AvailableRoomsQueryDto, viewer?: AuthUser) {
+    const order = parseSort(query.sort, { allowedSort: ['pricePerNight'], defaultSort: 'pricePerNight' });
+    const { rooms, ...stay } = await this.availableRooms(hotelId, query.checkIn, query.checkOut, viewer);
+    const direction = order.pricePerNight === -1 ? -1 : 1;
+    rooms.sort((a, b) => direction * (a.pricePerNight - b.pricePerNight) || a.name.localeCompare(b.name));
+    const { page, limit } = query;
+    return {
+      ...stay,
+      items: rooms.slice((page - 1) * limit, page * limit),
+      page,
+      limit,
+      total: rooms.length,
+      totalPages: Math.ceil(rooms.length / limit),
     };
   }
 

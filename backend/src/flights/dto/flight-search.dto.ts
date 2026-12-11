@@ -60,14 +60,14 @@ export class FlightSearchQueryDto extends ListQueryDto {
   @IsEnum(CabinClass)
   cabinClass?: CabinClass;
 
-  @ApiPropertyOptional({ description: 'Inclusive minimum total price for the whole party, USD (FLT-15).' })
+  @ApiPropertyOptional({ description: 'Inclusive minimum total price for the whole party, EGP (FLT-15).' })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0)
   minPrice?: number;
 
-  @ApiPropertyOptional({ description: 'Inclusive maximum total price for the whole party, USD (FLT-15).' })
+  @ApiPropertyOptional({ description: 'Inclusive maximum total price for the whole party, EGP (FLT-15).' })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
@@ -82,10 +82,10 @@ export class SearchCabinDto {
   @ApiProperty({ enum: CabinClass, example: CabinClass.ECONOMY })
   cabinClass: CabinClass;
 
-  @ApiProperty({ example: 250, description: 'USD fare per adult or child seat.' })
+  @ApiProperty({ example: 250, description: 'EGP fare per adult or child seat.' })
   pricePerSeat: number;
 
-  @ApiProperty({ example: 520, description: 'USD total for the whole party, infants at 10%.' })
+  @ApiProperty({ example: 520, description: 'EGP total for the whole party, infants at 10%.' })
   totalPrice: number;
 
   @ApiProperty({ example: 12, description: 'Seats that can still be booked.' })
@@ -117,7 +117,7 @@ export class FlightSearchResultDto {
   @ApiProperty({ example: 520, description: 'Cheapest qualifying cabin total for the party.' })
   fromPrice: number;
 
-  @ApiProperty({ example: 'USD' })
+  @ApiProperty({ example: 'EGP' })
   currency: string;
 
   @ApiProperty({ type: [SearchCabinDto], description: 'Qualifying cabins, cheapest first.' })

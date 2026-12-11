@@ -1,13 +1,16 @@
 import { getModelToken } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AuthUser } from '../../src/common/auth/auth-user';
-import { BookingStatus, ProviderType, Role, RoomNightKind } from '../../src/common/enums';
+import { BookingStatus, BookingType, CancelledBy, PaymentStatus, ProviderType, RefundStatus, Role, RoomNightKind } from '../../src/common/enums';
 import { addDays, dateOnlyToUtc, todayIn } from '../../src/common/time';
 import { HotelBooking, HotelBookingDocument } from '../../src/hotel-bookings/schemas/hotel-booking.schema';
 import { HotelBookingsService } from '../../src/hotel-bookings/hotel-bookings.service';
 import { Hotel, HotelDocument } from '../../src/hotels/schemas/hotel.schema';
 import { Room, RoomDocument } from '../../src/hotels/schemas/room.schema';
 import { RoomNight, RoomNightDocument } from '../../src/hotels/schemas/room-night.schema';
+import { User } from '../../src/accounts/schemas/user.schema';
+import { Payment } from '../../src/payments/schemas/payment.schema';
+import { Refund } from '../../src/payments/schemas/refund.schema';
 import { City } from '../../src/reference-data/schemas/city.schema';
 import { asUser, createTestApp, TestApp } from '../utils/test-app';
 
@@ -18,6 +21,9 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
   let bookings: Model<HotelBookingDocument>;
   let roomNights: Model<RoomNightDocument>;
   let cities: Model<City>;
+  let payments: Model<Payment>;
+  let refunds: Model<Refund>;
+  let users: Model<User>;
   let hotelCounter = 0;
   const alice: AuthUser = { id: new Types.ObjectId().toString(), email: 'alice@travel.test', role: Role.USER };
   const bob: AuthUser = { id: new Types.ObjectId().toString(), email: 'bob@travel.test', role: Role.USER };
@@ -29,12 +35,18 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     bookings = t.app.get(getModelToken(HotelBooking.name));
     roomNights = t.app.get(getModelToken(RoomNight.name));
     cities = t.app.get(getModelToken(City.name));
-    await Promise.all([hotels.init(), rooms.init(), bookings.init(), roomNights.init()]);
+    payments = t.app.get(getModelToken(Payment.name));
+    refunds = t.app.get(getModelToken(Refund.name));
+    users = t.app.get(getModelToken(User.name));
+    await Promise.all([hotels.init(), rooms.init(), bookings.init(), roomNights.init(), payments.init(), refunds.init()]);
   });
 
   afterAll(async () => { await t.close(); });
 
   beforeEach(async () => {
+    await refunds.deleteMany({});
+    await users.deleteMany({});
+    await payments.deleteMany({});
     await roomNights.deleteMany({});
     await bookings.deleteMany({});
     await rooms.deleteMany({});
@@ -45,7 +57,7 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     const { hotel, roomA, roomB } = await createHotelWithRooms();
     const response = await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(holdBody(hotel, [roomA, roomB])).expect(201);
 
-    expect(response.body).toMatchObject({ status: BookingStatus.PENDING_PAYMENT, nights: 2, total: 200, currency: 'USD', rooms: [{ pricePerNight: 50 }, { pricePerNight: 50 }] });
+    expect(response.body).toMatchObject({ status: BookingStatus.PENDING_PAYMENT, nights: 2, total: 200, currency: 'EGP', rooms: [{ pricePerNight: 50 }, { pricePerNight: 50 }] });
     expect(new Date(response.body.expiresAt).getTime()).toBeGreaterThan(Date.now());
     const bookingId = response.body._id ?? response.body.id;
     const stored = await bookings.findById(bookingId).lean();
@@ -77,6 +89,24 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     expect(results.filter((result) => result.status === 409)).toHaveLength(1);
     expect(await bookings.countDocuments({})).toBe(1);
     expect(await roomNights.countDocuments({ kind: RoomNightKind.HELD })).toBe(2);
+  });
+
+  it('lets exactly as many of N parallel holds succeed as there are free rooms (HTL-18 concurrency)', async () => {
+    const { hotel, roomA, roomB } = await createHotelWithRooms();
+    const roomC = await rooms.create({ hotelId: hotel._id, name: `C-${hotelCounter}`, type: 'Double', beds: 1, maxOccupancy: 2, pricePerNight: 50, availabilityRanges: roomA.availabilityRanges, isActive: true });
+    const free = [roomA, roomB, roomC];
+    const users = Array.from({ length: 12 }, (_, i): AuthUser => ({ id: new Types.ObjectId().toString(), email: `racer${i}@travel.test`, role: Role.USER }));
+
+    // 12 users race for 3 rooms (4 per room) at the same moment.
+    const results = await Promise.all(users.map((user, i) =>
+      t.http.post('/api/hotel-bookings').set(...asUser(user)).send(holdBody(hotel, [free[i % free.length]]))));
+
+    expect(results.filter((result) => result.status === 201)).toHaveLength(3);
+    expect(results.filter((result) => result.status === 409)).toHaveLength(9);
+    const held = await bookings.find({}).lean();
+    expect(held).toHaveLength(3);
+    expect(new Set(held.map((booking) => String(booking.rooms[0].roomId))).size).toBe(3);
+    expect(await roomNights.countDocuments({ kind: RoomNightKind.HELD })).toBe(6);
   });
 
   it('never lets a hold and concurrent availability-range removal both succeed', async () => {
@@ -171,6 +201,17 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     expect((await bookings.findById(bookingId).lean())?.status).toBe(BookingStatus.CONFIRMED);
   });
 
+  it('documents a response schema for every hotel-booking route in Swagger (HTL-16, HTL-17, HTL-20, HTL-22)', async () => {
+    const doc = (await t.http.get('/api/docs-json').expect(200)).body;
+    const schemaOf = (path: string, method: string, status: string) => doc.paths[path][method].responses[status].content['application/json'].schema;
+
+    expect(schemaOf('/api/hotel-bookings', 'post', '201')).toEqual({ $ref: '#/components/schemas/HotelBookingDto' });
+    expect(schemaOf('/api/hotel-bookings/{id}', 'get', '200').$ref).toMatch(/^#\/components\/schemas\/HotelBooking/);
+    expect(JSON.stringify(schemaOf('/api/hotel-bookings', 'get', '200'))).toContain('HotelBookingListItemDto');
+    expect(JSON.stringify(schemaOf('/api/hotels/{id}/reservations', 'get', '200'))).toContain('HotelReservationItemDto');
+    expect(Object.keys(doc.components.schemas.HotelBookingDto.properties)).toEqual(expect.arrayContaining(['status', 'rooms', 'total', 'expiresAt', 'policySnapshot']));
+  });
+
   it('lists only an owner’s bookings and returns the same 404 for another user', async () => {
     const { hotel, roomA } = await createHotelWithRooms();
     const created = await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(holdBody(hotel, [roomA])).expect(201);
@@ -190,6 +231,27 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     await t.http.get(`/api/hotels/${hotel._id}/reservations`).set(...asUser(moderator)).expect(200);
     await t.http.get(`/api/hotels/${hotel._id}/reservations`).set(...asUser(bob)).expect(403);
     await t.http.post('/api/hotel-bookings').set(...asUser(moderator)).send(holdBody(hotel, [roomB])).expect(403);
+  });
+
+  it('shows the latest payment and refund status on my reservation details without Stripe ids (PAY-03)', async () => {
+    const { hotel, roomA } = await createHotelWithRooms();
+    const created = await t.http.post('/api/hotel-bookings').set(...asUser(alice)).send(holdBody(hotel, [roomA])).expect(201);
+    const bookingId = String(created.body._id ?? created.body.id);
+
+    const before = await t.http.get(`/api/hotel-bookings/${bookingId}`).set(...asUser(alice)).expect(200);
+    expect(before.body).toMatchObject({ id: bookingId, payment: null, refund: null });
+
+    const owner = new Types.ObjectId(alice.id);
+    const booking = new Types.ObjectId(bookingId);
+    await payments.create({ bookingType: BookingType.HOTEL, bookingId: booking, userId: owner, amount: 100, status: PaymentStatus.FAILED, attempt: 1, stripePaymentIntentId: 'pi_failed_secret' });
+    const [paid] = await payments.create([{ bookingType: BookingType.HOTEL, bookingId: booking, userId: owner, amount: 100, status: PaymentStatus.SUCCEEDED, attempt: 2, succeededAt: new Date(), stripePaymentIntentId: 'pi_paid_secret' }]);
+    const [refund] = await refunds.create([{ paymentId: paid._id, bookingType: BookingType.HOTEL, bookingId: booking, userId: owner, amount: 50, refundPercent: 50, cancelledBy: CancelledBy.USER, status: RefundStatus.FAILED, failureMessage: 'Card expired', stripeRefundId: 're_secret' }]);
+
+    const after = await t.http.get(`/api/hotel-bookings/${bookingId}`).set(...asUser(alice)).expect(200);
+    expect(after.body.payment).toEqual({ id: String(paid._id), status: PaymentStatus.SUCCEEDED, amount: 100, currency: 'EGP', succeededAt: expect.any(String) });
+    expect(after.body.refund).toEqual({ id: String(refund._id), status: RefundStatus.FAILED, amount: 50, refundPercent: 50, failureMessage: 'Card expired' });
+    expect(JSON.stringify(after.body)).not.toMatch(/pi_|re_secret/);
+    await t.http.get(`/api/hotel-bookings/${bookingId}`).set(...asUser(bob)).expect(404);
   });
 
   it('totals each room as nights x its price at booking time and keeps that price after a room edit (HTL-16)', async () => {
@@ -333,6 +395,7 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     const { hotel: otherHotel, roomA: otherRoom } = await createHotelWithRooms();
     const moderator: AuthUser = { id: new Types.ObjectId().toString(), email: 'mod-own@travel.test', role: Role.HOTEL_MODERATOR, moderatorAssignment: { providerType: ProviderType.HOTEL, providerId: hotel._id.toString() } };
     const airlineModerator: AuthUser = { id: new Types.ObjectId().toString(), email: 'mod-air@travel.test', role: Role.AIRLINE_MODERATOR, moderatorAssignment: { providerType: ProviderType.AIRLINE, providerId: hotel._id.toString() } };
+    await users.create({ _id: new Types.ObjectId(alice.id), name: 'Alice Guest', email: alice.email, passwordHash: 'x', role: Role.USER });
     const template = await createTemplateBooking(hotel, roomA);
     for (let i = 0; i < 10; i++) await cloneBooking(template, { status: BookingStatus.CONFIRMED, reference: `HB-MD${String(i).padStart(4, '0')}` });
     await t.http.post('/api/hotel-bookings').set(...asUser(bob)).send(holdBody(otherHotel, [otherRoom])).expect(201);
@@ -344,7 +407,8 @@ describe('Hotel bookings (HTL-16, HTL-18, HTL-20, HTL-22)', () => {
     expect(second.body.items).toHaveLength(1);
     for (const item of [...first.body.items, ...second.body.items]) {
       expect(String(item.hotelId)).toBe(hotel._id.toString());
-      expect(item).toMatchObject({ userId: alice.id, rooms: [{ adults: 1 }] });
+      expect(item).toMatchObject({ userId: alice.id, rooms: [{ adults: 1 }], guestName: 'Alice Guest', id: String(item._id) });
+      expect(item).not.toHaveProperty('email');
       expect(item).toHaveProperty('checkIn');
       expect(item).toHaveProperty('checkOut');
       expect(item).toHaveProperty('status');

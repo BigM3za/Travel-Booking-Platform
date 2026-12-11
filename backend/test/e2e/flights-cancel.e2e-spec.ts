@@ -60,7 +60,7 @@ describe('Cancel flight (FLT-06)', () => {
     return { flightId, cabinId, flightNumber: `CX${counter}` };
   }
 
-  /** A one-segment, 2-seat booking worth 400 USD on the given flight. */
+  /** A one-segment, 2-seat booking worth 400 EGP on the given flight. */
   async function makeBooking(
     flight: { flightId: string; cabinId: string; flightNumber: string },
     userId: Types.ObjectId,
@@ -92,7 +92,7 @@ describe('Cancel flight (FLT-06)', () => {
       ],
       passengerCounts: { adults: 2, children: 0, infants: 0 },
       seatCount: 2,
-      pricing: { fareTotal: 400, baggageTotal: 0, total: 400, currency: 'USD' },
+      pricing: { fareTotal: 400, baggageTotal: 0, total: 400, currency: 'EGP' },
       policySnapshot: { cancellationTiers: [] },
       expiresAt: new Date(Date.now() + 10 * 60 * 1000),
       firstDepartureAt: dep,
@@ -105,7 +105,7 @@ describe('Cancel flight (FLT-06)', () => {
         bookingId: booking._id,
         userId,
         amount: 400,
-        currency: 'USD',
+        currency: 'EGP',
         stripePaymentIntentId: `pi_test_${counter}`,
         activeAttempt: true,
         status: PaymentStatus.SUCCEEDED,

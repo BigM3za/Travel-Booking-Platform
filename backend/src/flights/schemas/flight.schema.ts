@@ -35,7 +35,7 @@ export class Cabin {
   @Prop({ type: Number, required: true, min: 0, default: 0, validate: Number.isInteger })
   seatsBooked: number;
 
-  /** USD fare per adult or child, > 0. Infants pay 10% (FLT-12). Edits don't touch existing bookings. */
+  /** EGP fare per adult or child, > 0. Infants pay 10% (FLT-12). Edits don't touch existing bookings. */
   @Prop({ type: Number, required: true, min: 0.01 })
   price: number;
 

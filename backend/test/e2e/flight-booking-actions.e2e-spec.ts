@@ -88,6 +88,51 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
     expect(response.body.code).toBe('ETICKET_NOT_AVAILABLE');
   });
 
+  it('returns persisted payment and refund status only on the owner booking detail', async () => {
+    const confirmed = await createBooking(alice.id, BookingStatus.CONFIRMED, 20);
+    const payment = await payments.create({
+      bookingType: BookingType.FLIGHT,
+      bookingId: confirmed.booking._id,
+      userId: new Types.ObjectId(alice.id),
+      amount: 200,
+      currency: 'EGP',
+      stripePaymentIntentId: `pi_test_${new Types.ObjectId().toString()}`,
+      activeAttempt: false,
+      status: PaymentStatus.SUCCEEDED,
+      attempt: 1,
+      succeededAt: new Date(),
+    });
+
+    const paid = await t.http
+      .get(`/api/flight-bookings/${confirmed.booking._id}`)
+      .set(...asUser(alice))
+      .expect(200);
+    expect(paid.body.payment).toMatchObject({ id: payment._id.toString(), status: 'SUCCEEDED', amount: 200, currency: 'EGP' });
+    expect(paid.body.refund).toBeNull();
+    expect(paid.body.payment).not.toHaveProperty('stripePaymentIntentId');
+    expect(paid.body.payment).not.toHaveProperty('clientSecret');
+
+    const refund = await refunds.create({
+      paymentId: payment._id,
+      bookingType: BookingType.FLIGHT,
+      bookingId: confirmed.booking._id,
+      userId: new Types.ObjectId(alice.id),
+      amount: 100,
+      currency: 'EGP',
+      refundPercent: 50,
+      cancelledBy: CancelledBy.USER,
+      status: RefundStatus.PENDING,
+    });
+    const refunded = await t.http
+      .get(`/api/flight-bookings/${confirmed.booking._id}`)
+      .set(...asUser(alice))
+      .expect(200);
+    expect(refunded.body.refund).toMatchObject({
+      id: refund._id.toString(), status: 'PENDING', amount: 100, refundPercent: 50,
+    });
+    await t.http.get(`/api/flight-bookings/${confirmed.booking._id}`).set(...asUser(bob)).expect(404);
+  });
+
   it('previews the refund, then confirms cancellation and releases every booked seat', async () => {
     const confirmed = await createBooking(alice.id, BookingStatus.CONFIRMED, 20);
     await payments.create({
@@ -95,7 +140,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
       bookingId: confirmed.booking._id,
       userId: new Types.ObjectId(alice.id),
       amount: 200,
-      currency: 'USD',
+      currency: 'EGP',
       stripePaymentIntentId: `pi_test_${new Types.ObjectId().toString()}`,
       activeAttempt: false,
       status: PaymentStatus.SUCCEEDED,
@@ -112,7 +157,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
       confirmationRequired: true,
       refundPercent: 50,
       refundAmount: 100,
-      currency: 'USD',
+      currency: 'EGP',
     });
     expect((await bookings.findById(confirmed.booking._id).lean())?.status).toBe(BookingStatus.CONFIRMED);
 
@@ -181,7 +226,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
       bookingId: confirmed.booking._id,
       userId: new Types.ObjectId(alice.id),
       amount: 200,
-      currency: 'USD',
+      currency: 'EGP',
       stripePaymentIntentId: `pi_test_${new Types.ObjectId().toString()}`,
       activeAttempt: false,
       status: PaymentStatus.SUCCEEDED,
@@ -251,7 +296,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
       bookingId: confirmed.booking._id,
       userId: new Types.ObjectId(alice.id),
       amount: 200,
-      currency: 'USD',
+      currency: 'EGP',
       stripePaymentIntentId: `pi_test_${new Types.ObjectId().toString()}`,
       activeAttempt: false,
       status: PaymentStatus.SUCCEEDED,
@@ -367,7 +412,7 @@ describe('Flight booking actions (FLT-23, FLT-26)', () => {
           extraBags: [],
         },
       ],
-      pricing: { fareTotal: 200, baggageTotal: 0, total: 200, currency: 'USD' },
+      pricing: { fareTotal: 200, baggageTotal: 0, total: 200, currency: 'EGP' },
       policySnapshot: { cancellationTiers: [{ daysBefore: 10, refundPercent: 50 }] },
       expiresAt: new Date(now.getTime() + 600_000),
       reference: `FB-${new Types.ObjectId().toString().slice(-6).toUpperCase()}`,

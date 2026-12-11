@@ -12,6 +12,7 @@ import { ClientSession, Model, Types } from 'mongoose';
 import { HOLD_MINUTES, DEFAULT_PAGE_SIZE } from '../common/constants';
 import { Paginated } from '../common/dto/paginated.dto';
 import {
+  BookingType,
   BookingStatus,
   CancelledBy,
   ExpiryReason,
@@ -28,6 +29,10 @@ import { CabinInventoryService } from '../flights/cabin-inventory.service';
 import { Airline } from '../flights/schemas/airline.schema';
 import { Flight } from '../flights/schemas/flight.schema';
 import { PaymentsService } from '../payments/payments.service';
+import { Payment } from '../payments/schemas/payment.schema';
+import { Refund } from '../payments/schemas/refund.schema';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '../notifications/schemas/notification.schema';
 import { Airport } from '../reference-data/schemas/airport.schema';
 import {
   FlightBookingDetailDto,
@@ -76,11 +81,14 @@ export class FlightBookingsService {
 
   constructor(
     @InjectModel(FlightBooking.name) private readonly bookingModel: Model<FlightBookingDocument>,
+    @InjectModel(Payment.name) private readonly paymentModel: Model<Payment>,
+    @InjectModel(Refund.name) private readonly refundModel: Model<Refund>,
     @InjectModel(Flight.name) private readonly flightModel: Model<Flight>,
     @InjectModel(Airline.name) private readonly airlineModel: Model<Airline>,
     @InjectModel(Airport.name) private readonly airportModel: Model<Airport>,
     private readonly inventory: CabinInventoryService,
     @Inject(forwardRef(() => PaymentsService)) private readonly payments: PaymentsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async hold(userId: string, dto: HoldFlightBookingDto): Promise<FlightBookingHoldResponseDto> {
@@ -400,6 +408,20 @@ export class FlightBookingsService {
 
     const group = this.resolveGroup(booking, undefined, undefined, new Date()) ?? 'EXPIRED';
     const timezones = await this.getAirportTimezones(booking.segments);
+    const [payment, refund] = await Promise.all([
+      this.paymentModel
+        .findOne({ bookingType: BookingType.FLIGHT, bookingId: booking._id })
+        .select('_id status amount currency succeededAt')
+        .sort({ attempt: -1, createdAt: -1 })
+        .lean()
+        .exec(),
+      this.refundModel
+        .findOne({ bookingType: BookingType.FLIGHT, bookingId: booking._id })
+        .select('_id status amount refundPercent failureMessage')
+        .sort({ createdAt: -1, _id: -1 })
+        .lean()
+        .exec(),
+    ]);
     return {
       ...this.toListItem(booking, group, timezones),
       passengerCounts: booking.passengerCounts,
@@ -413,6 +435,24 @@ export class FlightBookingsService {
       confirmedAt: booking.confirmedAt,
       completedAt: booking.completedAt,
       pricing: booking.pricing,
+      payment: payment
+        ? {
+            id: payment._id.toString(),
+            status: payment.status,
+            amount: payment.amount,
+            currency: payment.currency,
+            succeededAt: payment.succeededAt ?? null,
+          }
+        : null,
+      refund: refund
+        ? {
+            id: refund._id.toString(),
+            status: refund.status,
+            amount: refund.amount,
+            refundPercent: refund.refundPercent,
+            ...(refund.failureMessage ? { failureMessage: refund.failureMessage } : {}),
+          }
+        : null,
     };
   }
 
@@ -607,6 +647,15 @@ export class FlightBookingsService {
     });
 
     if (result.refundId) await this.payments.processCancellationRefund(result.refundId);
+    if (result.status === BookingStatus.CANCELLED && result.refundPercent === 0) {
+      await this.notifications.notify({
+        userId,
+        type: NotificationType.BOOKING_CANCELLED,
+        title: 'Flight booking cancelled without a refund',
+        message: 'Your flight booking was cancelled. This cancellation is not eligible for a refund.',
+        link: { resourceType: 'FLIGHT_BOOKING', resourceId: bookingId },
+      });
+    }
     return result;
   }
 

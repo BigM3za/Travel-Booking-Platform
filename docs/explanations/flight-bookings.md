@@ -48,7 +48,7 @@ The server calculates prices; clients do not submit the final total. For every s
   charged once per booking rather than once per segment.
 - All intermediate totals and the final total are rounded to cents with the shared `roundMoney`
   helper.
-- The currency is USD, matching the platform-wide currency rule.
+- The currency is EGP (A-67), matching the platform-wide currency rule.
 
 For example, with two segments priced at `$200` and `$250`, one adult, one child, and one
 infant:
@@ -84,7 +84,7 @@ NOT_ENOUGH_SEATS`.
 
 The stored price is preliminary because passenger details and baggage arrive at
 the later FLT-19 details step. Hold-time pricing uses the passenger counts and
-zero extra bags, stores USD and `baggageTotal: 0`, and is recomputed from the
+zero extra bags, stores EGP and `baggageTotal: 0`, and is recomputed from the
 real passengers and bags later. `expiresAt` is `now + HOLD_MINUTES` (10
 minutes), and the airline's cancellation and baggage policies are copied into
 the booking snapshot.
@@ -201,7 +201,7 @@ for the existing payment support flow.
 
 `GET /api/flight-bookings/:id/e-ticket` is owner-only and returns a downloadable `application/pdf`
 for Confirmed or Completed bookings. It uses the immutable flight snapshots, the generated booking
-reference, passenger names and types, cabin, seat count, baggage and USD totals. Each segment
+reference, passenger names and types, cabin, seat count, baggage and EGP totals. Each segment
 shows both airport-local wall time and the authoritative UTC instant. Passenger document numbers
 are omitted. A Pending Payment, Expired or Cancelled booking receives `409 ETICKET_NOT_AVAILABLE`.
 
@@ -285,6 +285,12 @@ and dates. It omits passenger document numbers, policy snapshots, policy accepta
 internals because they are sensitive implementation or payment data rather than booking-summary
 data required by FLT-21.
 
+The detail response also includes `payment` and `refund`, each `null` when no record
+exists. `payment` summarizes the latest attempt (id, status, amount, currency and
+success time). `refund` summarizes the latest refund (id, status, amount, policy
+percent and optional failure message). Stripe identifiers and client secrets are
+never returned. These fields are detail-only; the booking list response is unchanged.
+
 ### How are prices rounded? Give the 2-adult, 2-infant example.
 
 Each infant fare is rounded per segment with `roundMoney`, then the fare and total are rounded
@@ -297,6 +303,12 @@ The first call uses `confirm: false` and returns the refund percent and amount w
 The second call includes both values. The service recomputes from the stored cancellation tiers
 and current time; a changed quote returns 409 with the updated amount and leaves the booking and
 inventory untouched.
+
+### Where does a traveller see their refund status?
+
+In the `refund` object on their owner-scoped `GET /api/flight-bookings/:id`
+response. It includes the latest refund status, amount and policy percentage; it
+is `null` when no refund exists.
 
 ### Why does the flight booking service call Member 6's payment service?
 
@@ -420,3 +432,229 @@ code for repair.
 No. `utcToLocal()` formats a wall-clock value as `YYYY-MM-DDTHH:mm`. The
 unchanged UTC field remains in the same response when an offset or exact
 instant is needed.
+
+## Frontend: the booking page `/flights/[id]/book` (Milestone 2)
+
+One route, three steps, for travellers only. `requireUser()` sends guests to
+`/login?returnTo=...`; admins and moderators go to `/forbidden`. The backend
+still checks the role, the owner and every rule.
+
+**Steps.** The page reads `GET /api/flight-bookings/:id` when the URL has
+`?bookingId=`, and `getBookingStep(booking, now)` in
+`components/flight-bookings/booking-utils.ts` picks what to show:
+
+| Booking | Step |
+| --- | --- |
+| none | **Hold**: choose cabins and counts, `POST /api/flight-bookings/hold` |
+| `PENDING_PAYMENT`, no passengers | **Passengers**: `POST /api/flight-bookings` |
+| `PENDING_PAYMENT`, with passengers | **Summary**: review, edit, continue to payment |
+| `PENDING_PAYMENT` past `expiresAt`, or `EXPIRED` | expired card, "Hold seats again" |
+| `CONFIRMED` / `COMPLETED` | "already confirmed", link to `/bookings/flights/<id>` |
+| `CANCELLED` / anything else | "no longer active", link to the booking |
+
+A pending hold whose `expiresAt` has passed counts as expired even before the
+backend job marks it, the same `<=` rule the backend uses. Only the passengers
+and summary steps can save or pay.
+
+**Resume.** After a successful hold, the form puts `?bookingId=` in the URL
+with `router.replace`, so the server renders the next step. A refresh, or the
+URL with only `?bookingId=`, resumes at the right step and never creates a
+second hold. The booking drives the page: the return flight is loaded from the
+booking's RETURN segment, and each leg's cabin is matched by flight id plus
+cabin class because the detail has no `cabinId` (A-420). Those flights only
+add baggage hints and airport time zones; the page still works without them.
+If the booking cannot be loaded (other than 404), the hold form shows the
+error and refuses to hold again.
+
+**Passengers.** One block per counted seat (adults, then children, then
+infants). Zod rules in `passenger-schema.ts` mirror the backend (name,
+date of birth not in the future, passport/ID, bag weight ≥ 0.1 kg and within
+the strictest leg's limit); the age rule and the airline's extra-bag limit are
+checked by the backend only and shown as hints. Backend field errors such as
+`passengers.0.fullName` appear under that field; others at the top of the form.
+After saving, `router.refresh()` re-renders the server page, which now shows
+the summary. Editing re-submits the whole list; document numbers are entered
+again because the backend never returns them (A-418).
+
+**Summary.** Each leg in its airports' own zones (`<LocalTime>` with the IANA
+zone; the backend's local string if the zone is unknown), the travellers and
+bags, and the backend's `fareTotal`, `baggageTotal` and `total`. "Continue to
+payment" opens Member 6's `/checkout/FLIGHT/<id>` (one constant, A-419).
+
+**Countdown.** `useHoldCountdown(expiresAt)` ticks every second and re-reads the
+clock when the tab regains focus or becomes visible, because browsers slow
+timers in background tabs. It always counts from the backend's `expiresAt`, so
+a refresh shows the true time left. At zero, saving and payment are disabled.
+
+**Rendering: SSR + client.** The page is a server component: it needs the
+user's cookies to load their private booking, must pick the step before the
+first paint, and must never be cached (`serverFetch` uses `no-store`). The
+forms, the countdown and the inline editor are client components.
+
+### Why does the page decide the step instead of the client?
+
+The backend is the source of truth. Deciding on the server from
+`GET /api/flight-bookings/:id` means a refresh, a shared link or a second tab
+always shows the booking's real state, and the logic is a pure function that is
+unit-tested in `tests/unit/flight-booking-steps.test.ts`.
+
+### Can a refresh create a second hold?
+
+No. Once a hold exists, its id is in the URL and the page shows the passenger
+or summary step, never the hold form. If the booking cannot be loaded, the hold
+form shows the error instead of the "Hold seats" button.
+
+### What stops a traveller paying for an expired hold?
+
+The page hides "Continue to payment" when the countdown reaches zero or the
+booking is no longer pending, and the backend refuses both passenger saves
+and payments after `expiresAt` (`HOLD_EXPIRED`).
+
+## Frontend: my flight bookings `/bookings/flights` (Milestone 2)
+
+A server-rendered list of the traveller's own bookings from `GET /api/flight-bookings`, for travellers
+only (`requireRole('USER')`: guests go to login, admins and moderators to `/forbidden`).
+
+**Tabs and URL.** `?group=upcoming|past|cancelled|expired&page=N` (Upcoming by default).
+`booking-list-utils.ts` turns the tab into the backend's names: `group=UPCOMING|PAST|CANCELLED`, or
+`status=EXPIRED` for expired holds (A-36), with `page` and a sort (Upcoming soonest first, the others latest
+first, A-422). The tabs and the pagination are plain links, so the page needs no client JS and any view can
+be shared or reloaded. Each tab has its own empty state; a page number past the end links back to page 1.
+
+**Cards.** Reference (or "No reference yet" before payment), route, each leg's flight number and cabin, the
+departure in the airport's local time, travellers, total and a status badge (GEN-11 lifecycle). List items
+have no IANA zone, so the page reads every page of `GET /api/airports` (public, cached for an hour) to map
+airport codes to zones for `<LocalTime>`. If that lookup fails, the card shows the backend's local time with
+the airport code ("2026-11-30 08:00 CAI local"); the list never fails because of it.
+
+**Links.** Every card links to `/bookings/flights/<id>` ("View details"). A pending hold also links back to
+`/flights/<outbound>/book?bookingId=<id>` ("Continue booking") to finish it; an expired hold has no continue
+link. The list has no `expiresAt`, so it trusts the status: the backend expires stale holds before listing
+(A-421, A-424).
+
+### Why is the bookings list SSR and not client-rendered?
+
+The bookings are private and change after every hold, payment, cancellation and expiry, so they are read
+with the user's cookies on each request. Keeping the tab and page in the URL makes the list shareable and
+lets the server render the right tab straight away, with no loading flash or client state.
+
+### How does the list know a held booking can still be paid?
+
+It doesn't check the time itself: list items carry no `expiresAt`. The backend marks stale holds EXPIRED
+before it lists, and only unexpired holds are in Upcoming, so a pending item was valid when the page loaded.
+If it runs out meanwhile, the booking page shows the expired state and the backend refuses payment.
+
+## Frontend: booking details `/bookings/flights/[id]` (Milestone 2)
+
+One of the traveller's bookings in full, from `GET /api/flight-bookings/:id`, for travellers only
+(`requireRole('USER')`). SSR + client: the server reads the private booking with the user's cookies on every
+request; only the e-ticket and cancel buttons run in the browser.
+
+**Not found.** A malformed id (which the backend would answer with 400) and a 404 (a missing booking or
+another user's: the endpoint is owner-only) both show the route's `not-found.tsx`, with a link back to the
+list. Other errors go to `error.tsx`.
+
+**What it shows.** Reference and status badge, each leg with departure and arrival in their own airport's
+local time (`airport-zones.ts` maps airport codes to zones from `GET /api/airports`, falling back to the
+backend's local strings), cabin, travellers and bags, the price breakdown, the payment status (PAY-03) and the
+refund status, amount and percent. A cancellation with no refund record shows "No refund": the backend
+creates none for a 0 refund (A-424).
+
+**Actions** (`detailActions` in `booking-details-utils.ts`, A-424): Confirmed bookings get the e-ticket and,
+before departure, "Cancel booking"; Completed bookings get the e-ticket; a held booking with time left gets
+"Continue booking"; an expired hold gets nothing. The e-ticket button refreshes the session first (the access
+cookie lasts 15 minutes and `/api` requests are not refreshed by `proxy.ts`), then opens the PDF URL.
+
+**Cancel with refund preview** (`cancel-booking.tsx`, A-423):
+1. `POST /api/flight-bookings/:id/cancel` with `confirm: false` returns the refund quote.
+2. Member 1's `ConfirmDialog` shows it ("You will get a refund of $315.50 (75%)…", or "No refund…").
+3. Confirming sends `confirm: true` with the previewed `refundAmount` and `refundPercent`, copied exactly.
+4. On `409 REFUND_QUOTE_CHANGED` the page previews again and shows the new quote; the dialog stays open, so
+   nothing is cancelled without a second confirmation. The 409 body itself has no quote (the global error
+   filter keeps only code, message and details).
+5. On success the page is refreshed from the server and shows Cancelled with its refund.
+
+The e-ticket and cancel flows are unit-tested. They were also run once with a scripted browser on the in-memory
+backend, on bookings set to Confirmed directly in that database: PDF download, refund preview, "Keep booking",
+cancellation with the seat released, and a quote that changed before confirming. The in-memory backend has no
+Stripe keys, so that refund ended as "Refund failed". A booking paid and refunded through Stripe is still to be
+checked.
+
+### Why preview the refund again after a 409 instead of using the error's numbers?
+
+The service attaches the new quote to the exception, but the global error filter only sends `code`, `message`
+and `details`, so the browser never receives it. Previewing again is also safer: the user always confirms the
+amount the server just computed.
+
+### Why send the previewed numbers back on confirmation?
+
+So the user is cancelled with the refund they saw. The backend recalculates and compares with strict
+equality; if time crossed a refund tier in between, it refuses with `REFUND_QUOTE_CHANGED` instead of
+silently applying a different refund.
+
+### How does the e-ticket download survive an expired access cookie?
+
+The button calls Member 1's `refreshSession()` before opening `/api/flight-bookings/:id/e-ticket`. If the
+refresh fails, the session is over and the page asks the user to sign in again instead of opening a raw 401.
+
+## Frontend: the airline moderator's bookings `/airline/flights/[id]/bookings` (Milestone 2)
+
+One flight's bookings for the moderator of its airline (FLT-29), from `GET /api/flights/:id/bookings`. SSR +
+client: the server reads the list with the moderator's cookies on every request; only the CSV link runs in the
+browser.
+
+**What it shows** (A-425). Seats remaining per cabin (always, even with no bookings), then a table with
+reference, passenger names and types, cabin, seats and status. The items have no id, so the unique reference is
+the row key. On a phone the table scrolls sideways inside its own box. The title comes from the public
+`GET /api/flights/:id`, requested in parallel; if it fails, the page uses a plain title.
+
+**Sort and pages.** `?sort=` and `?page=` are in the URL. `readModeratorSort` only lets through the three sorts
+the page offers, because the backend answers 400 for others. Page links keep the sort; sort links go to page 1.
+
+**Who gets in** (A-426). `requireModerator('AIRLINE')` sends guests to login and other roles to `/forbidden`. The
+backend then checks that the flight belongs to the moderator's one airline: 403 shows its message, 404 and a
+malformed id show `not-found.tsx`, anything else goes to `error.tsx`.
+
+**CSV export** (`export-passengers-link.tsx`). A plain `<a href download>` to
+`/api/flights/:id/passengers/export`. It is not a Next.js `Link`, which would prefetch the API route. A click
+refreshes the session first, then opens the URL.
+
+The filled table is covered by unit tests and was looked at with made-up rows; it is still to be checked with a
+booking paid through Stripe.
+
+### What stops a moderator reading another airline's passengers by changing the id in the URL?
+
+The backend, not the page. `assertModeratorAssignment` compares the flight's `airlineId` with the one airline on
+the moderator's account and answers 403 for both the list and the CSV. The page only shows that answer.
+
+### Why can a booking list more passengers than seats?
+
+Infants travel on an adult's lap and take no seat (FLT-12), so one adult with an infant is two passengers and one
+seat.
+
+### Why does the CSV contain more rows than the table?
+
+The table is paginated and has one row per booking. The CSV is the passenger list of the whole flight: one row per
+passenger, all pages, always newest booking first.
+
+## Frontend: Playwright tests `frontend/e2e/flight-booking.spec.ts` (Milestone 2)
+
+Three tests on the in-memory, seeded backend (never Atlas):
+
+1. **Main flow:** a new traveller opens `/flights/[id]/book`, sees the "more infants than adults" error, holds
+   seats for an adult and an infant, gets the backend's age error for a wrong date of birth, corrects it, adds a
+   bag, checks the prices on the summary and follows "Continue to payment" to `/checkout/FLIGHT/<id>`.
+2. **Held booking:** it is listed in `/bookings/flights`, its details show "Not paid yet" without e-ticket or
+   cancel buttons, "Continue booking" resumes the same hold, and another traveller gets "Booking not found".
+3. **Airline moderator:** after a hold, the flight's seats remaining go down by one, the CSV downloads, another
+   airline's flight is refused, and a traveller is sent to the forbidden page.
+
+### Why do the tests stop at checkout?
+
+The in-memory backend has no Stripe keys, so no payment can succeed and no booking can become Confirmed through the
+real flow. Faking a payment in the test would prove nothing. The payment is shown live with `stripe listen`.
+
+### How do parallel tests avoid each other on one shared database?
+
+Every test registers its own traveller and uses a seeded daily flight on a random day. The moderator test, which
+counts seats, has a route of its own (SPX301).

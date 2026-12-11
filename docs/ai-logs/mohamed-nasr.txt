@@ -163,3 +163,131 @@ I reviewed and applied the changes to complete the remaining Member 4 booking fl
 
 I added unit and e2e coverage, updated assumptions A-37 and A-417, traceability, the module README and explanation, and this log. All 10 flight-booking-related test suites (99 tests), typecheck and build passed. The e2e tests used no Stripe credentials, so they covered refund-record creation and missing-key handling without making a live Stripe request.
 ================================================
+
+================================================
+Date: 2026-11-28
+Student: Mohamed Nasr
+Tool: Codex
+Related Requirement: FLT-12, FLT-22
+
+Prompt:
+Short version, not word for word. I gave Codex the PR 1 requirements for the Milestone 2 frontend booking page (branch feature/FLT-19-hold-countdown): implement /flights/[id]/book as an SSR + client page, load the outbound flight and optionally the return flight by ID, let the user choose a cabin and passenger counts, POST to /api/flight-bookings/hold, show a countdown from expiresAt, resume from ?bookingId= on refresh without creating a second hold, show an expired state with a start-again button, redirect guests to /login?returnTo=... and refuse admin and moderator roles.
+
+How the output was used:
+Codex produced the first version: frontend/app/flights/[id]/book/page.tsx, loading.tsx, error.tsx, and frontend/components/flight-bookings/flight-booking-hold-form.tsx. The files were not committed. I passed them to Claude Code for review before staging.
+================================================
+
+================================================
+Date: 2026-11-28
+Student: Mohamed Nasr
+Tool: Claude Code (claude-sonnet-4-6)
+Related Requirement: FLT-12, FLT-22
+
+Prompt:
+Review the Codex diff against the PR 1 requirement list (hold form, countdown from expiresAt, resume with ?bookingId=, no second hold on refresh, disabled submit while pending, expired state, round-trip params and error states, guest redirect with returnTo, moderator/admin refused). Fix the two known lint problems: unused type Search in page.tsx and setState called synchronously in useEffect in the hold form. Run npm run lint and npm run build in frontend, show the final diff and a short summary. Do not commit.
+
+How the output was used:
+Claude Code found five problems in total, not two: (1) unused type Search on page.tsx line 15; (2) bookingResult?.booking not narrowing the TypeScript union correctly, causing three TS errors on lines 57-59; (3) cityId missing from the FlightDetails airport interface while the page used it in JSX; (4) refreshCountdown() called synchronously in useEffect. It fixed all four locations, confirmed HOLD_EXPIRED as the only relevant backend error code from the service source, and verified the POST body shape matches HoldFlightBookingDto. npm run lint, npm run typecheck and npm run build all passed after the fixes. I reviewed each change before staging.
+================================================
+
+================================================
+Date: 2026-11-28
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-19, FLT-21, FLT-22
+
+Prompt:
+Short version, not word for word. Build part 2 of /flights/[id]/book on branch feature/FLT-19-passengers-summary: pick the step from GET /api/flight-bookings/:id so a refresh resumes (?bookingId= alone must work for round trips); a passenger form with one block per traveller from the hold's counts, RHF + Zod via the shared form helpers, backend field errors on the right fields, dynamic extra bags with weight, free-bag and max-kg hints, age-rule hint, submit disabled while pending; a summary with each leg in its airports' local times, travellers, fare/baggage/total, the hold countdown, "Edit passengers" only if the backend allows resubmission and "Continue to payment" to Member 6's checkout. Treat a pending hold past expiresAt as expired; confirmed/other statuses get no payment actions. Pure logic in a separate file with unit tests. Plan first, then code; lint, typecheck, build and unit tests; no commit.
+
+How the output was used:
+Claude Code planned first and I amended the plan twice before approving it. It read the backend service and confirmed POST /api/flight-bookings replaces passengers while the hold is PENDING_PAYMENT and not expired, so "Edit passengers" was kept. It also found that the booking detail response has no cabinId and never returns document numbers, so cabins are matched by flight + cabin class and document numbers must be re-entered when editing. It added booking-utils.ts (step logic, countdown, checkout constant 'FLIGHT'), passenger-schema.ts (Zod 4 rules), a countdown hook, the passenger form and the summary, and changed the page and the hold form. 20 new unit tests; npm run lint, typecheck, build and npm test passed. Not checked with a real login yet: e2e is blocked by the cookie Path issue and Member 6's checkout route is not merged. In a follow-up I asked it to remove the hold form's unreachable resume code, add assumptions A-418 to A-420, update my traceability rows for FLT-12, FLT-19, FLT-21 and FLT-22, and add the frontend section to docs/explanations/flight-bookings.md; lint, typecheck, build and npm test passed again. I reviewed the diff before staging.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-12, FLT-19
+
+Prompt:
+Short version, not word for word. Manual testing showed that "Hold seats" on /flights/[id]/book failed with "flightId must be a mongodb id" and "cabinId must be a mongodb id", and the cabin dropdown ignored ?cabinClass=ECONOMY. I asked Claude Code to read the normaliser in frontend/lib/api and confirm the shape the page receives, then read `id` instead of `_id` everywhere in my files (types, cabin options, the hold request body for both legs, the return-cabin lookup and the summary's cabin matching), make the dropdown default follow ?cabinClass=, move the flight-to-cabin mapping into a pure helper with a unit test on a normalised payload, and check whether the Next dev overlay's "1 Issue" was a duplicate-key warning.
+
+How the output was used:
+Claude Code confirmed that serverFetch and apiClient pass every response through normalizeIds, so GET /api/flights/:id arrives with `id` on the flight, the airline and each cabin, and no `_id`. My own FlightDetails type still declared `_id`, so the ids were undefined at runtime without a type error. It moved FlightDetails, FlightCabin and CabinOption into booking-utils.ts with `id`, added the pure helpers toCabinOptions, chooseCabinByClass, findCabinById and buildHoldBody there, and changed page.tsx and the hold form to use them. It added 5 unit tests that start from a raw backend payload with `_id`, run it through the real normalizeIds and check the ids, the default cabin and the hold body for both legs. Lint, typecheck, build and npm test (105 passed, 25 of them mine) passed. It then checked the page on my running in-memory backend while signed in as the seeded demo traveller: ECONOMY was preselected with real cabin ids, the hold request returned 201, the passenger step loaded, and the dev overlay showed no issue. The old "1 Issue" was most likely React's key warning from options with undefined keys; that is inferred, because the old badge was not seen again. Earlier in the same session it merged origin/develop into the branch with a merge commit, keeping A-507 first and then my A-418 to A-420 in assumptions.md, and reported the state of develop. I reviewed the diff before committing.
+================================================
+
+================================================
+Date: 2026-11-29
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-25, GEN-11
+
+Prompt:
+Summary, not word for word. On branch feature/FLT-25-my-bookings-ui (stacked on PR 2, not merged yet), build my flight bookings page, /bookings/flights:
+- Page: a server-rendered list of the traveller's bookings from GET /api/flight-bookings. Travellers only; admins and moderators go to /forbidden.
+- Tabs: Upcoming (default), Past, Cancelled and an Expired filter, kept in the URL (?group=&page=) so any view can be shared. Read the backend query and response DTOs first and use their exact names (group=UPCOMING|PAST|CANCELLED or status=EXPIRED, page, limit, sort).
+- Cards: reference, route and flight numbers, departure in the airport's local time with its zone, travellers, total and a status badge. A held booking links back to the booking page to continue; an expired hold shows "Hold expired" with no link.
+- States: loading, error, a different empty state for each tab, pagination and a phone-sized layout.
+- Rules: reuse the shared UI kit, API helpers and my booking-utils.ts; never read _id (responses are normalised to id); no new packages, no shared-file changes, no commit.
+- Docs and tests: rendering.md rows, my traceability rows, my explanation section, assumptions from A-421, and pure unit tests on a sample payload passed through normalizeIds.
+- Plan first and wait for my OK.
+My answers to the plan: take airport time zones from every page of GET /api/airports, with a local-time fallback so the page never fails; only Confirmed, Completed and Cancelled bookings link to details; use requireRole('USER'); add only an append-only Member 4 note to the GEN-11 row. After review: show "No reference yet" on the reference line instead of "Awaiting payment".
+
+How the output was used:
+Claude Code read FlightBookingListQueryDto (group=UPCOMING|PAST|CANCELLED, status=EXPIRED which overrides group, page, limit up to 50, sort firstDepartureAt/createdAt/status), the list item DTO (no expiresAt, no IANA zone), listForUser (stale holds expired before listing) and GET /api/airports (no code filter, so every page is read with Member 1's fetchAllPages and publicFetch cached for an hour, falling back to an empty map). It added app/bookings/flights/page.tsx, loading.tsx and error.tsx, components/flight-bookings/booking-list-utils.ts (tab to query, status badge, continue/details/no link, route label, departure display) and flight-booking-card.tsx, and 8 unit tests in tests/unit/flight-booking-list.test.ts. It added assumptions A-421 (trust the backend status to decide "Continue booking") and A-422 (tabs and sort), the /bookings/flights rendering row, my FLT-25 traceability note and an append-only Member 4 note on GEN-11, and a /bookings/flights section in docs/explanations/flight-bookings.md. After my review, a booking with no reference shows "No reference yet" on the reference line (a pure referenceLabel helper with a unit test), so "Awaiting payment" appears only on the status badge. Lint, typecheck, build and npm test passed. I reviewed the diff before staging.
+================================================
+
+================================================
+Date: 2026-11-30
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-23, FLT-25, FLT-26, PAY-03, GEN-03
+
+Prompt:
+Summary, not word for word. Build PR 4, the flight booking details page /bookings/flights/[id], on a new branch feature/FLT-26-booking-details-ui from develop (my PRs #70 and #76 are merged). Plan first, read-only:
+- Read my work plan section, traceability, assumptions, rendering.md, my explanation doc and the real backend contracts for the detail, cancel (preview with confirm=false, then confirm with the expected amount and percent, 409 REFUND_QUOTE_CHANGED), payment/refund objects and the e-ticket PDF.
+- Page: SSR with requireRole('USER'); friendly not-found; loading and error; reference, status, legs in local time, cabin, travellers, price, payment and refund.
+- Actions: Continue booking for a held booking, e-ticket and cancel for confirmed ones; cancel through a confirmation dialog that shows the refund and previews again on a 409.
+- Pure unit tests, docs (rendering, traceability, explanation, assumptions from A-423) and this log. Frontend only; no new packages.
+My answers to the plan: a refresh-first e-ticket button; Completed bookings also get the e-ticket; "View details" on pending and expired list cards too, keeping "Continue booking" on pending; leave A-417 untouched and correct it through A-423.
+
+How the output was used:
+Claude Code read the backend and found that the 409 REFUND_QUOTE_CHANGED response reaches the browser without the new quote (the global error filter keeps only code, message and details), so the page previews again; this also corrected its own earlier claim. It created app/bookings/flights/[id]/ (page, not-found, loading, error), components/flight-bookings/booking-details-utils.ts (actions per status, payment and refund labels, quote text, exact confirm body, 409 handling), cancel-booking.tsx (ConfirmDialog flow), e-ticket-button.tsx (refreshSession, then open the PDF), flight-booking-details.tsx, a shared AirportTime component and airport-zones.ts (moved out of the list page). It extended BookingDetail with the payment, refund and departure fields, and changed the list cards to the new links (bookingActions), updating their tests. It added tests/unit/flight-booking-details.test.ts on a sample passed through normalizeIds, including the confirm sequence (confirmCancellation) run against a fake POST: a 409 REFUND_QUOTE_CHANGED triggers exactly one new preview and never a second confirm. It added assumptions A-423 and A-424 (A-417 untouched), the rendering row, append-only traceability notes on FLT-23, FLT-25, FLT-26, PAY-03 and GEN-03, and a details section in docs/explanations/flight-bookings.md. Lint, typecheck, build and npm test passed. Not yet verified by me: the e-ticket download and the cancel flow against a real confirmed booking. I will test them manually after the build and record the result here only once I have confirmed it.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-29, GEN-05, GEN-16 (and follow-ups on FLT-25, FLT-26, PAY-03)
+
+Prompt:
+Summary, not word for word. Build PR 5, the airline moderator's bookings page /airline/flights/[id]/bookings, on a new branch from develop (PR 4 is merged). Plan first, read-only:
+- Find the real backend contracts for GET /api/flights/:id/bookings and the CSV export, and how a moderator is tied to an airline.
+- Page: SSR for airline moderators only; table with reference, passengers, cabin, seats, status, price and booking time; pagination, and filters or sort only if the backend supports them; empty, not-found and forbidden states; phone width; CSV export with a plain link.
+- Follow-ups from the leader's review of PR 4 as a separate commit: the retry prop in my three error.tsx files and two traceability.md fixes.
+- Pure unit tests, docs and this log. Frontend and docs only; no new packages.
+My answers to the plan: a CSV link that refreshes the session first, a flight header with a plain-title fallback, and three sort links. I also asked for tests of the three statuses in the backend's real casing, a check that page links keep the sort and a new sort goes back to page 1, seats remaining shown even for an empty list, and a check of the FLT-29 text for columns the backend does not return.
+
+How the output was used:
+Claude Code read the controller, DTOs, service and access helper and found that the items have no price, booking time or id. It checked FLT-29 in the Excel: it asks for reference, passenger names, cabin, seats, status, seats remaining per cabin and the CSV, all of which the backend returns, so price and booking time were left out. It created app/airline/flights/[id]/bookings/ (page, loading, error, not-found), components/flight-bookings/moderator-bookings-utils.ts (row mapping, sort whitelist, links, 403/404 handling), moderator-bookings-table.tsx and export-passengers-link.tsx, added the flight status to the FlightDetails type, and wrote tests/unit/flight-moderator-bookings.test.ts. It added assumptions A-425 and A-426, the rendering row, an append-only FLT-29 traceability note and a section in docs/explanations/flight-bookings.md, and made the PR 4 follow-ups. Lint, typecheck, build and npm test passed.
+Checks were run with a scripted headless Chrome against the in-memory backend (9 checks, all passed). The filled-table checks used test rows written directly into the in-memory database. Not tested with a booking confirmed through a real Stripe payment.
+================================================
+
+================================================
+Date: 2026-12-02
+Student: Mohamed Nasr
+Tool: Claude Code (claude-opus-5-5)
+Related Requirement: FLT-12, FLT-19, FLT-21, FLT-22, FLT-23, FLT-25, FLT-26, FLT-29, GEN-11
+
+Prompt:
+Summary, not word for word. Complete the remaining items of my Milestone 2 module, following the team leader's review of PR 5:
+- Add 1 to 3 Playwright tests for my main workflow (hold, passengers, summary, checkout), ready for the integration days (4 to 6 December), following the existing checkout and hotel booking specs.
+- Close the other open points of my module and bring its documentation up to date.
+The rules I set for my Milestone 2 work applied here too: frontend and docs only, no new packages, no secrets, the in-memory backend only (never Atlas), and an honest record of what was and was not tested.
+
+How the output was used:
+Claude Code wrote frontend/e2e/flight-booking.spec.ts with three tests: the booking flow up to checkout, a held booking in the list and details (and "not found" for another traveller), and the airline moderator's page with the CSV export. It corrected the A-419 status and a comment in booking-utils.ts (Member 6's checkout route is merged now), my traceability rows and docs/explanations/flight-bookings.md.
+The spec was run against the in-memory backend and a production build of the frontend, with installed Chrome and a temporary Playwright config, because the e2e config is not on develop yet: 24 of 24 passed with each test repeated 8 times in parallel. In one run of the whole e2e folder the booking test failed because the Next.js proxy dropped the registration request (ECONNRESET), so the test setup now retries it; after that it passed in six more runs of the whole folder. In some runs tests of other members failed; most of them also failed in runs without this spec.
+The e-ticket and cancel flows of PR 4 were checked with a scripted headless Chrome against the in-memory backend (5 checks, all passed). The bookings were set to Confirmed, with a payment record, directly in the in-memory database. Not tested with a booking paid or refunded through Stripe.
+================================================

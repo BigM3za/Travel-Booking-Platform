@@ -31,7 +31,7 @@ export class HotelSearchFiltersDto extends ListQueryDto {
   rooms: number = 1;
 
   @ApiPropertyOptional({
-    description: 'Inclusive minimum price per night (USD) of the cheapest qualifying room.',
+    description: 'Inclusive minimum price per night (EGP) of the cheapest qualifying room.',
   })
   @IsOptional()
   @Type(() => Number)
@@ -40,7 +40,7 @@ export class HotelSearchFiltersDto extends ListQueryDto {
   minPrice?: number;
 
   @ApiPropertyOptional({
-    description: 'Inclusive maximum price per night (USD) of the cheapest qualifying room.',
+    description: 'Inclusive maximum price per night (EGP) of the cheapest qualifying room.',
   })
   @IsOptional()
   @Type(() => Number)
@@ -94,8 +94,8 @@ export class HotelSearchQueryDto extends HotelSearchFiltersDto {
   checkOut: string;
 }
 
-/** HTL-15, HTL-02: the dates of a stay. */
-export class StayDatesQueryDto {
+/** HTL-15, GEN-05: the dates of the stay plus the shared page, limit and sort (sort: pricePerNight, default cheapest first). */
+export class AvailableRoomsQueryDto extends ListQueryDto {
   @ApiProperty({ example: exampleDate(10), description: 'Check-in date (YYYY-MM-DD).' })
   @Matches(DATE_ONLY, { message: 'checkIn must be a date in YYYY-MM-DD format' })
   checkIn: string;
@@ -145,13 +145,19 @@ export class AvailableRoomDto {
   @ApiProperty({ example: 270, description: 'pricePerNight x nights.' }) totalPrice: number;
 }
 
-export class AvailableRoomsDto {
+/** HTL-15, GEN-05: the stay, then one page of the free rooms in the shared envelope (items, page, limit, total, totalPages). */
+export class AvailableRoomsPageDto {
   @ApiProperty() hotelId: string;
   @ApiProperty({ example: '2026-12-20' }) checkIn: string;
   @ApiProperty({ example: '2026-12-23' }) checkOut: string;
   @ApiProperty({ example: 3 }) nights: number;
-  @ApiProperty({ example: 'USD' }) currency: string;
-  @ApiProperty({ type: [AvailableRoomDto], description: 'Every free room, cheapest first.' }) rooms: AvailableRoomDto[];
+  @ApiProperty({ example: 'EGP' }) currency: string;
+  @ApiProperty({ type: [AvailableRoomDto], description: 'This page of the free rooms, cheapest first by default.' })
+  items: AvailableRoomDto[];
+  @ApiProperty({ example: 1 }) page: number;
+  @ApiProperty({ example: 10 }) limit: number;
+  @ApiProperty({ example: 4, description: 'Number of rooms free for the whole stay.' }) total: number;
+  @ApiProperty({ example: 1 }) totalPages: number;
 }
 
 export class HotelSearchResultDto {
@@ -170,5 +176,5 @@ export class HotelSearchResultDto {
   pricePerNight: number;
   @ApiProperty({ example: 3 }) nights: number;
   @ApiProperty({ example: 4, description: 'Rooms free for the whole stay.' }) freeRooms: number;
-  @ApiProperty({ example: 'USD' }) currency: string;
+  @ApiProperty({ example: 'EGP' }) currency: string;
 }

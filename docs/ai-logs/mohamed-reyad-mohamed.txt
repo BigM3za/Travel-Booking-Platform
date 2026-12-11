@@ -101,3 +101,73 @@ Act on the team leader's follow-ups (indentation nit, live Stripe check) and gui
 How the output was used:
 Claude Code fixed the stray indentation on the automatic_payment_methods lines and walked me through the live run. Problems along the way: the new Stripe CLI needs --events (quoted in PowerShell), a TLS certificate error to Atlas (fixed with NODE_OPTIONS=--use-system-ca), the 15-minute access cookie and 10-minute hold expiring between steps, and Swagger's pre-filled search parameters. I ran the run myself: a pm_card_visa PaymentIntent was confirmed by the signed webhook, the two-step cancellation refund reached REFUNDED, pm_card_chargeDeclined failed with a notification, the retry (attempt 2) confirmed, and refund.updated webhooks returned 200. I cancelled the test bookings afterwards. Claude Code updated the PAY-01 and PAY-03 rows, the payments explanation and the README to record the live verification.
 ================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: PAY-03, HTL-16, HTL-17, HTL-18, HTL-20, HTL-22
+Prompt:
+I am Member 6. Read the Milestone 2 work plan and the team leader's message, find what is still not finished for me and do it. Then: I want to make at least 3 PRs.
+How the output was used:
+Claude Code compared my Milestone 2 section with develop. The refund notification was already sent inside the flight cancellation transaction, so nothing was needed there. It split my backend carry-over into three PRs: (1) an e2e test where 12 parallel holds race for 3 rooms and exactly 3 succeed (HTL-18); (2) Swagger response schemas for the four hotel-booking routes, with a test that reads the Swagger document; (3) the latest payment and refund (status and amounts only, no Stripe ids) on GET /api/hotel-bookings/:id, with an e2e test (PAY-03). It updated traceability (HTL-18, PAY-03) and the hotel-bookings explanation. Typecheck passes and the hotel-bookings suite passes on each branch. In the full run the only failures were the known Swagger read ECONNRESET flakes and Member 4's date-dependent unit test that the leader's PR #79 fixes. Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: PAY-01, PAY-02, PAY-04, HTL-17, FLT-23
+Prompt:
+Build my checkout pages (/checkout/[type]/[id] and its result page) from the Milestone 2 work plan. Load Stripe.js from js.stripe.com instead of adding npm packages.
+How the output was used:
+Claude Code built the SSR checkout page (booking summary, policy snapshot in plain English, hold countdown) with a client form that records policy acceptance, creates a PaymentMethod in Stripe's iframe and calls POST /api/payments or the retry endpoint, and the SSR result page that re-reads the booking until the webhook confirms it. It added unit tests for the pure checkout logic, a Playwright spec (guest redirect, traveller up to the payment step, another user's booking is not found), rendering.md rows, A-601 and A-602, traceability notes and the payments explanation. In the browser against the in-memory backend it checked hotel and flight checkout, the policy error, Stripe's card errors, the not-found page and phone width, and fixed a bug where a missing booking showed a generic error instead of "not found". The live charge (4242 and 4000 0000 0000 0002) still has to be run by me with the real test keys and stripe listen. Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-16, HTL-18
+Prompt:
+Start the hotel booking page (/hotels/[id]/book) from my Milestone 2 section.
+How the output was used:
+Claude Code built the SSR page that reads Member 5's hand-over (A-507), checks which picked rooms are still free, and a client form for adults and children's ages per room that mirrors the backend's occupancy rules and holds all rooms with one POST /api/hotel-bookings before opening the shared checkout. It added unit tests for the pure logic, a Playwright spec (two rooms with a child, an over-capacity error, hold, checkout; a broken hand-over), the rendering row, A-603, traceability notes and the hotel-bookings explanation. In the browser against the in-memory backend it checked the hold, the per-field errors, the "rooms no longer free" case and phone width. The first Playwright run failed because the test typed before React had hydrated the form; the test now waits for hydration. Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-20, HTL-21, PAY-03, GEN-11
+Prompt:
+Start the reservations PR: /bookings/hotels and /bookings/hotels/[id] from my Milestone 2 section.
+How the output was used:
+Claude Code built the SSR list with Upcoming / Past / Cancelled / Expired holds tabs and pagination in the URL, and the SSR details page with the reservation, payment and refund status and a client cancel dialog that previews the refund and confirms with the exact quote (re-previewing on REFUND_QUOTE_CHANGED). It reused the checkout's summary and policy cards. It added unit tests for the pure logic, a Playwright spec (a held reservation in the list and its details; another user's reservation is not found), rendering rows, A-604, traceability notes and the hotel-bookings explanation. In the browser against the in-memory backend it checked the list, the details and phone width. The cancel dialog could not be run there, because a reservation only becomes Confirmed after a real Stripe payment; I will check it with stripe listen. Member 5's review form is not on develop yet, so no review form is shown for now (A-604). Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-12-02
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-22
+Prompt:
+Start the hotel moderator reservations page (/hotel/reservations) from my Milestone 2 section.
+How the output was used:
+Claude Code saw that HTL-22 asks for the guest but the moderator endpoint returned only a user id, so in my hotel-bookings module it added the guest's account name (not the email) and an id to each reservation, with a Swagger schema and an e2e assertion. It then built the SSR page that uses the moderator's own hotel from their account, with guest, dates, rooms and guests, status and total, paginated in the URL. It added a unit test, a Playwright spec (a new guest's hold appears for the Nile Garden moderator; a traveller is sent to /forbidden), the rendering row, A-605, the HTL-22 traceability note and the hotel-bookings explanation. While writing the backend test it first put the guest account into the wrong test; it found this by debugging the failing assertion and moved it. The Playwright specs pass with one or two workers; with more, the local in-memory backend sometimes refused connections, which is an environment limit, not a page bug. Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-12-10
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: HTL-23, HTL-16, HTL-18, HTL-20, HTL-21, HTL-22, PAY-01, PAY-02, PAY-04
+Prompt:
+My team leader's release review asked me to: make HTL-23 reachable by showing Member 5's BookingReview on /bookings/hotels/[id]; record a live Stripe run from the frontend; and fix the traceability rows that run the Milestone 1 and Milestone 2 text together. Finish all of it and open the PR.
+How the output was used:
+Claude Code added Member 5's <BookingReview> (merged in #99) to the side column of /bookings/hotels/[id] and replaced the comment saying the form wasn't on develop. Because the seeded data has no Completed stay and the e2e backend has no Stripe keys, it checked the page by hand on a scratch copy of the in-memory backend (never Atlas) that added one Completed and one Confirmed stay for user1: the Completed stay showed "How was your stay?", a 4-star review saved and then showed with Edit and Delete; the Confirmed stay showed the "reviews open after check-out" note; both at phone width. It added a Playwright assertion that an unpaid hold shows no review section. It put the missing ". " between the Milestone 1 and Milestone 2 notes in the HTL-16, 18, 20, 21, 22, 23 and PAY-01, 02, 04 traceability rows, added the wiring to the HTL-23 row, updated A-604, the rendering row and the hotel-bookings explanation (new TA question 14). The live Stripe run from the frontend (4242 succeeds, 0002 declines, retry, paid cancel) needs my Stripe test keys and stripe listen, so Claude Code did not do it and did not record it as done; I run it myself before the release. Reviewed and tested by the student at the checkpoint.
+================================================
+================================================
+Date: 2026-12-10
+Student: Mohamed Reyad Mohamed
+Tool: Claude Code
+Related Requirement: PAY-01
+Prompt:
+A teammate reported that in dev mode a second checkout without a page refresh shows a card box that can't be typed in, caused by the Strict Mode cleanup in checkout-form.tsx, with a suggested fix. Make the fix on a new branch and open a PR.
+How the output was used:
+Claude Code confirmed the cause in node_modules/next/dist/client/script.js (onReady runs once per Script component once Stripe.js is cached) and replaced the cleanup-only effect with one that also calls mountCard. On the in-memory backend (never Atlas), with the dev server started with a placeholder pk_test key (frontend/.env.local untouched), it opened one hold's checkout and then moved to a second hold's checkout with client-side navigation: before the fix the second page had no card iframe while Pay was enabled; after it the iframe was there. Typing a card number could not be checked with the browser tool, which also failed on a fresh page load, so a real typed payment on a second checkout still needs my Stripe test key. Lint, typecheck, build and the 258 unit tests pass. It added TA question 13 to the payments explanation and a note to the PAY-01 traceability row. Reviewed and tested by the student at the checkpoint.
+================================================

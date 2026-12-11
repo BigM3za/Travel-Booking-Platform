@@ -5,6 +5,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { FlightsModule } from '../flights/flights.module';
 import { ReferenceDataModule } from '../reference-data/reference-data.module';
 import { PaymentsModule } from '../payments/payments.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { FlightBookingCompletionJob } from './flight-booking-completion.job';
 import { FlightBookingExpiryJob } from './flight-booking-expiry.job';
 import { FlightBookingsController, FlightReservationsController } from './flight-bookings.controller';
@@ -16,6 +17,7 @@ import { FlightBooking, FlightBookingSchema } from './schemas/flight-booking.sch
     FlightsModule,
     ReferenceDataModule,
     forwardRef(() => PaymentsModule),
+    NotificationsModule,
     MongooseModule.forFeature([{ name: FlightBooking.name, schema: FlightBookingSchema }]),
   ],
   controllers: [FlightBookingsController, FlightReservationsController],

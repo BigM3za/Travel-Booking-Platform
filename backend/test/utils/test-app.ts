@@ -11,8 +11,10 @@
 //                       sees that user on request.user, exactly where Member 2's guard will put it (A-53).
 //                       TEST ONLY: production code has no such header. Use asUser() to build it.
 //   imports: [...]   -> extra Nest modules for the test (e.g. a test-only controller).
+//   dbName: "x_eval" -> the database name on the in-memory server (default "e2e").
 import { INestApplication, Type } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { NextFunction, Request, Response } from 'express';
@@ -32,6 +34,8 @@ export const TEST_USER_HEADER = 'x-test-user';
 export interface TestAppOptions {
   fakeAuth?: boolean;
   imports?: Type<unknown>[];
+  /** Database name on the in-memory server (default "e2e"), e.g. one ending in "_eval" for the evaluation scripts. */
+  dbName?: string;
 }
 
 export interface TestApp {
@@ -57,7 +61,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   process.env.JWT_ACCESS_SECRET = 'test-only-access-secret-at-least-32-bytes';
   process.env.JWT_REFRESH_SECRET = 'test-only-refresh-secret-at-least-32-bytes';
   process.env.MONGODB_URI = replSet.getUri();
-  process.env.MONGODB_DB_NAME = 'e2e';
+  process.env.MONGODB_DB_NAME = options.dbName ?? 'e2e';
   process.env.UPLOAD_DIR = uploadDir;
 
   // Loaded only now, after the environment is set: ConfigModule validates it when AppModule is loaded.
@@ -81,6 +85,10 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   }
   configureApp(app);
   await app.init();
+  // Scheduled jobs (hold expiry, completion, Departed, payment expiry) never run on their own in tests:
+  // a job firing mid-test would race the test's own data and mocked Stripe answers. Tests call the job
+  // methods directly when they need them.
+  app.get(SchedulerRegistry).getCronJobs().forEach((job) => job.stop());
 
   const connection = app.get<Connection>(getConnectionToken());
   return {

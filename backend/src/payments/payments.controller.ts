@@ -48,7 +48,7 @@ export class PaymentsController {
 
   @Post()
   @Roles(Role.USER)
-  @ApiOperation({ summary: 'PAY-01: Create a payment', description: 'Creates and confirms a Stripe test PaymentIntent for an owned, policy-accepted booking. The server sets the USD amount.' })
+  @ApiOperation({ summary: 'PAY-01: Create a payment', description: 'Creates and confirms a Stripe test PaymentIntent for an owned, policy-accepted booking. The server sets the EGP amount.' })
   @ApiCreatedResponse({ type: PaymentAttemptResponseDto, description: 'The payment attempt. The client secret is returned only for client-side confirmation if required.' })
   @ApiStandardErrors(400, 401, 404, 409, 503)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreatePaymentDto) {

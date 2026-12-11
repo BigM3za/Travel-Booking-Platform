@@ -21,6 +21,7 @@ Every place where the Excel (authoritative), the project PDF or the work plan is
 | 2026-10-30 | Confirmed endpoints: `POST /api/auth/refresh` and `PATCH /api/admin/providers/:type/:id/deactivate` and `/reactivate` (Member 2); `POST /api/airlines/:id/logo` (Member 3); `POST /api/hotels/:id/images` and `DELETE /api/hotels/:id/images/:imageId` (Member 5); `PATCH /api/admin/content/:type/:id/hide` (Member 8); `GET /api/countries`, `/api/cities`, `/api/currencies`, `/api/attractions` (Member 1). | A-11, A-15, A-19, A-32, A-40 confirmed |
 | 2026-11-06 | The instructors' 2026-11-03 update (project PDF, requirements Excel, reference datasets) is adopted. The seed takes airport time zones from the official `time_zone` column and refreshes the reference data on every run. | A-57; A-01, A-07, A-19 confirmed by the official files; A-02 extended; A-03 resolved; A-04 mostly resolved; A-12 superseded |
 | 2026-10-30 | Every other `proposed` entry is the working interpretation for the data model and implementation. Owners may challenge one in their first PR; they must not silently do something else. | All remaining `proposed` entries |
+| 2026-12-11 | Platform currency is **EGP**, as the course's final evaluation pack requires. | A-67 replaces A-06 |
 
 Entries still marked `proposed` are the working interpretation (decision of 2026-10-30) until the Team Leader or the owning member confirms or replaces them.
 
@@ -124,7 +125,7 @@ Entries still marked `proposed` are the working interpretation (decision of 2026
 - **Ambiguity:** PAY-04 requires one currency but doesn't name it.
 - **Interpretation:** **USD**, set once in config (`PLATFORM_CURRENCY=USD`). All flight and hotel prices, Stripe PaymentIntents and refunds use it. Booking prices are never converted (ITN-18). Itinerary budgets are converted separately.
 - **Owner:** Member 1 (config), Member 6
-- **Status:** confirmed (Team Leader, 2026-10-30): **USD**
+- **Status:** superseded by A-67 (2026-12-11): the platform currency is now **EGP**. The 2026-10-30 decision for USD is kept here as a record.
 
 ### A-08: When a booking becomes Completed
 - **Sources:** GEN-11, HTL-23
@@ -433,7 +434,7 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 ### A-42: How money is stored
 - **Sources:** PAY-04, FLT-12 (infant 10% fare), FLT-09, HTL-10 (percentage refunds), PAY-01
 - **Ambiguity:** the requirements say USD everywhere but not how fractions of a cent are handled.
-- **Interpretation:** USD amounts are stored as numbers rounded to cents with the shared `roundMoney()` (`backend/src/common/money.ts`), after every multiplication by a percentage. They are converted to integer cents only when calling Stripe (`toMinorUnits()`).
+- **Interpretation:** Platform amounts (EGP since A-67) are stored as numbers rounded to 2 decimals with the shared `roundMoney()` (`backend/src/common/money.ts`), after every multiplication by a percentage. They are converted to integer minor units (cents, piastres) only when calling Stripe (`toMinorUnits()`).
 - **Owner:** Member 1 (helper), Members 4, 6
 - **Status:** proposed
 
@@ -551,13 +552,14 @@ These come from designing the schemas in `docs/data-model.md`. Like the other `p
 - **Owner:** Member 1, Members 3, 5, 7, 8
 - **Status:** proposed
 
-### A-56: Itinerary creation and cloning are restricted to travellers
+### A-56: Private itinerary operations are restricted to travellers
 - **Sources:** ITN-01, ITN-21, ACC-01
-- **Ambiguity:** Can platform administrators and moderators create or clone personal travel itineraries?
+- **Ambiguity:** Which roles may access private itinerary, activity, budget and transport-cost operations?
 - **Interpretation:**
   - Itineraries represent personal trip plans authored by end-users.
   - Platform administrators and airline/hotel moderators perform moderation and administrative duties (GEN-10), not end-user trip planning.
-  - Creating (`POST /api/itineraries`) or cloning (`POST /api/itineraries/:id/clone`) an itinerary is restricted to users with role `USER`. Non-travellers receive `403 Forbidden` (`TRAVELLERS_ONLY`).
+  - Every private itinerary, activity, budget and transport-cost route requires role `USER` via `@Roles(Role.USER)`. The shared authentication guard returns `401` to unauthenticated requests; authenticated users with another role receive `403 ROLE_NOT_ALLOWED` from the role guard.
+  - Public itinerary search and public itinerary details remain accessible without a role. Cloning an itinerary is a private, traveller-only operation.
 - **Owner:** Member 7
 - **Status:** proposed
 
@@ -930,7 +932,7 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
     - For a city search, check-in before today in that city's time zone is 400 `CHECK_IN_IN_PAST`.
     - For a country search, the 400 is returned only if check-in is past in every city of the country. Otherwise, cities where it is already past are left out of the results.
   - **Sort:** `price` (default) or `rating`, with `-` for descending. Unrated hotels are always last when sorting by rating. Ties are broken by price, then id. Results are paginated (`page`, `limit`).
-  - **Available rooms:** `GET /api/hotels/:id/rooms/available` and the hotel page's `availableRooms` return every free room, cheapest first, as a plain list (a hotel's rooms are few, and all are needed to choose). `totalPrice` = price per night × nights, rounded to cents.
+  - **Available rooms:** `GET /api/hotels/:id/rooms/available` returns the free rooms in the shared page envelope (GEN-05): the stay fields (`hotelId`, dates, `nights`, `currency`) on top, then `items`, `page`, `limit`, `total`, `totalPages`. `sort` is `pricePerNight` (default, cheapest first) or `-pricePerNight`; equal prices are ordered by room name. The hotel page's `availableRooms` still lists every free room, cheapest first, like its newest reviews (a hotel's rooms are few, and the page needs them all to choose). `totalPrice` = price per night × nights, rounded to cents.
   - **ITN-25:** the caller picks `group`, the 1-based position in the itinerary's `cityGroups` (as returned by `GET /api/itineraries/:id`). Check-in is the group's first date, and check-out is the day after its last date. Only the itinerary owner (role USER) can use it. Another user's itinerary is 404, like Member 7's endpoints.
 - **Owner:** Member 5 (Eyad Alsayed)
 - **Status:** proposed
@@ -1042,3 +1044,368 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - The check only refuses a provider that exists and is marked inactive. It does not refuse a missing one, because some test fixtures use placeholder airline ids.
 - **Owner:** Member 1 (Team Leader, in Member 6's payments module on deadline day), with Members 2 and 6
 - **Status:** implemented with e2e tests (`test/e2e/payments.e2e-spec.ts`, ACC-15 cases)
+
+### A-64: The frontend uses Next.js's classic rendering model (Cache Components off)
+- **Sources:** PDF rendering strategies (Static, SSR, ISR, Client), Milestone 2 work plan section 2 ("Rendering") and every member's route table, GEN-14
+- **Ambiguity:** Next.js 16's `create-next-app` turns on `cacheComponents` (Partial Prerendering with `"use cache"`) by default. In that model, `export const revalidate` and `export const dynamic` are not available. A page's strategy comes from where cached and uncached work sits, so it doesn't map one-to-one onto the Static / SSR / ISR / Client labels that the work plan assigns and each member must justify.
+- **Interpretation:**
+  - `frontend/next.config.ts` leaves `cacheComponents` (and `partialPrefetching`) off. Each route picks its strategy with the standard tools:
+    - Static: no request data.
+    - SSR: reads cookies or uses `cache: 'no-store'`, as `serverFetch` does.
+    - ISR: `export const revalidate = <seconds>` with `publicFetch`.
+    - Client: `'use client'` components with `apiClient`.
+  - The root layout never reads cookies or headers, so it doesn't force every route to be dynamic.
+  - The `next build` route table (○ Static, ƒ Dynamic, ISR with its revalidate time) is the evidence for docs/frontend/rendering.md.
+- **Owner:** Member 1 (frontend foundation)
+- **Status:** implemented (Milestone 2, Phase 1 of the foundation)
+
+### A-65: What the frontend does with guests, wrong roles and temporary passwords
+- **Sources:** ACC-10, ACC-07a, ACC-08, ACC-11, GEN-13, GEN-16, Milestone 2 work plan (Member 1 auth helpers, Member 2 role-based redirect)
+- **Ambiguity:** ACC-10 says guests are asked to log in and then return to what they were doing. It doesn't say what a logged-in user of the wrong role sees on another role's page, or what an account with a temporary password sees on the frontend.
+- **Interpretation:**
+  - **Guest on a private page** (the list in `frontend/lib/auth/routes.ts`, taken from the work plan's route tables): redirected to `/login?returnTo=<path and query>`. `returnTo` is accepted only as a path on this site (`safeReturnTo`), so it can't be used as an open redirect.
+  - **Wrong role** (e.g. a traveller opening `/admin`): redirected to a static `/forbidden` page ("You don't have access to this page") with a link to their own home. A moderator of the other provider type is treated the same way.
+  - **Temporary password** (`mustChangePassword`, ACC-07a): sent to `/account/password` (Member 2's page) from any other page. The backend already answers 403 `PASSWORD_CHANGE_REQUIRED` everywhere else.
+  - **Session ended** (`SESSION_EXPIRED`, or a refresh that fails): the stale cookies are cleared with `/auth/logout`. On a private page the user goes to `/login?returnTo=...`; on a public page they continue as a guest.
+  - All of this is convenience. The backend still decides every role and owner (GEN-13, ACC-11).
+- **Owner:** Member 1 (frontend foundation), with Member 2 (login and change-password pages)
+- **Status:** implemented (Milestone 2, Phase 2 of the foundation); unit-tested in `frontend/tests/unit/`
+
+### A-66: The home page's search opens the results pages with the backend's query names
+- **Sources:** GEN-14, GEN-15, FLT-11, FLT-12, HTL-11, Milestone 2 work plan (Member 1 home page "flight and hotel search entry"; Members 3 and 5 "search state lives in the URL")
+- **Ambiguity:** The work plan gives `/` a flight and hotel search entry that leads to Member 3's `/flights` and Member 5's `/hotels`, and says their search state lives in the URL, but it doesn't name the query parameters, what the home forms check, or how a hotel destination is sent.
+- **Interpretation:**
+  - **Names:** the URLs use exactly the backend's query names, so the results pages can pass `searchParams` straight to the search endpoints: `/flights?from=&to=&departureDate=&returnDate=&adults=&children=&infants=&cabinClass=` (`GET /api/flights/search`) and `/hotels?cityId=|countryCode=&checkIn=&checkOut=&guests=&rooms=` (`GET /api/hotels/search`). Zero children or infants, "any cabin" and a one-way trip's return date are left out.
+  - **Hotel destination:** optional. A chosen city sends `cityId`; otherwise a chosen country sends `countryCode`; never both (the backend refuses both with `ONE_LOCATION_ONLY`). No destination searches everywhere, which the backend allows.
+  - **Checks in the browser** only mirror rules the backend already enforces: different airports, at least one adult, no more infants than adults, a return date on or after the departure date, check-out after check-in, no more rooms than guests, and no date before today. "Today" is the browser's date; the backend checks dates again against the airport's or hotel's own time zone, and its message is shown by the results page.
+  - The home page reads no cookies and needs no login, so it stays Static + Client.
+- **Owner:** Member 1 (home page), with Members 3 and 5 (the results pages read these names)
+- **Status:** implemented (Milestone 2, Phase 3 of the foundation); unit-tested in `frontend/tests/unit/search.test.ts`
+
+### A-506: The hotel list (GET /api/hotels)
+- **Sources:** HTL-01, ACC-13, ACC-15, GEN-05, docs/milestone-2/m1-audit.md (F2), docs/team-work-plan-m2.pdf (Member 5 carry-over)
+- **Ambiguity:** the requirements have hotel search (with dates) and the hotel page, but no list of hotels. The admin needs one to create a moderator for a hotel (ACC-13), to deactivate a hotel (ACC-15) and for the `/admin/hotels` page. They don't say who may see deactivated hotels in it.
+- **Interpretation:**
+  - **Who sees what:** the list is public. Admins see every hotel and can filter by `isActive` (true, false, or omitted for both). Everyone else, including hotel moderators, sees active hotels only, so `isActive=false` gives them an empty list.
+  - **Filters:** `search` matches part of the name, case-insensitive and literally (regex characters have no special meaning). `cityId` and `countryCode` (case-insensitive) narrow it to one place. No dates are needed, unlike `GET /api/hotels/search`.
+  - **Sort and pages:** `name` (default), `starClass`, `ratingAvg` or `createdAt`, with `-` for descending; anything else is 400 `INVALID_SORT`. Paginated with the shared `ListQueryDto` and envelope (page size 10, at most 50).
+  - **Row:** `_id`, `name`, `address`, `cityId`, `countryCode`, `starClass`, `imageUrl` (first photo or null), `ratingAvg`, `ratingCount`, `isActive` and `createdAt`. The full profile stays on `GET /api/hotels/:id`.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** proposed
+
+### A-507: The hotel pages' URLs and the hand-over to the booking page
+- **Sources:** HTL-02, HTL-11, HTL-12, HTL-15, HTL-16, ITN-25, A-66, docs/team-work-plan-m2.pdf (Member 5 `/hotels` and `/hotels/[id]`; Member 6 `/hotels/[id]/book`; Member 7 reuses the search components)
+- **Ambiguity:** HTL-15 says the visitor selects one or more free rooms to book, and HTL-16 (Member 6's `/hotels/[id]/book`) books them, but the work plan doesn't say how the hotel page passes the stay and the picked rooms to the booking page, which URL parameters the hotel pages read, or what `/hotels` does without a destination.
+- **Interpretation:**
+  - **Destination:** HTL-11 searches "by city or country", and `GET /api/hotels/search` refuses a search with neither (400, field `cityId`). So `/hotels` asks for a country (a city is optional) and, with no destination in the URL, shows a prompt instead of calling the backend. A-66 says a home-page search with no destination "searches everywhere"; the backend doesn't allow that, which was raised with Member 1.
+  - **Results:** `/hotels` uses A-66's names plus the filters, sort and page: `minPrice`, `maxPrice`, `minRating`, `sort` (`price` default, `-price`, `rating`, `-rating`) and `page`. Defaults (1 room, price sort, page 1) are left out of links. Malformed values are ignored and the defaults used.
+  - **Hotel page:** `/hotels/{id}?checkIn=YYYY-MM-DD&checkOut=YYYY-MM-DD&guests=N` (and `rooms=N` when more than 1 was searched). Both dates, with check-out after check-in, list the rooms free for that stay; otherwise the page shows the hotel's rooms without availability. `page` is the reviews page (5 per page).
+  - **Booking hand-over:** "Book" opens `/hotels/{id}/book?checkIn=…&checkOut=…&guests=N&roomIds=<roomId>,<roomId>`, with the ids of the ticked rooms comma-separated. Member 6's page reads them, assigns adults and children per room (HTL-16) and holds the rooms. The backend checks the rooms again.
+  - **Itinerary search (ITN-25):** Member 7 uses `HotelSearchForm` with `variant="filters"` (no destination or dates; the city group sets them) and `HotelResults`, with the same filter names on its own page.
+- **Owner:** Member 5 (Eyad Alsayed), with Member 6 (booking page) and Member 7 (itinerary search)
+- **Status:** agreed: Member 6's `/hotels/[id]/book` (PR #93) reads exactly these parameters; unit-tested in `frontend/tests/unit/hotels-search-params.test.ts`
+
+### A-418: Editing passengers re-enters document numbers
+- **Sources:** FLT-19, FLT-21, A-402, `backend/src/flight-bookings/flight-bookings.service.ts` (`getForUser` projection)
+- **Ambiguity:** FLT-21 lets the traveller review the booking before payment, and the backend accepts a new passenger list while the hold is pending (A-408). But the booking detail never returns `documentNumber` (A-402), so the frontend cannot fill it back in when the traveller edits passengers from the summary.
+- **Interpretation:** "Edit passengers" on `/flights/[id]/book` fills in each traveller's name, date of birth and extra bags from the booking, and leaves the passport/ID number empty with a hint to enter it again. The re-submitted `POST /api/flight-bookings` replaces the whole list, so every document number is sent again; none is kept in the browser.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `components/flight-bookings/flight-passenger-form.tsx`)
+
+### A-419: Checkout route type value for flights
+- **Sources:** FLT-21, PAY-01, `backend/src/common/enums/booking.enum.ts` (`BookingType.FLIGHT`), docs/team-work-plan-m2.pdf (Member 6 checkout)
+- **Ambiguity:** The booking summary's "Continue to payment" opens Member 6's checkout page, which takes a booking type and a booking id (`/checkout/[type]/[id]`). That page is not merged yet, so the exact `[type]` value is not fixed.
+- **Interpretation:** the flight booking page links to `/checkout/FLIGHT/<bookingId>`, using the backend `BookingType` enum value. The value is one constant, `CHECKOUT_BOOKING_TYPE` in `frontend/components/flight-bookings/booking-utils.ts` (unit-tested), so it changes in one place if Member 6's route uses another value.
+- **Owner:** Member 4 (Mohamed Nasr), to be confirmed with Member 6
+- **Status:** implemented. Member 6's checkout route is merged and takes `FLIGHT`; `frontend/e2e/flight-booking.spec.ts` follows "Continue to payment" to `/checkout/FLIGHT/<bookingId>`.
+
+### A-420: Matching a booked leg to its cabin on the booking page
+- **Sources:** FLT-19, FLT-21, `backend/src/flight-bookings/dto/flight-booking.dto.ts` (`FlightBookingSegmentSummaryDto`), `backend/src/flights/flights.service.ts` (one cabin per class per flight)
+- **Ambiguity:** To show baggage hints and airport time zones when resuming with `?bookingId=` alone, the page needs each booked leg's cabin from `GET /api/flights/:id`. The booking detail's segments have `flightId` and `cabinClass` but no `cabinId`.
+- **Interpretation:** the page loads each leg's flight by the segment's `flightId` and takes the cabin whose `cabinClass` equals the segment's. A flight has at most one cabin of each class (adding a second gives 409), so the match is unique. If a flight or cabin cannot be loaded, the page still works without that leg's hints, and the backend still checks every baggage rule on save. The free allowance shown is the flight's current one; the backend uses the values stored with the hold.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `app/flights/[id]/book/page.tsx`)
+
+### A-421: Which flight bookings in the list can be continued
+- **Sources:** FLT-25, FLT-22, A-36, `backend/src/flight-bookings/dto/flight-booking.dto.ts` (`FlightBookingListItemDto`), `backend/src/flight-bookings/flight-bookings.service.ts` (`listForUser`)
+- **Ambiguity:** `/bookings/flights` should let a traveller finish a held booking but not an expired one. The list items from `GET /api/flight-bookings` have `status` but no `expiresAt`, so the page cannot check the hold time itself.
+- **Interpretation:** the page trusts the backend's status. `listForUser` marks the user's stale holds EXPIRED before it lists, and A-36 puts only unexpired Pending Payment bookings in Upcoming, so a `PENDING_PAYMENT` item was still held when the page loaded. It links to `/flights/<outbound flightId>/book?bookingId=<id>` ("Continue booking"). An `EXPIRED` item shows "Hold expired" with no link. If a hold runs out while the list is open, the booking page shows its expired state and the backend refuses passengers and payment (`HOLD_EXPIRED`). Only Confirmed, Completed and Cancelled bookings link to the details page, `/bookings/flights/<id>`.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `components/flight-bookings/booking-list-utils.ts`)
+
+### A-422: Flight bookings list tabs and sort order
+- **Sources:** FLT-25, GEN-05, A-36, `FlightBookingListQueryDto` (`group`, `status=EXPIRED`, sort fields `firstDepartureAt`, `createdAt`, `status`)
+- **Ambiguity:** FLT-25 asks for the three groups but not their order, and A-36 makes expired holds a separate filter without saying how the page shows it.
+- **Interpretation:** `/bookings/flights` has four URL tabs, `?group=upcoming|past|cancelled|expired` (Upcoming when missing or unknown), sent as `group=UPCOMING|PAST|CANCELLED` or `status=EXPIRED`. Upcoming is sorted soonest first (`sort=firstDepartureAt`), so the next trip is on top; Past, Cancelled and Expired are sorted latest first (`sort=-firstDepartureAt`, the backend default). Pages hold the backend's default 10 items.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `app/bookings/flights/page.tsx`)
+
+### A-423: A changed refund quote is previewed again before cancelling
+- **Sources:** FLT-26, FLT-09, GEN-03, A-417, `backend/src/flight-bookings/flight-bookings.service.ts` (`cancelForUser`), `backend/src/common/filters/all-exceptions.filter.ts`
+- **Ambiguity:** A-417 says a confirmation whose expected amount or percent no longer matches returns `409 REFUND_QUOTE_CHANGED` "with the current quote". The service does put the quote on the exception, but the global error filter keeps only `code`, `message` and `details`, so the response the browser receives has no quote. The frontend cannot show the new refund from the 409.
+- **Interpretation:** on `/bookings/flights/[id]`, "Cancel booking" first sends `confirm: false` and shows that quote in the confirmation dialog. Confirming sends `confirm: true` with the previewed `refundAmount` and `refundPercent` copied exactly from the preview response (0 is sent as 0). On `409 REFUND_QUOTE_CHANGED` the page sends `confirm: false` again, shows the new quote and keeps the dialog open with the backend's message, so the booking is only cancelled after the user confirms the new amount. Other errors (`BOOKING_NOT_CANCELLABLE`, `CANCELLATION_AFTER_DEPARTURE`, network) are shown in the dialog and nothing is cancelled. This corrects A-417's description of the 409 body at runtime; A-417 itself is unchanged.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `components/flight-bookings/cancel-booking.tsx`, `booking-details-utils.ts`); unit-tested
+
+### A-424: What the flight booking details page offers
+- **Sources:** FLT-23, FLT-25, FLT-26, PAY-03, A-421, `backend/src/flight-bookings/flight-bookings.service.ts` (`getETicketForUser`, `cancelForUser`), `backend/src/payments/payments.service.ts` (`createFlightCancellationRefund`)
+- **Ambiguity:** the requirements list the details, e-ticket and cancellation but not which booking states show which action, nor how a cancellation without a refund appears.
+- **Interpretation:**
+  - **Actions:** the e-ticket is offered for Confirmed and Completed bookings (the backend's own rule). Cancel is offered only for Confirmed bookings before the first departure. A Pending Payment booking with time left on its hold links back to the booking page ("Continue booking"); one past `expiresAt`, or an Expired one, shows "Hold expired" and no action. Cancelled bookings offer nothing.
+  - **List links:** this replaces the part of A-421 that limited "View details" to Confirmed, Completed and Cancelled bookings (A-421 itself is unchanged). Every card in `/bookings/flights` now links to this page, including Pending Payment (next to "Continue booking") and Expired bookings.
+  - **Refund:** a refund record shows its status (Pending, Refunded, Failed), amount and percent. The backend creates no refund record when the refund is 0, so a Cancelled booking without one shows "No refund".
+  - **E-ticket download:** the access cookie lasts 15 minutes and `/api` requests are not refreshed by `proxy.ts`, so the button refreshes the session first and then opens the PDF URL; if the session has ended it asks the user to sign in again.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `app/bookings/flights/[id]/`, `components/flight-bookings/booking-details-utils.ts`); unit-tested
+
+### A-601: The checkout result page waits for the webhook and gives up politely
+- **Sources:** PAY-01, HTL-17, FLT-23, Milestone 2 work plan (Member 6: the result page polls the booking until the webhook confirms it)
+- **Ambiguity:** the work plan asks the result page to poll, but not how often, for how long, or what a succeeded attempt that has not been confirmed yet looks like.
+- **Interpretation:**
+  - The page is server-rendered from `GET /api/hotel-bookings/:id` or `GET /api/flight-bookings/:id`. While the booking is still Pending Payment with a pending or succeeded attempt, a client component calls `router.refresh()` every 2 seconds, 45 times (90 seconds), then offers "Check again".
+  - Only the booking status (Confirmed or Completed, set by the signed webhook) shows "confirmed". A succeeded attempt on a still-pending booking is "waiting".
+  - A failed latest attempt shows Stripe's reason (`GET /api/payments/:id`) and "Try again" while the hold lasts; checkout then uses `POST /api/payments/:id/retry`.
+  - An expired hold says the rooms or seats were released and that a late successful payment is refunded in full (A-42).
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-602: Checkout loads Stripe.js from Stripe and asks for policy acceptance every time
+- **Sources:** PAY-01, PAY-02, Milestone 2 work plan (Stripe Elements on the client; no new npm package without the leader's OK)
+- **Ambiguity:** Stripe Elements is usually added with the `@stripe/stripe-js` and `@stripe/react-stripe-js` packages, which the frontend rules don't allow without approval. PAY-02 says the policies must be accepted before payment but not whether an earlier acceptance carries over to a retry.
+- **Interpretation:**
+  - Stripe.js v3 is loaded with `next/script` from `https://js.stripe.com/v3/` (what those packages do under the hood), so no package is added. The card is typed into Stripe's iframe; the browser sends our backend only the `pm_` PaymentMethod id. Only a `pk_test_` key from `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` is accepted; without it the page says payments are not set up instead of faking one.
+  - The "I accept the policies" box starts unticked on every visit, and each payment or retry first calls `POST /api/bookings/:type/:id/accept-policies`, which stores the time and a copy of the policies again.
+  - A test card that needs 3-D Secure is handled with Stripe's `handleNextAction`; the webhook still decides the outcome.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-603: The hotel booking page's starting guests and the step after the hold
+- **Sources:** HTL-16, HTL-18, A-507, Milestone 2 work plan (Member 6: `/hotels/[id]/book`: rooms and guests per room, 10-minute hold, summary)
+- **Ambiguity:** the hand-over gives one guest count for the whole stay, not per room, and the work plan lists a summary step after the hold without saying where it lives.
+- **Interpretation:**
+  - The page starts each room with one adult and spreads the remaining searched guests over the rooms without passing a room's maximum. The traveller changes the adults and adds children (each with an age 0 to 17) before holding.
+  - A picked room that is no longer free for the stay (someone held it, or the hotel changed it) is listed as gone; the others can still be booked, or the traveller goes back to the hotel page.
+  - After the hold, the page opens the shared checkout (`/checkout/HOTEL/{id}`). It already shows the summary (rooms, guests, prices, total from the server), the policies and the real hold countdown, so there is no separate summary page.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-604: My hotel reservations: the Expired tab, the cancel dialog and reviews
+- **Sources:** HTL-20, HTL-21, HTL-23, GEN-11, PAY-03, A-600, Milestone 2 work plan (Member 6: `/bookings/hotels`, `/bookings/hotels/[id]`)
+- **Ambiguity:** HTL-20 names three groups (Upcoming, Past, Cancelled) but expired holds are a booking status too (GEN-11); the hotel cancel endpoint's 409 `REFUND_QUOTE_CHANGED` carries no new quote; and the work plan puts Member 5's review form on completed stays, but that form isn't merged yet.
+- **Interpretation:**
+  - The list has four tabs: Upcoming, Past and Cancelled (the backend's groups) and "Expired holds" (`status=EXPIRED`, which the groups leave out), all in the URL.
+  - Cancelling previews the refund first and confirms with the exact quoted amount and percent. On `REFUND_QUOTE_CHANGED` the page asks for a new preview and keeps the dialog open with the backend's message, so the traveller confirms the new amount. A zero refund still asks for confirmation.
+  - The details page shows the latest payment and the latest refund (PAY-03), and a failed refund's Stripe message.
+  - The review section (HTL-23) is Member 5's `<BookingReview>`, merged in #99, placed in the details page's side column under the status: the form (or the review, with Edit and Delete) on a Completed stay, a note that reviews open after check-out on a Confirmed one, and nothing for other statuses. Until #99 was merged the page showed no review form rather than a stand-in.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2 frontend), including the review section
+
+### A-605: The hotel moderator sees the guest's name, not their contact details
+- **Sources:** HTL-22 ("view reservations for their hotel (guest, dates, status)"), ACC-11, Milestone 2 work plan (Member 6: `/hotel/reservations`)
+- **Ambiguity:** HTL-22 asks for the guest, but `GET /api/hotels/:id/reservations` returned only the guest's user id, which means nothing to a moderator. The requirement doesn't say which guest details to show.
+- **Interpretation:**
+  - Each reservation in the moderator's list carries `guestName`: the name on the guest's account (or `null` if the account no longer exists). The email, phone and every other account field stay private; the list already has the dates, rooms, adults, children's ages, status, reference and total.
+  - The page lists every reservation of the moderator's ONE hotel (taken from their account by `requireModerator`, never from the URL), by check-in date, including holds awaiting payment and expired ones, each with its status.
+- **Owner:** Member 6 (Mohamed Reyad Mohamed)
+- **Status:** implemented (Milestone 2)
+
+### A-425: What the airline moderator's bookings page shows
+- **Sources:** FLT-29, GEN-05, A-415, A-416, `backend/src/flight-bookings/dto/flight-moderator-booking.dto.ts`, `backend/src/flight-bookings/flight-bookings.service.ts` (`listForFlight`, `exportPassengers`)
+- **Ambiguity:** FLT-29 names the booking fields, the seats remaining and the CSV, but not the order of the list, whether the CSV follows the page on screen, or how the flight is identified on the page.
+- **Interpretation:**
+  - The table shows exactly the fields FLT-29 names: reference, passenger names (with adult, child or infant), cabin, seats and status. The backend sends no price, booking time or booking id for this view, and FLT-29 asks for none.
+  - "Seats remaining per cabin" is shown for every flight, also one without bookings. "Seats" in a row counts adults and children only, because infants have no seat.
+  - The list is sorted newest first (the backend default), by reference or by status. An unknown `?sort=` falls back to newest first. Page links keep the sort; a new sort starts at page 1.
+  - The CSV is always the whole flight, one row per passenger, whatever page or sort is on screen. The page says so.
+  - The title (flight number, route, local departure time, flight status) comes from the public `GET /api/flights/:id`. If that request fails, the page keeps a plain title and still shows the bookings.
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `app/airline/flights/[id]/bookings/`, `components/flight-bookings/moderator-bookings-utils.ts`); unit-tested
+
+### A-426: A moderator opening another airline's flight
+- **Sources:** FLT-29, ACC-13, GEN-13, GEN-16, A-65, `backend/src/accounts/access.ts` (`assertModeratorAssignment`)
+- **Ambiguity:** the flight id is in the URL, so an airline moderator can open the bookings page of a flight that is not their airline's. The requirements say the request is rejected, not what the page shows.
+- **Interpretation:** the page requires an airline moderator (`requireModerator('AIRLINE')`: guests go to login, other roles to `/forbidden`), and the backend compares the flight's airline with the account's one assigned airline. On its 403 `PROVIDER_NOT_ASSIGNED` the page shows the backend's message, with no data and no "Try again". It does not redirect to `/forbidden`, whose text is about another type of account. An unknown flight (404) and a malformed id both show "Flight not found".
+- **Owner:** Member 4 (Mohamed Nasr)
+- **Status:** implemented (Milestone 2 frontend, `app/airline/flights/[id]/bookings/page.tsx`); unit-tested
+
+### A-508: Reading my review of a reservation, and the author's id on reviews
+- **Sources:** HTL-23, GEN-09, docs/team-work-plan-m2.pdf (Member 5's ReviewForm on Member 6's completed reservations, "plus edit and delete"; Member 8's report button on reviews)
+- **Ambiguity:** HTL-23 lets the traveller edit and delete their review, but the API had no way to read the review of a reservation, so a reservation page could not show it (or its id, needed to edit or delete it) after a reload. Member 8's report button hides itself on the user's own content when it gets the owner's id, but reviews didn't carry one.
+- **Interpretation:**
+  - `GET /api/hotel-bookings/:id/review` (role USER) returns `{ review }`: the traveller's review of that reservation, or `null` before they write one (also for a reservation that isn't Completed yet). Another user's reservation is 404 `BOOKING_NOT_FOUND`, like the other review endpoints (ACC-11).
+  - Every review view (`POST`, `PATCH`, the hotel's list and the hotel page) includes `userId`, the author's id, so `<ReportButton ownerId>` is hidden on the user's own review. The backend still refuses a report of your own review.
+  - The frontend `<BookingReview bookingId status>` shows the form or the review (with Edit and Delete) on a Completed reservation, a note on a Confirmed one, and nothing otherwise.
+- **Owner:** Member 5 (Eyad Alsayed); Member 6 places `<BookingReview>` on `/bookings/hotels/[id]`
+- **Status:** implemented; e2e `backend/test/e2e/hotels-reviews.e2e-spec.ts`, unit `frontend/tests/unit/hotels-review.test.ts`
+
+### A-315: Times in the flight forms are the airport's local time
+- **Sources:** FLT-03, FLT-05, GEN-06, A-300
+- **Ambiguity:** FLT-03 says the times are entered in each airport's local time, but a browser form could read them in the moderator's own zone.
+- **Interpretation:** the forms use `datetime-local` inputs, labelled with the airport they belong to, and send the text (`YYYY-MM-DDTHH:mm`) unchanged. The browser never converts it; the backend converts it to UTC with the airport's IANA zone. The edit page fills the form from the `local` strings of `GET /api/flights/:id`.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-316: Editing a flight or a cabin sends only what changed
+- **Sources:** FLT-05, A-300, `backend/src/flights/flights.service.ts` (`NOTHING_TO_UPDATE`, `AIRPORTS_LOCKED`)
+- **Ambiguity:** FLT-05 lets the moderator edit times, prices and seats, and locks airports once the flight has a booking. It does not say what the page sends.
+- **Interpretation:** the page compares the form with the saved values and sends only the differing fields. If nothing differs it shows "Nothing changed" and sends no request. Unchanged airports are therefore never sent, so they cannot trigger the lock.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-317: What the moderator's and the administrator's lists show
+- **Sources:** FLT-30, FLT-01, GEN-04, GEN-05
+- **Ambiguity:** the requirements do not say how the lists are filtered, or what an unknown filter or another airline's flight shows.
+- **Interpretation:**
+  - `/airline/flights` shows every status, with a status tab (All, Scheduled, Cancelled, Departed) and a flight-number search of up to 8 characters, both in the URL. An unknown status in the URL means "all".
+  - `/admin/airlines` has an All, Active and Inactive tab (`isActive`) and a search by name or code, both in the URL.
+  - A moderator who opens another airline's flight, or a malformed id, sees "Flight not found". The backend refuses the change anyway.
+  - An empty list says why: no flights at all, no match for the filter, or a page past the last one.
+- **Owner:** Member 3 (Mohamed Sayed)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-509: How the hotel dashboard finds a room's blocks, and the status view's default dates
+- **Sources:** HTL-06, HTL-08, docs/team-work-plan-m2.pdf (Member 5 `/hotel/rooms/[id]`: "availability ranges and blocked dates"; `/hotel/availability`: "Available/Booked/Blocked")
+- **Ambiguity:** The room page must show a room's blocked dates so the moderator can lift them, but the API has no endpoint that lists a room's blocks; the status view (`GET /api/hotels/:id/availability`) shows at most 62 nights at a time, and the plan doesn't say which dates it opens on.
+- **Interpretation:**
+  - The room page and `/hotel/availability` read the status view for a window kept in the URL (`?from=&to=`), by default 14 nights from today in the hotel's city. Earlier and Later move the window by its length; the form refuses more than 62 nights.
+  - The room page lists the blocks in that window, grouping consecutive BLOCKED_RANGE nights with the same `blockId`. Lifting a block (UNBLOCK) lifts the whole block, including nights outside the window, and the dialog says so.
+  - No backend change was needed: `GET /api/hotels/:id` already returns inactive rooms and their date ranges to the hotel's moderator.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** implemented; unit-tested in `frontend/tests/unit/hotels-manage.test.ts`
+
+### A-510: What the admin hotels page does, and how the hotel browser tests choose their data
+- **Sources:** HTL-01, ACC-13, ACC-15, docs/team-work-plan-m2.pdf (Member 5 `/admin/hotels`: "Hotel list and create form"), docs/frontend/conventions.md section 16 (browser tests)
+- **Ambiguity:** The plan doesn't say whether `/admin/hotels` also assigns moderators or which filters it offers. The browser tests share one seeded database with every other member's tests, and some of those take the first hotel of `GET /api/hotels`.
+- **Interpretation:**
+  - `/admin/hotels` lists every hotel (deactivated ones too, ACC-15) with the filters the backend already offers (status, part of the name, country, city, sort), creates a hotel with the same fields and checks as the moderator's profile form, and deactivates or reactivates a hotel through Member 2's provider action. Assigning a moderator stays on Member 2's New moderator page (ACC-13); the page points there after creating a hotel.
+  - The New hotel form starts with no star class chosen, so the admin picks one on purpose.
+  - Each browser test creates its own hotel (and moderator) and never changes seeded data. The test hotels' names start with "Z" and they are in Riyadh or Tokyo, which have no seeded hotel, so they never come first in the name-sorted hotel list or appear in other tests' city searches.
+- **Owner:** Member 5 (Eyad Alsayed)
+- **Status:** implemented; unit-tested in `frontend/tests/unit/hotels-admin.test.ts`, browser-tested in `frontend/e2e/hotels-dashboard.spec.ts`
+
+### A-807: Where the author sees a draft or hidden post (Milestone 2 frontend)
+- **Sources:** BLG-02, BLG-03, BLG-04, GEN-10, Milestone 2 work plan (Member 8: `/blog/[id]` is ISR; "hidden content disappears from public pages; the author still sees it")
+- **Ambiguity:** `/blog/[id]` must be ISR, so it is cached and read without cookies: it can't show a draft or a hidden post to its author without leaking that private view into the cache. The work plan doesn't say where the author sees it instead.
+- **Interpretation:** the public post page shows only published, visible posts; drafts and hidden posts are 404 there for everyone, with a link to "My posts". The author sees them on `/blog/mine` (badges "Draft" and "Hidden by an admin") and on `/blog/[id]/edit` (SSR, read with the author's cookies), which shows a "Hidden by an admin" notice and a full preview. Comments are reloaded in the browser with the viewer's cookies, so a commenter still sees their own hidden comment, marked as hidden.
+- **Owner:** Member 8 (Mekabaty)
+- **Status:** implemented (Milestone 2 frontend, `app/blog/[id]/`, `app/blog/mine/`, `components/blog/post-interactions.tsx`)
+
+### A-808: Keeping cached blog pages current after changes (Milestone 2 frontend)
+- **Sources:** GEN-10, BLG-04, BLG-12, Milestone 2 work plan (ISR: "edits appear within a minute")
+- **Ambiguity:** ISR pages can stay stale for up to 60 seconds, but hidden content should disappear from public pages, and the author expects their edit to show.
+- **Interpretation:** after the backend accepts a change, the browser calls the server function `revalidateBlogPages` (`components/blog/revalidate.ts`), which drops the cached copy of the affected pages with `revalidatePath`: the post and its author page after the author creates, edits, publishes, unpublishes, deletes or changes the photos of a post; the post, every author page, or the itinerary's `/explore/[id]` page after an admin hides, unhides or deletes it. It only clears caches (never data), runs only for a signed-in account, accepts only well-formed ids, and the "every author page" and itinerary options are for admins only. Likes and comments don't clear the cache; their counts refresh within 60 seconds and the post page reloads them in the browser.
+- **Owner:** Member 8 (Mekabaty)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-809: The admin report screen and the shared report button (Milestone 2 frontend)
+- **Sources:** GEN-09, GEN-10, GEN-03, A-806, Milestone 2 work plan (ReportButton shared with Members 5 and 7)
+- **Ambiguity:** GEN-10 lists dismiss, hide and delete, the work plan adds "unhide", but `GET /api/admin/reports` doesn't return whether content is hidden now.
+- **Interpretation:**
+  - `/admin/reports` has four tabs by report status (Open, Hidden = `CONTENT_HIDDEN`, Dismissed, Deleted) and a content type filter, all in the URL. Open reports offer Dismiss, Hide and Delete (`PATCH /api/admin/reports/:id`, with an optional note for the audit log). Reports closed as Hidden offer Unhide and Delete; Dismissed ones offer Hide and Delete (the direct `/api/admin/content/:type/:id` endpoints). The report's status says what was done at the time; if the content was changed since, the backend answers `changed: false` and the page says "already hidden/visible". Every action asks for confirmation.
+  - Posts link to `/blog/[id]` and itineraries to `/explore/[id]`; comments and reviews have no page of their own, so their preview is shown.
+  - `ReportButton` (`components/moderation/report-button.tsx`) takes `targetType`, `targetId` and the optional `ownerId`. Guests are sent to log in; it is hidden for staff roles and on the user's own content (the backend refuses both anyway). A repeat report shows the backend's `ALREADY_REPORTED` message and the button then reads "Reported".
+- **Owner:** Member 8 (Mekabaty)
+- **Status:** implemented (Milestone 2 frontend)
+
+### A-700: Public itinerary detail checks visibility on every request
+- **Sources:** ITN-20, ITN-21, Milestone 2 work plan (Member 7), PR #102 review
+- **Ambiguity:** The work plan assigns ISR to `/explore/[id]`, but ITN-20 says going private removes an itinerary immediately. A cached page can outlive a visibility change made outside the editor.
+- **Interpretation:** `/explore/[id]` uses uncached SSR so every request checks current backend visibility, including after a change made through Swagger or a deletion. The separate author listing still uses ISR; its refresh is best-effort after a successful editor write and does not determine whether the write succeeded.
+- **Owner:** Member 7 (Eyad Nada)
+- **Status:** superseded by A-701 (2026-12-11): `/explore/[id]` is ISR again, with on-demand refresh. Kept as a record.
+
+### A-67: The platform currency is EGP (replaces A-06)
+- **Sources:** PAY-04, ITN-18; the course's final evaluation pack (`docs/evaluation/SP1_Final_Evaluation_Student_Pack.xlsx`: "Platform currency: EGP" in the Preparation Guide, row CFG of the Seed List)
+- **Ambiguity:** PAY-04 requires a single currency without naming it, and A-06 chose USD. The evaluation pack, published after Milestone 2, says the platform currency is EGP and prices every Seed List row in EGP (for example a 1,000 fare and a 900 room).
+- **Interpretation:**
+  - Every flight and hotel price, Stripe PaymentIntent, refund and refund notification uses **EGP**. Stripe receives `currency=egp`, and amounts go to Stripe in piastres (2 decimals, `toMinorUnits()`, A-42).
+  - The value lives in one place on each side: `PLATFORM_CURRENCY` in `backend/src/common/constants.ts` and in `frontend/lib/config/currency.ts`. Nothing else hard-codes it. It is a constant, not an environment variable or a value the frontend fetches from the backend, so pages keep their rendering strategies and the frontend build doesn't need the backend.
+  - The payment webhook checks the event's currency against the stored payment's currency.
+  - A new account's preferred currency defaults to EGP. Itinerary budgets still accept any supported currency, and their forms start with EGP.
+  - Exchange rates keep USD as their internal base (A-28). That is a calculation detail of the cache, not the platform currency.
+  - Bookings already stored in USD in a development database keep their currency, but they can no longer be paid, because payment requires the platform currency. The evaluation uses its own database.
+- **Owner:** Member 1 (Team Leader); files of Members 3, 4, 5, 6 and 7 changed by the Team Leader
+- **Status:** confirmed (Team Leader, 2026-12-11)
+
+### A-68: Confirming a payment from the PaymentIntent read back from Stripe
+- **Sources:** PAY-01, HTL-17, FLT-23; the final evaluation pack (Seed List rows STR, FB1, FB3 to FB5, HB2, HB4, HB5: "Payments must be real Stripe test transactions")
+- **Ambiguity:** PAY-01 says a booking is confirmed only after the webhook verifies success. The evaluation seed must create Confirmed bookings paid with real Stripe test payments, but it runs without a public URL or `stripe listen`, so no webhook may reach it.
+- **Interpretation:**
+  - The webhook's success handling is one shared method. A second caller, `PaymentsService.syncPaymentFromStripe(paymentId)`, reads the PaymentIntent back from Stripe with the secret key and passes it to that method only if Stripe says `succeeded`. Stripe's own data is still the only proof of payment, exactly as with a signed webhook.
+  - Both callers check the amount (minor units), the currency and the booking type and id in the metadata against the stored payment, mark the payment paid once, and confirm the booking in one transaction, or refund in full when the hold had already expired.
+  - It is idempotent in both orders: if the payment is already paid, the sync does nothing (and doesn't call Stripe); a webhook arriving after a sync finds the booking confirmed and changes nothing.
+  - It is a service method, not an endpoint, so no client can trigger it. The live payment flow is unchanged: the checkout still waits for the signed webhook.
+- **Owner:** Member 1 (Team Leader), in Member 6's payments module
+- **Status:** confirmed (Team Leader, 2026-12-11)
+
+### A-69: Refreshing cached public pages after an account is deactivated
+- **Sources:** ACC-12, ITN-20, BLG-02, GEN-10; A-701, A-808
+- **Ambiguity:** ACC-12 says a deactivated user's posts and public itineraries are hidden. Their pages (`/blog/[id]`, `/explore/[id]`, `/authors/[id]`) are ISR, so a cached copy could stay up to 60 seconds. The existing refresh functions require a signed-in account, but deactivation revokes every session first.
+- **Interpretation:**
+  - Just before deactivating, the account page reads the ids of the traveller's public itineraries and published posts. After the backend accepts the deactivation, it calls the server function `revalidatePagesThatAreGone` (`frontend/lib/cache/revalidate-gone.ts`) with those ids and the author's id.
+  - That function needs no session but can't be misused: it clears a page only if the backend's public endpoint now answers 404 for it (an uncached request), so a page that is still public is never refreshed. It accepts only well-formed ids, at most 100 per call, and never changes data.
+  - `proxy.ts` no longer redirects a server function call (a POST with a `Next-Action` header) to `/login` when the login cookies are missing. Redirecting such a call is useless, and each server function checks the user itself. Without this, the call from the account page was redirected because the account page is private. Only a POST carrying the header skips the redirect (`isServerFunctionCall` in `lib/auth/proxy-logic.ts`); any other request to a private page, including a GET with that header, is still sent to `/login` (unit and Playwright tests). The three server functions in the frontend were checked on 2026-12-11, and none relies on the proxy: `revalidateBlogPages` and `revalidateItineraryPages` ask the backend who is signed in (`getCurrentUser`, `GET /api/auth/me`) and refuse guests, and `revalidatePagesThatAreGone` acts only on pages the backend answers 404 for. None of them changes data.
+  - It is best effort: if reading the ids fails, deactivation still goes ahead and the pages disappear at their next 60-second refresh.
+- **Owner:** Member 1 (Team Leader); one call added to Member 2's account page
+- **Status:** implemented (2026-12-11)
+
+### A-701: `/explore/[id]` is ISR with on-demand refresh (replaces A-700)
+- **Sources:** ITN-20, ITN-21, GEN-10, ACC-12; Milestone 2 work plan (Member 7: ISR); the final evaluation pack (Seed List REN1: "public itinerary (static/ISR)")
+- **Ambiguity:** A-700 made the public itinerary page uncached SSR so that a private, hidden or deleted itinerary disappears at once. The work plan and the evaluation pack expect ISR.
+- **Interpretation:**
+  - `/explore/[id]` is ISR: `revalidate = 60`, no pages built ahead (`generateStaticParams` returns `[]`), read with `publicFetch` without cookies, the same pattern as `/blog/[id]` (A-808).
+  - Every change made in the frontend that must show at once drops the cached copy with `revalidatePath`. The owner making it private, editing or deleting it calls `revalidateItineraryPages`. An admin hiding, unhiding or deleting it from the report screen calls `revalidateBlogPages`. The owner deactivating their account calls `revalidatePagesThatAreGone` (A-69).
+  - A change made outside the frontend (for example straight through Swagger) can show the old page for up to 60 seconds. If a refresh fails, the editor now says the public pages update within a minute.
+- **Owner:** Member 7 (Eyad Nada); the change was made by the Team Leader (Member 1) for the final evaluation
+- **Status:** implemented (2026-12-11)
+
+### A-70: How the evaluation seed fills the Seed List
+- **Sources:** the final evaluation pack (`docs/evaluation/SP1_Final_Evaluation_Student_Pack.xlsx`, Seed List); ACC-18, GEN-12, FLT-03, HTL-11, HTL-23, PAY-01, PAY-03
+- **Ambiguity:** the Seed List asks for data the normal flows can't create (bookings in the past, an expired hold, a departed flight), and leaves some owners and details open.
+- **Interpretation:**
+  - Every row goes through the real services where they allow it: registration, moderator creation, airlines, flights, hotels, rooms, holds, policy acceptance, payments, cancellations, reviews, itineraries, posts, reports and suspension. Every Seed List date is relative to D in Cairo local time.
+  - Paid bookings are paid with the Stripe test method `pm_card_visa` and confirmed through the webhook's success path (A-68). Cancelled history (FB2, HB6) goes through the cancel services, with real Stripe refunds. Expired holds (FB7, HB3) are paid with `pm_card_chargeDeclined`; their hold is aged past 10 minutes, then the real expiry jobs release the inventory and cancel the PaymentIntent.
+  - History rows the services refuse (F6 and FB6, HB1, the eleven RV1 stays) are booked and paid on a future date, then their dates are moved at least 7 days before the earlier of today and D by direct writes, and they are marked Departed or Completed. The RV1 reviews are then written through `ReviewsService`, with their dates spread out.
+  - U1 to U7 own exactly what their rows say. Extra travellers T01 to T12 cover the rest: T01-T10 (with U5) write the RV1 reviews, T01-T11 write P4-P14, and T12 owns HOLD-F5 and HB3. Reporters are T05-T08, and C3 is T12's comment on P3.
+  - Choices the pack leaves open:
+    - F7 is AL1's CAI -> JFK (Cairo and New York zones), because AL2's row lists only F8, F10 and F11. FB2 is on F7.
+    - EMPTY is CAI -> HND on D+5.
+    - F10 and F11 use DXB.
+    - F3 has a single Economy seat; FB7's expired hold on it released that seat.
+    - F4's departure is moved by its moderator after FB1 and FB3 exist, so U1 has a real schedule-change notification (NOT1).
+  - Moderators are created through the admin service (audit entries, LOG1), then their forced password change is cleared, so the evaluator logs in with the known password. The forced change itself is shown live with NEW-MOD.
+  - Images are synthetic, generated in code (`backend/src/eval/images.ts`) and stored through the upload service (GEN-08).
+- **Owner:** Member 1 (Team Leader)
+- **Status:** confirmed (Team Leader, 2026-12-11)
+
+### A-71: The evaluation database and its scripts
+- **Sources:** the final evaluation pack (Preparation Guide: seeding, reset and re-apply); CLAUDE.md (only the Team Leader seeds; never drop or delete collections on the shared database)
+- **Ambiguity:** the pack asks for a reset script, and CLAUDE.md forbids deleting data on the shared cluster.
+- **Interpretation:**
+  - The evaluation uses a separate database on the same cluster, named by `EVAL_MONGODB_DB_NAME`. The scripts refuse to run unless the name ends in `_eval`, `--confirm` matches it, it differs from `MONGODB_DB_NAME`, the Stripe key starts with `sk_test_`, and the live connection is that database.
+  - Reset (Team Leader only) is the single exception to "never delete": it empties every collection of that database except the reference data and the FX cache (`deleteMany`, so indexes stay), deletes its stored images in `EVAL_UPLOAD_DIR`, and seeds again. The development database is never touched.
+  - The seed refuses a database that already has data. It stops before writing anything if the official reference data lacks the second Egyptian city and airport (`SECOND_CITY` in `backend/src/eval/seed-list.ts`, now Luxor / LXR); these are never invented.
+  - The evaluator kit (`eval-kit/`) and the evaluation upload folder are git-ignored. The demo password comes from `EVAL_PASSWORD` and is never hard-coded or printed.
+- **Owner:** Member 1 (Team Leader)
+- **Status:** confirmed (Team Leader, 2026-12-11)
+
+### A-72: Another official city in place of Luxor while the datasets lack it
+- **Sources:** the final evaluation pack (Seed List rows F1, F2, H4, I1, I2, I4; "No invented cities/airports"); A-70, A-71
+- **Ambiguity:** the Seed List needs a second Egyptian city (Luxor), but the official datasets don't have it, and the course may not update them before the evaluation.
+- **Interpretation:**
+  - `--second-city=<official city id>` (seed, reset and check; default `luxor`) replaces Luxor at run time with an official city and its official airport. Nothing is invented. Without the option nothing changes, and the seed still refuses to run without the official Luxor rows.
+  - Every amount stays as in the pack: F1/F2 cabins and prices, I4's 4,500 EGP, FB3's 500 refund and HB4's 450 refund (FB3 and HB4 don't use the second city).
+  - F3, F4 and F5 never move: a city whose airport they use (RUH, LHR, CDG) is refused. Rows that would share the new route or airport move to another official airport: F6 (history), F7, F10/F11 and EMPTY. With Frankfurt, only F6 moves (CAI -> FRA becomes CAI -> DXB; it is a past, departed flight that search never shows).
+  - The official data has no other Egyptian city, so the substitute is in another country. I1, I2 and I4 then list its country next to Egypt, because the itinerary pages name each city by its country. The intercity transport mode becomes "Flight" instead of "Train"; amounts stay. H4 gets a neutral name in that city, and I1's activities there use the city's official attraction.
+  - **Recommended: `frankfurt`** (FRA, Germany, Europe/Berlin):
+    - its airport carries no future flight of the Seed List;
+    - it is one hour from Cairo in December, so every D+n date and local time stays easy to follow;
+    - it has an official attraction for I1.
+
+    The others were rejected:
+    - Riyadh, London and Paris are on F3, F4 and F5's routes;
+    - Dubai carries F8 to F11 and the ITN-S02 searches;
+    - New York and Tokyo are 7 hours or more from Cairo, and New York would move F7, Tokyo would move EMPTY.
+  - The substitution is stored with the seed. It is printed at the top of the kit, in the seed's output, and as the first row of the check. A check run with a different `--second-city` reports a mismatch.
+- **Owner:** Member 1 (Team Leader)
+- **Status:** confirmed (Team Leader, 2026-12-11)

@@ -15,7 +15,7 @@ export class CreateCabinDto {
   @Min(1)
   seatsTotal: number;
 
-  @ApiProperty({ example: 250, description: 'USD fare per adult or child, > 0.' })
+  @ApiProperty({ example: 250, description: 'EGP fare per adult or child, > 0.' })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)

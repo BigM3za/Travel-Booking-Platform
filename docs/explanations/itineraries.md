@@ -61,7 +61,26 @@ The Itineraries module allows registered travelers to plan trips day by day, org
 
 ---
 
-## 3. Likely TA Questions & Answers
+## 3. Milestone 2 frontend (Member 7 scope)
+
+The private traveller UI covers `/itineraries` (the paginated list), `/itineraries/new` (private-by-default creation), `/itineraries/[id]` (read-only private overview), and `/itineraries/[id]/edit` (the editor). Private reads use `serverFetch`; browser writes use `apiClient`. No access token is read by client code. Destructive actions ask for confirmation, forms show backend validation errors, and the budget summary displays the selected currency, rate date and stale-rate notice when the backend reports cached rates. City IDs shown in lists, day headings, city-group summaries and transport-day selectors are resolved by paging the public city reference endpoint until the itinerary's city IDs are found; the fetched reference pages are cached for one hour.
+
+The editor can create and update itinerary details, add/edit/reorder/delete days, create/edit/delete activities and daily budgets, upload/remove activity images, and create/edit/delete intercity transport. Clearing an activity's optional time sends explicit `null` in the PATCH body; omitting the field would preserve the old value. Itinerary, day and activity dates and city groups are taken from API responses rather than stored in browser state. Hotel search embeds Member 5's `HotelSearchForm` and `HotelResults` against the owner-only `GET /api/itineraries/:id/hotels` route for the selected city group.
+
+Flight search uses Member 3's `FlightSearchForm` in filters mode and `FlightResults`. A small route form supplies the origin, trip type and dates; outbound defaults to the itinerary start date and round-trip return to the last day. The owner-only itinerary endpoint searches all eligible airports in the first day's city (ITN-26) and returns a result group per airport. When the traveller selects an outbound flight, the server verifies that flight and shows return flights for its arrival airport. Booking proceeds through the shared flight flow.
+
+Public itinerary discovery is implemented at `/explore` (SSR, URL-backed keyword/country/city/duration filters and pagination). `/explore/[id]` is ISR (60 s, the work plan's strategy; changed from uncached SSR by the Team Leader, A-701). Every change that must show at once drops the cached copy with `revalidatePath`: the owner making it private, editing or deleting it in the editor, an admin hiding, unhiding or deleting it, and the owner deactivating their account (A-69). It renders author credit, backend-derived days, activities, images, daily budgets and transport costs, and embeds Member 8's report button. Travellers can clone the source into an independent private itinerary and are taken to their copy. The authenticated owner server action also invalidates the author's ISR page after a public edit or deletion. If that refresh fails after the backend has accepted the write, the editor warns about the listing without calling the save or delete a failure.
+
+### Frontend design decisions
+
+- **Server-render private data.** The list, overview and edit page load with the session cookies forwarded by `serverFetch`; private itinerary data is not cached or exposed to guests.
+- **Use API responses as the source of truth.** After a write, the editor replaces itinerary state with the backend's response. The backend alone derives sequential day numbers, dates and city groups.
+- **Keep search state in the URL.** The chosen hotel city group and search filters survive reloads and browser navigation. Hotel dates follow that group's first and last itinerary day. The editor refreshes the server-rendered search panels when trip dates or the order of cities changes, so adding the first day enables flight search without a reload.
+- **Keep backend constraints visible.** The editor surfaces form errors, confirms deletions, limits currency choices through the shared picker, and presents the budget rate date and stale-rate flag from the backend.
+
+---
+
+## 4. Likely TA Questions & Answers
 
 ### Q1: "How do you prevent day numbers and dates from getting out of sync when a user deletes or reorders a day?"
 **Answer:** We never store day numbers or calendar dates in the database (Assumption A-44). The itinerary stores an ordered array of days and a `startDate`. Day $N$ is always index $N-1$, and its date is dynamically calculated as `startDate + (N - 1) days`. When a day is reordered via `PATCH /days/reorder` or deleted via `DELETE /days/:dayId`, the array elements are shifted, and the read-side mapper (`toItineraryView`) instantly derives the correct numbering, dates, and city groups without any risk of desynchronization.
@@ -69,8 +88,8 @@ The Itineraries module allows registered travelers to plan trips day by day, org
 ### Q2: "What happens to transport costs and activities when an itinerary day is deleted?"
 **Answer:** Activities and daily budget entries are embedded directly in the `ItineraryDay` subdocument, so deleting the day removes them automatically. Transport costs reference the day via `dayId`. When `removeDay()` is called, we filter out any transport costs where `cost.dayId === dayId` (Assumption A-47). In addition, uploaded image files are cleaned up only if no other cloned itinerary references them (reference counting via `countDocuments`), ensuring clones never end up with broken image URLs.
 
-### Q3: "How do you enforce access control so Bob cannot modify or view Alice's private itinerary?"
-**Answer:** Every private endpoint calls `findOwned(itineraryId, user)` which executes:
+### Q3: "How do you enforce access control so only travellers can use itinerary routes, and Bob cannot modify or view Alice's private itinerary?"
+**Answer:** The private itinerary, activity, budget and transport-cost routes declare `@Roles(Role.USER)`. The global authentication guard returns 401 for guests, and the role guard returns 403 for admins and moderators before DTO validation. Each handler passes the authenticated user to the service, where `findOwned(itineraryId, user)` executes:
 `this.itineraryModel.findOne({ _id: itineraryId, ownerId: user.id })`.
 If the itinerary does not exist or belongs to another user, we return HTTP 404 `ITINERARY_NOT_FOUND` (in accordance with ACC-11, preventing information disclosure about whether another user's resource exists).
 
@@ -91,3 +110,6 @@ If the itinerary does not exist or belongs to another user, we return HTTP 404 `
 
 ### Q9: "Why is `ownerId` declared with `SchemaTypes.ObjectId`?"
 **Answer:** `type: Types.ObjectId` compiles to `Mixed` in our Mongoose version, so the API used to store the owner id as a string. Our own queries matched, but Member 5's ITN-25 and Member 3's ITN-26 query by ObjectId and returned 404 to the owner. `SchemaTypes.ObjectId` makes Mongoose cast both writes and queries (A-61, regression test `itinerary-api-ids.e2e-spec.ts`).
+
+### Q10: "How can `/explore/[id]` be ISR if a private itinerary must disappear immediately?"
+**Answer:** The page is cached for up to 60 seconds, but every change that must show at once drops the cached copy: the editor calls `revalidateItineraryPages` after the owner makes the trip private, edits or deletes it; the admin's report screen calls `revalidateBlogPages` after hiding, unhiding or deleting it; and the account page calls `revalidatePagesThatAreGone` after the owner deactivates their account. The next request renders again, the backend answers 404, and the visitor sees "Page not found". Only a change made outside the frontend (for example straight through Swagger) can show the old page for up to 60 seconds. Until 2026-12-11 the page was uncached SSR (A-700); the Team Leader switched it to the work plan's ISR for the final evaluation (A-701). `public-pages-cache.spec.ts` checks the cache and each refresh.

@@ -31,6 +31,7 @@ For a flight, room or booking URL, load the resource first and call `assertModer
 - Internal `@SkipAuth()` is for auth endpoints only. Do not use it for application routes.
 - User status and session validity are checked per request. `SUSPENDED` and `DEACTIVATED` yield distinct 403 codes. Missing/invalid/expired credentials yield 401.
 - Temporary-password users can only call auth/me, auth/change-password and auth/logout.
+- Login and refresh issue both httpOnly cookies with `Path=/` so same-origin Next.js page requests and API requests carry the session. Refresh and sign-in with an existing cookie expire the old `/api` copies. Logout, password change and self-deactivation clear both paths.
 - Cookie names stay `access_token` / `refresh_token`; Swagger scheme stays `cookie`.
 - Every deployment needs distinct `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` values of at least 32 bytes. The team leader supplies them privately. No `.env` was read or changed by this work.
 - In tests only, `createTestApp({ fakeAuth: true })` overrides JwtAuthGuard. New authentication tests must use the default real guard. There is no production test-header bypass.

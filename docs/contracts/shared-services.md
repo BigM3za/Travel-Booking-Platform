@@ -144,7 +144,7 @@ this.exchangeRates.assertSupportedCurrency(dto.currency); // 400 UNSUPPORTED_CUR
   - 422 `EXCHANGE_RATE_MISSING`: the provider gave no rate for the pair
   - 503 `EXCHANGE_RATES_UNAVAILABLE`: the API is down and nothing is cached yet
 - If every amount is already in the target currency, nothing is fetched and `rateDate` is `null`.
-- **Booking prices are never converted:** they stay in USD (PAY-04).
+- **Booking prices are never converted:** they stay in the platform currency, EGP (PAY-04, A-67). USD is only the internal base of the cached rates.
 - **Tests never call the real API.** Build the service with a fake client:
   ```ts
   new ExchangeRatesService(model, fakeClient)

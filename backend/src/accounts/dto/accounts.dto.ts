@@ -43,10 +43,16 @@ export class ProfileFieldsDto {
   @Length(1, 100)
   name: string;
 
-  @ApiProperty({ example: '+201001234567' })
+  @ApiProperty({
+    type: String,
+    example: '+201001234567',
+    nullable: true,
+    description: 'Send null to clear the saved phone number.',
+  })
+  @IsOptional()
   @IsString()
   @Matches(/^\+[1-9]\d{6,14}$/)
-  phone: string;
+  phone: string | null;
 
   @ApiProperty({ example: 'EGP', enum: SUPPORTED_CURRENCIES })
   @IsIn(SUPPORTED_CURRENCIES)
@@ -174,7 +180,7 @@ export class AccountDto {
   @ApiProperty({ enum: Role, example: Role.USER }) role: Role;
   @ApiProperty({ enum: AccountStatus, example: AccountStatus.ACTIVE }) status: AccountStatus;
   @ApiPropertyOptional({ example: '+201001234567' }) phone?: string;
-  @ApiProperty({ example: 'USD' }) preferredCurrency: string;
+  @ApiProperty({ example: 'EGP' }) preferredCurrency: string;
   @ApiProperty({ example: false }) mustChangePassword: boolean;
   @ApiPropertyOptional({ type: AssignmentDto }) moderatorAssignment?: AssignmentDto;
   @ApiProperty({ example: '2026-11-07T10:00:00.000Z' }) createdAt: Date;
@@ -192,7 +198,7 @@ export class BookingSummaryDto {
   @ApiProperty({ example: '2026-12-01T10:00:00.000Z' }) startAt: Date;
   @ApiProperty({ example: '2026-12-01T14:00:00.000Z' }) endAt: Date;
   @ApiProperty({ example: 100 }) amount: number;
-  @ApiProperty({ example: 'USD' }) currency: string;
+  @ApiProperty({ example: 'EGP' }) currency: string;
   @ApiProperty({ enum: BookingStatus, example: BookingStatus.CONFIRMED }) status: BookingStatus;
   @ApiProperty({ example: '2026-11-07T10:00:00.000Z' }) createdAt: Date;
 }

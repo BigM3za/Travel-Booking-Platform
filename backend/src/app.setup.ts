@@ -6,6 +6,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { mkdirSync } from 'node:fs';
+import type { Server } from 'node:http';
 import helmet from 'helmet';
 import { ACCESS_TOKEN_COOKIE } from './common/constants';
 import { validationExceptionFactory } from './common/errors';
@@ -17,9 +18,21 @@ export const API_PREFIX = 'api';
 export const SWAGGER_PATH = 'api/docs';
 /** Name of the Swagger security scheme; use @ApiCookieAuth(COOKIE_AUTH) on protected controllers. */
 export const COOKIE_AUTH = 'cookie';
+/**
+ * How long the server keeps an idle keep-alive socket open. The Next.js proxy (the /api rewrites) and the
+ * server-side fetches reuse sockets for up to 5 s. Node's own server default is also 5 s, so the server could
+ * close a socket at the moment a client reuses it, and the client got ECONNRESET ("Failed to proxy ...").
+ * The server must always keep idle sockets open longer than its clients do.
+ */
+export const KEEP_ALIVE_TIMEOUT_MS = 65_000;
 
 export function configureApp(app: NestExpressApplication): void {
   const config = app.get<ConfigService<AppEnv, true>>(ConfigService);
+
+  const server = app.getHttpServer() as Server;
+  server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
+  // Node requires headersTimeout to be larger than keepAliveTimeout, or it can still cut a reused socket.
+  server.headersTimeout = KEEP_ALIVE_TIMEOUT_MS + 1_000;
 
   app.setGlobalPrefix(API_PREFIX);
 

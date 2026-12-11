@@ -110,3 +110,6 @@ If the itinerary does not exist or belongs to another user, we return HTTP 404 `
 
 ### Q9: "Why is `ownerId` declared with `SchemaTypes.ObjectId`?"
 **Answer:** `type: Types.ObjectId` compiles to `Mixed` in our Mongoose version, so the API used to store the owner id as a string. Our own queries matched, but Member 5's ITN-25 and Member 3's ITN-26 query by ObjectId and returned 404 to the owner. `SchemaTypes.ObjectId` makes Mongoose cast both writes and queries (A-61, regression test `itinerary-api-ids.e2e-spec.ts`).
+
+### Q10: "Why does `/explore/[id]` use SSR instead of the plan's ISR?"
+**Answer:** ITN-20 requires a trip to disappear from public view immediately when its owner makes it private. With a 60-second ISR cache, a guest could still get the old public page after a visibility change, particularly if the change was made through the API instead of the editor. Uncached SSR checks visibility with the backend on every request, so the next guest request gets a 404 if the itinerary is private, hidden, or deleted. The trade-off is a backend read on every request. A-700 records the decision, and `itineraries-explore.spec.ts` checks the public-to-private flow.

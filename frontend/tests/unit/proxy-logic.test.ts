@@ -1,6 +1,6 @@
 // ACC-10, ACC-19: what proxy.ts does with a request, judged only by which login cookies are present.
 import { expect, test } from '@playwright/test';
-import { decideProxyAction, hasFreshAccessCookie, parseSetCookie, replaceAuthCookies } from '../../lib/auth/proxy-logic';
+import { decideProxyAction, hasFreshAccessCookie, isServerFunctionCall, parseSetCookie, replaceAuthCookies } from '../../lib/auth/proxy-logic';
 
 const base = { hasAccessCookie: false, hasRefreshCookie: false, isPrefetch: false };
 
@@ -9,10 +9,19 @@ test('a guest on a private page is sent to login; on a public page nothing happe
   expect(decideProxyAction({ ...base, pathname: '/flights' })).toEqual({ kind: 'next' });
 });
 
-test('a server function call without login cookies is not redirected (A-69)', () => {
-  expect(decideProxyAction({ ...base, pathname: '/account', isServerAction: true })).toEqual({ kind: 'next' });
-  expect(decideProxyAction({ ...base, pathname: '/account', isServerAction: false })).toEqual({ kind: 'login' });
-  expect(decideProxyAction({ ...base, pathname: '/account', hasRefreshCookie: true, isServerAction: true })).toEqual({ kind: 'refresh' });
+test('only a POST carrying Next-Action skips the login redirect; a GET with that header is still redirected (A-69)', () => {
+  // A server function call: POST + Next-Action.
+  expect(decideProxyAction({ ...base, pathname: '/account', method: 'POST', hasNextActionHeader: true })).toEqual({ kind: 'next' });
+  // A GET to a protected page that carries the header is a page view: still sent to /login.
+  expect(decideProxyAction({ ...base, pathname: '/account', method: 'GET', hasNextActionHeader: true })).toEqual({ kind: 'login' });
+  expect(decideProxyAction({ ...base, pathname: '/admin/reports', method: 'HEAD', hasNextActionHeader: true })).toEqual({ kind: 'login' });
+  // A POST without the header, or with no method given, is still sent to /login.
+  expect(decideProxyAction({ ...base, pathname: '/account', method: 'POST', hasNextActionHeader: false })).toEqual({ kind: 'login' });
+  expect(decideProxyAction({ ...base, pathname: '/account', hasNextActionHeader: true })).toEqual({ kind: 'login' });
+  // With a refresh cookie, a server function call still refreshes first.
+  expect(decideProxyAction({ ...base, pathname: '/account', hasRefreshCookie: true, method: 'POST', hasNextActionHeader: true })).toEqual({ kind: 'refresh' });
+  expect(isServerFunctionCall({ method: 'post', hasNextActionHeader: true })).toBe(true);
+  expect(isServerFunctionCall({ method: 'GET', hasNextActionHeader: true })).toBe(false);
 });
 
 test('a valid access cookie always continues', () => {

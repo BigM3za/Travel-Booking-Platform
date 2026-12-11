@@ -146,3 +146,12 @@ test('deactivating an account removes its cached itineraries, posts and author p
   await guest.goto(`/authors/${userId}`);
   await expect(guest.getByRole('heading', { name: 'Author not found' })).toBeVisible();
 });
+
+test('the proxy redirects a GET to a private page to /login even when it carries a Next-Action header', async ({ playwright, baseURL }) => {
+  // A fresh request context: no login cookies.
+  const guest = await playwright.request.newContext({ baseURL });
+  const response = await guest.get('/account', { headers: { 'Next-Action': 'not-a-real-action' }, maxRedirects: 0 });
+  expect(response.status()).toBe(307);
+  expect(new URL(response.headers().location!, baseURL).pathname).toBe('/login');
+  await guest.dispose();
+});

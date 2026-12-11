@@ -1,9 +1,11 @@
 // Owner: Member 1. Command line of the final evaluation scripts (run from backend/, Team Leader only):
 //
-//   npm run seed:eval    -- --date=2026-12-14 --confirm=travel_booking_eval
-//   npm run check:eval   -- --confirm=travel_booking_eval [--stripe]
+//   npm run seed:eval    -- --date=2026-12-14 --confirm=travel_booking_eval [--second-city=frankfurt]
+//   npm run check:eval   -- --confirm=travel_booking_eval [--stripe] [--second-city=frankfurt]
 //   npm run reapply:eval -- --confirm=travel_booking_eval --item=all        (or HOLD-F5, U4, S1, FX1, FX-STALE)
-//   npm run reset:eval   -- --date=2026-12-14 --confirm=travel_booking_eval
+//   npm run reset:eval   -- --date=2026-12-14 --confirm=travel_booking_eval [--second-city=frankfurt]
+//
+// --second-city replaces Luxor with another OFFICIAL city while the official datasets lack Luxor (A-72).
 //
 // Every command works only on EVAL_MONGODB_DB_NAME (must end in "_eval", must match --confirm, must differ from
 // MONGODB_DB_NAME), never on the development database. It reads backend/.env, prints only the host and the
@@ -22,6 +24,7 @@ import { formatCheck, runEvalCheck } from './eval-check';
 import { writeEvalKit } from './eval-kit';
 import { REAPPLY_ALL, REAPPLY_ITEMS, ReapplyItem, readEvalMeta, reapply } from './eval-reapply';
 import { wipeEvalDatabase } from './eval-reset';
+import { describeSubstitution } from './eval-plan';
 import { evalServices, EvalSeedError, runEvalSeed } from './eval-seed';
 
 const BACKEND_ROOT = resolve(__dirname, '..', '..');
@@ -41,6 +44,7 @@ async function main(): Promise<number> {
   const settings = assertEvalSettings(process.env, args.confirm, { needsStripe: writes || command === 'reapply', needsPassword: writes });
   const d = writes ? assertEvalDate(args.date) : undefined;
   const items = command === 'reapply' ? reapplyItems(args.items) : [];
+  if (args.secondCity !== undefined && command === 'reapply') throw new EvalRefusedError('--second-city applies to seed, reset and check only.');
 
   // The Nest app below connects to the evaluation database and stores images in the evaluation upload folder.
   process.env.MONGODB_DB_NAME = settings.dbName;
@@ -55,7 +59,7 @@ async function main(): Promise<number> {
     // Belt and braces: the live connection must be the evaluation database before anything is read or written.
     const connected = evalServices(app).connection.db?.databaseName;
     if (connected !== settings.dbName) throw new EvalRefusedError(`Refusing to run: connected to "${connected}", not "${settings.dbName}".`);
-    if (command === 'check') return await printCheck(app, args.stripe);
+    if (command === 'check') return await printCheck(app, args.stripe, args.secondCity);
     if (command === 'reapply') return await runReapply(app, items, args.all);
 
     if (command === 'reset') {
@@ -64,7 +68,8 @@ async function main(): Promise<number> {
       const wiped = await wipeEvalDatabase(evalServices(app).connection, settings.dbName, resolveUploadDir(settings.uploadDir));
       console.log(`Reset: emptied ${wiped.collections} collections (${wiped.documents} documents) and ${wiped.files} uploaded images; reference data and FX cache kept.`);
     }
-    const result = await runEvalSeed(app, { d: d!, password: settings.password, log: (m) => console.log(`  ${m}`) });
+    const result = await runEvalSeed(app, { d: d!, password: settings.password, secondCity: args.secondCity, log: (m) => console.log(`  ${m}`) });
+    if (result.plan.secondCity.substituted) console.log(`\n${describeSubstitution(result.plan)}\n`);
     for (const item of ['HOLD-F5', 'U4'] as ReapplyItem[]) {
       const r = await reapply(app, item, { password: settings.password });
       console.log(`  ${item}: ${r.details}`);
@@ -73,14 +78,16 @@ async function main(): Promise<number> {
     console.log(`Evaluator kit written to ${kit} (git-ignored: never commit it).`);
     for (const warning of result.warnings) console.log(`WARNING ${warning}`);
     console.log('S1 needs a browser session: log in as U2, then run re-apply --item=S1 right before ACC-S06.');
-    return await printCheck(app, false);
+    return await printCheck(app, false, args.secondCity);
   } finally {
     await app.close();
   }
 }
 
-async function printCheck(app: INestApplicationContext, stripe: boolean): Promise<number> {
-  const rows = await runEvalCheck(app, { stripe, stripeSecretKey: process.env.STRIPE_SECRET_KEY, kitDir: KIT_DIR, repoRoot: REPO_ROOT });
+async function printCheck(app: INestApplicationContext, stripe: boolean, secondCity?: string): Promise<number> {
+  const rows = await runEvalCheck(app, { stripe, stripeSecretKey: process.env.STRIPE_SECRET_KEY, kitDir: KIT_DIR, repoRoot: REPO_ROOT, secondCity });
+  const substitution = rows.find((r) => r.id === 'SECOND-CITY');
+  if (substitution) console.log(`\n${substitution.details}`);
   console.log(`\nSeed ID | Ready? | details\n${formatCheck(rows)}`);
   const missing = rows.filter((r) => r.status === 'MISSING').length;
   console.log(`\n${rows.filter((r) => r.status === 'OK').length} OK, ${missing} MISSING, ${rows.filter((r) => r.status === 'MANUAL').length} MANUAL.`);

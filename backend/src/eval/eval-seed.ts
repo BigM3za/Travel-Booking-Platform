@@ -56,12 +56,12 @@ import { ReportsService } from '../moderation/reports.service';
 import { PaymentsService } from '../payments/payments.service';
 import { buildReferenceData, ReferenceData, seedReferenceData, timezoneMaps } from '../seed/reference-data.seed';
 import { EvalCalendar, EvalRefusedError } from './eval-config';
+import { buildEvalPlan, EvalPlan } from './eval-plan';
 import * as img from './images';
 import {
   ACCOUNTS,
   AIRLINES,
   F4_NEW_DEPARTS,
-  FLIGHTS,
   FlightSpec,
   HOTEL_CHECK_IN,
   HOTEL_CHECK_OUT,
@@ -77,7 +77,6 @@ import {
   RV1_REVIEWERS,
   RV1_ROOMS,
   SEARCH_POSTS,
-  SECOND_CITY,
 } from './seed-list';
 
 export class EvalSeedError extends Error {}
@@ -89,6 +88,8 @@ export interface EvalSeedOptions {
   password: string;
   /** The official reference data; the default is the exported official file. */
   reference?: ReferenceData;
+  /** --second-city: an official city id replacing Luxor (A-72). Default: SECOND_CITY (luxor). */
+  secondCity?: string;
   now?: Date;
   log?: (message: string) => void;
 }
@@ -98,6 +99,7 @@ export type EvalIds = Record<string, string | string[]>;
 
 export interface EvalSeedResult {
   d: string;
+  plan: EvalPlan;
   ids: EvalIds;
   /** A temporary password for the moderator created live (NEW-MOD); random, meets ACC-01. */
   newModeratorPassword: string;
@@ -132,26 +134,11 @@ export function evalServices(app: INestApplicationContext) {
 export type EvalServices = ReturnType<typeof evalServices>;
 
 /**
- * Stops before writing anything if the second Egyptian city or its airport (SECOND_CITY) is not in the official
- * reference data. They are never invented.
+ * Stops before writing anything if the second city (default Luxor / LXR) or its airport is not in the official
+ * reference data. They are never invented. Returns the run's plan (A-72).
  */
-export function assertSecondCity(reference: ReferenceData): void {
-  const missing: string[] = [];
-  const city = reference.cities.find((c: { _id: string }) => c._id === SECOND_CITY.cityId);
-  const airport = reference.airports.find((a: { _id: string }) => a._id === SECOND_CITY.airport);
-  if (!city) missing.push(`city "${SECOND_CITY.cityId}" (${SECOND_CITY.label}, country EG) in Cities.csv`);
-  else if ((city as { countryCode: string }).countryCode !== MAIN_CITY.countryCode) missing.push(`city "${SECOND_CITY.cityId}" must be in country EG`);
-  if (!airport) missing.push(`airport "${SECOND_CITY.airport}" (city_id ${SECOND_CITY.cityId}, with its IANA time_zone) in Airports.csv`);
-  else if ((airport as { cityId: string }).cityId !== SECOND_CITY.cityId) missing.push(`airport "${SECOND_CITY.airport}" must belong to city "${SECOND_CITY.cityId}"`);
-  if (missing.length) {
-    throw new EvalRefusedError(
-      'Refusing to seed: the official reference datasets (docs/requirements/Mock Data.xlsx, exported to ' +
-        'backend/src/seed/data/reference-data.json) are missing what the Seed List needs for F1, F2, H4, I1, I2 and I4:\n - ' +
-        missing.join('\n - ') +
-        '\nNothing was written. Add the updated official datasets, run `python -I docs/requirements/scripts/parse_excel.py`, ' +
-        'then seed again. These records are never invented.',
-    );
-  }
+export function assertSecondCity(reference: ReferenceData, secondCity?: string): EvalPlan {
+  return buildEvalPlan(reference, secondCity);
 }
 
 /** Refuses a database that already holds evaluation data (anything beyond the reference collections). */
@@ -189,11 +176,12 @@ export async function runEvalSeed(app: INestApplicationContext, options: EvalSee
   const raw = (name: string) => db.collection(name);
 
   // ------------------------------------------------------------------------------------------ 0. safety
-  assertSecondCity(reference);
+  const plan = assertSecondCity(reference, options.secondCity);
   await assertEmptyEvalDatabase(db);
   for (const name of Object.keys(ALL_SCHEMAS) as ModelName[]) await getModel(db, name).createIndexes();
   await seedReferenceData(db, reference);
   log(`Reference data loaded (official ids). D = ${cal.d}; history rows end on ${cal.historyEnd}.`);
+  if (plan.secondCity.substituted) log(`Second city: ${plan.secondCity.label} (${plan.secondCity.cityId}, ${plan.secondCity.airport}) replaces Luxor (A-72).`);
 
   // ------------------------------------------------------------------------------------- 1. accounts
   const users = new Map<string, AuthUser>();
@@ -245,8 +233,11 @@ export async function runEvalSeed(app: INestApplicationContext, options: EvalSee
   const roomIds = new Map<string, string>();
   for (const key of Object.keys(HOTELS) as HotelKey[]) {
     const spec = HOTELS[key];
+    const place = key === 'H4'
+      ? { ...plan.h4, cityId: plan.secondCity.cityId, countryCode: plan.secondCity.countryCode }
+      : { name: spec.name, address: spec.address, description: spec.description, cityId: spec.cityId, countryCode: spec.countryCode };
     const hotel = await s.hotels.create(
-      { name: spec.name, address: spec.address, cityId: spec.cityId, countryCode: spec.countryCode, description: spec.description, starClass: spec.starClass, amenities: [...spec.amenities] },
+      { ...place, starClass: spec.starClass, amenities: [...spec.amenities] },
       adminUser,
     );
     const hotelId = String(hotel._id);
@@ -306,8 +297,8 @@ export async function runEvalSeed(app: INestApplicationContext, options: EvalSee
     ids[spec.key] = id;
     return id;
   };
-  for (const spec of FLIGHTS) await createFlight(spec);
-  log(`Flights F1 to F11 created (${FLIGHTS.length}).`);
+  for (const spec of plan.flights) await createFlight(spec);
+  log(`Flights F1 to F11 created (${plan.flights.length}).`);
 
   // ------------------------------------------------------------------------------- booking helpers
   let documentCounter = 1000;
@@ -463,7 +454,7 @@ export async function runEvalSeed(app: INestApplicationContext, options: EvalSee
 
   // F4's moderator moves its departure: passengers with Confirmed bookings (U1, U2) get a schedule-change notification.
   {
-    const spec = FLIGHTS.find((f) => f.key === 'F4')!;
+    const spec = plan.flights.find((f) => f.key === 'F4')!;
     const departureLocal = `${cal.day(spec.day)}T${F4_NEW_DEPARTS}`;
     const arrivalUtc = new Date(localToUtc(departureLocal, zones.airports.get(spec.from)!).getTime() + spec.durationMinutes * 60_000);
     await s.flights.update(flightIds.get('F4')!, moderatorOf('AL1'), { departureLocal, arrivalLocal: utcToLocal(arrivalUtc, zones.airports.get(spec.to)!) });
@@ -502,9 +493,9 @@ export async function runEvalSeed(app: INestApplicationContext, options: EvalSee
   log('FB7 and HB3 expired by the real jobs: inventory released, PaymentIntents cancelled in Stripe.');
 
   // ---------------------------------------------------------------------------------- 12. itineraries
-  const itin = async (ownerKey: string, title: string, startDay: number, cities: string[], visibility = Visibility.PRIVATE) => {
+  const itin = async (ownerKey: string, title: string, startDay: number, cities: string[], visibility = Visibility.PRIVATE, countries: string[] = [MAIN_CITY.countryCode]) => {
     const owner = user(ownerKey);
-    const created = await s.itineraries.create(owner, { title, countries: [MAIN_CITY.countryCode], startDate: cal.day(startDay) });
+    const created = await s.itineraries.create(owner, { title, countries, startDate: cal.day(startDay) });
     let view = created;
     for (const [i, cityId] of cities.entries()) {
       view = await s.itineraries.addDay(owner, created._id, { cityId, notes: i === 0 ? `Arrive and settle in. Notes for day ${i + 1}.` : `Plans for day ${i + 1}.` });
@@ -513,15 +504,16 @@ export async function runEvalSeed(app: INestApplicationContext, options: EvalSee
     return view;
   };
   const C = MAIN_CITY.cityId;
-  const L = SECOND_CITY.cityId;
+  const L = plan.secondCity.cityId;
+  const both = plan.itineraryCountries;
   {
     const owner = user('U1');
-    const i1 = await itin('U1', 'Cairo and Luxor highlights', 5, [C, C, L, L]);
-    const activities = ['Egyptian Museum visit', 'Khan el-Khalili bazaar', 'Karnak Temple at sunrise', 'Valley of the Kings'];
+    const i1 = await itin('U1', `Cairo and ${plan.secondCity.label} highlights`, 5, [C, C, L, L], Visibility.PRIVATE, both);
+    const activities = plan.i1Activities;
     for (const [i, day] of i1.days.entries()) await s.itineraries.addActivity(owner, i1._id, day._id, { name: activities[i], description: 'Booked with a local guide.', time: '09:00' });
     ids.I1 = i1._id;
 
-    let i2 = await itin('U1', 'Nile journey: Cairo to Luxor', 15, [C, C, C, L, L]);
+    let i2 = await itin('U1', plan.i2Title, 15, [C, C, C, L, L], Visibility.PRIVATE, both);
     const pictures = [img.columns, img.nileSunset, img.dunes, img.skyline, img.columns];
     for (const [i, day] of i2.days.entries()) {
       i2 = await s.itineraries.addActivity(owner, i2._id, day._id, { name: `Nile day ${i + 1}`, description: 'Sightseeing along the river.', time: '10:00', cost: { amount: 300, currency: 'EGP' } });
@@ -530,7 +522,7 @@ export async function runEvalSeed(app: INestApplicationContext, options: EvalSee
       await s.itineraries.addBudget(owner, i2._id, day._id, { category: BudgetCategory.FOOD, amount: 400, currency: 'EGP', description: 'Meals' });
     }
     await s.itineraries.addBudget(owner, i2._id, i2.days[0]._id, { category: BudgetCategory.ACCOMMODATION, amount: 1500, currency: 'EGP', description: 'Hotel' });
-    await s.itineraries.addTransportCost(owner, i2._id, { mode: 'Train', fromCityId: C, toCityId: L, amount: 600, currency: 'EGP', dayId: i2.days[3]._id });
+    await s.itineraries.addTransportCost(owner, i2._id, { mode: plan.intercityMode, fromCityId: C, toCityId: L, amount: 600, currency: 'EGP', dayId: i2.days[3]._id });
     await s.itineraries.update(owner, i2._id, { visibility: Visibility.PUBLIC });
     ids.I2 = i2._id;
 
@@ -539,12 +531,12 @@ export async function runEvalSeed(app: INestApplicationContext, options: EvalSee
     ids.I3c = (await s.itineraries.clone(user('U2'), i3._id))._id;
 
     // I4: exactly food 500, accommodation 2,000, local transport 300, one 700 activity and 1,000 intercity transport = 4,500 EGP.
-    const i4 = await itin('U1', 'Weekend budget plan', 25, [C, L]);
+    const i4 = await itin('U1', 'Weekend budget plan', 25, [C, L], Visibility.PRIVATE, both);
     await s.itineraries.addBudget(owner, i4._id, i4.days[0]._id, { category: BudgetCategory.FOOD, amount: 500, currency: 'EGP' });
     await s.itineraries.addBudget(owner, i4._id, i4.days[0]._id, { category: BudgetCategory.ACCOMMODATION, amount: 2000, currency: 'EGP' });
     await s.itineraries.addBudget(owner, i4._id, i4.days[0]._id, { category: BudgetCategory.IN_CITY_TRANSPORT, amount: 300, currency: 'EGP' });
     await s.itineraries.addActivity(owner, i4._id, i4.days[1]._id, { name: 'Hot-air balloon ride', cost: { amount: 700, currency: 'EGP' } });
-    await s.itineraries.addTransportCost(owner, i4._id, { mode: 'Train', fromCityId: C, toCityId: L, amount: 1000, currency: 'EGP', dayId: i4.days[1]._id });
+    await s.itineraries.addTransportCost(owner, i4._id, { mode: plan.intercityMode, fromCityId: C, toCityId: L, amount: 1000, currency: 'EGP', dayId: i4.days[1]._id });
     ids.I4 = i4._id;
 
     // I5: food 1,000 EGP and one activity costing 50 USD (ITN-S05: conversion to EGP with the cached rates).
@@ -617,9 +609,9 @@ export async function runEvalSeed(app: INestApplicationContext, options: EvalSee
   }
 
   const newModeratorPassword = temporaryPassword();
-  await raw(META_COLLECTION).insertOne({ _id: 'seed' as unknown as Types.ObjectId, d: cal.d, seededAt: new Date(), ids, newModeratorPassword });
+  await raw(META_COLLECTION).insertOne({ _id: 'seed' as unknown as Types.ObjectId, d: cal.d, seededAt: new Date(), ids, newModeratorPassword, plan });
   log('Seed finished.');
-  return { d: cal.d, ids, newModeratorPassword, warnings };
+  return { d: cal.d, plan, ids, newModeratorPassword, warnings };
 }
 
 /** Turns a Stripe failure into a clear message (for example a test account that rejects EGP). */

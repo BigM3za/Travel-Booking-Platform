@@ -22,7 +22,8 @@ import { writeEvalKit } from '../../src/eval/eval-kit';
 import { readEvalMeta, reapply } from '../../src/eval/eval-reapply';
 import { wipeEvalDatabase } from '../../src/eval/eval-reset';
 import { assertSecondCity, EvalSeedError, runEvalSeed } from '../../src/eval/eval-seed';
-import { ACCOUNTS, LIVE_ACCOUNTS } from '../../src/eval/seed-list';
+import { buildEvalPlan } from '../../src/eval/eval-plan';
+import { ACCOUNTS, FLIGHTS, LIVE_ACCOUNTS } from '../../src/eval/seed-list';
 import { createTestApp, TestApp } from '../utils/test-app';
 
 const DB = 'travel_booking_test_eval';
@@ -124,6 +125,7 @@ describe('Final evaluation seed, check, re-apply and reset (Seed List)', () => {
       expect(() => assertEvalDate('2026-02-30')).toThrow(/not a valid/);
       expect(assertEvalDate(d)).toBe(d);
       expect(parseArgs(['--date=2026-12-14', '--confirm', 'x_eval', '--item=hold-f5,u4'])).toMatchObject({ date: '2026-12-14', confirm: 'x_eval', items: ['HOLD-F5', 'U4'] });
+      expect(parseArgs(['--second-city=Frankfurt']).secondCity).toBe('frankfurt');
     });
 
     it('stops before writing anything when the official data has no Luxor or LXR, and lists what is missing', async () => {
@@ -242,6 +244,78 @@ describe('Final evaluation seed, check, re-apply and reset (Seed List)', () => {
       } finally {
         apis.rejectCurrency(false);
       }
+    }, 600_000);
+  });
+
+  describe('--second-city: another official city while the datasets lack Luxor (A-72)', () => {
+    const official = buildReferenceData();
+
+    it('plans Frankfurt: F1/F2 to FRA, F6 off that route, H4 and the itineraries in Frankfurt, nothing else moved', () => {
+      const plan = buildEvalPlan(official, 'frankfurt');
+      const route = (key: string) => plan.flights.find((f) => f.key === key)!;
+      expect(plan.secondCity).toMatchObject({ cityId: 'frankfurt', airport: 'FRA', countryCode: 'DE', zone: 'Europe/Berlin', substituted: true });
+      expect([route('F1').from, route('F1').to, route('F2').from, route('F2').to]).toEqual(['CAI', 'FRA', 'FRA', 'CAI']);
+      expect(route('F6').to).toBe('DXB');
+      for (const key of ['F3', 'F4', 'F5', 'F7', 'F8', 'F9', 'F10', 'F11']) expect(route(key)).toEqual(FLIGHTS.find((f) => f.key === key));
+      for (const key of ['F1', 'F2']) expect(route(key).cabins).toEqual(FLIGHTS.find((f) => f.key === key)!.cabins);
+      expect(plan.empty).toEqual({ from: 'CAI', to: 'HND', day: 5 });
+      expect(plan.itineraryCountries).toEqual(['EG', 'DE']);
+      expect(plan.i2Title).toMatch(/Nile/);
+      expect(plan.changes.join(' ')).toMatch(/F6 moved from FRA to DXB/);
+    });
+
+    it('refuses unofficial cities, Cairo, and cities on F3, F4 or F5; moves F7, F10/F11 or EMPTY when they collide', () => {
+      expect(() => buildEvalPlan(official, 'atlantis')).toThrow(/not an official city id/);
+      expect(() => buildEvalPlan(official, 'cairo')).toThrow(/must differ from Cairo/);
+      expect(() => buildEvalPlan(official, 'riyadh')).toThrow(/F3's route/);
+      expect(() => buildEvalPlan(official, 'london')).toThrow(/F4's route/);
+      expect(() => buildEvalPlan(official, 'paris')).toThrow(/F5's route/);
+      const dubai = buildEvalPlan(official, 'dubai');
+      expect([dubai.flights.find((f) => f.key === 'F10')!.from, dubai.flights.find((f) => f.key === 'F11')!.to]).toEqual(['FRA', 'FRA']);
+      expect(buildEvalPlan(official, 'tokyo').empty.to).not.toBe('HND');
+      expect(buildEvalPlan(official, 'new_york').flights.find((f) => f.key === 'F7')!.to).not.toBe('JFK');
+      // Without the option nothing changes: the default plan is the pack's (with the official Luxor rows).
+      const pack = buildEvalPlan(referenceWithLuxor());
+      expect(pack.secondCity).toMatchObject({ cityId: 'luxor', airport: 'LXR', substituted: false });
+      expect(pack.flights).toEqual(FLIGHTS);
+      expect(pack.changes).toEqual([]);
+      expect(pack.itineraryCountries).toEqual(['EG']);
+    });
+
+    it('seeds every Seed ID on the OFFICIAL data with Frankfurt; amounts and refunds are unchanged', async () => {
+      await wipeEvalDatabase(t.connection, DB, t.uploadDir);
+      const result = await runEvalSeed(t.app, { d, password: PASSWORD, secondCity: 'frankfurt' });
+      expect(result.plan.secondCity.cityId).toBe('frankfurt');
+      await reapply(t.app, 'HOLD-F5', { password: PASSWORD });
+      await reapply(t.app, 'U4', { password: PASSWORD });
+      await t.app.get(AuthService).login({ email: ACCOUNTS.find((a) => a.key === 'U2')!.email, password: PASSWORD });
+      await reapply(t.app, 'S1', { password: PASSWORD });
+      await writeEvalKit(t.app, kitDir, PASSWORD);
+
+      const rows = await runEvalCheck(t.app, { kitDir, repoRoot, secondCity: 'frankfurt' });
+      expect(formatCheck(rows.filter((r) => r.status === 'MISSING'))).toBe('');
+      expect(rows[0]).toMatchObject({ id: 'SECOND-CITY', status: 'OK', details: expect.stringMatching(/^SECOND CITY SUBSTITUTED: Frankfurt/) });
+      // Checking without the option flags the mismatch instead of passing silently.
+      const unflagged = await runEvalCheck(t.app, { kitDir, repoRoot });
+      expect(unflagged.find((r) => r.id === 'SECOND-CITY')).toMatchObject({ status: 'MISSING' });
+
+      const db = t.connection;
+      const ids = result.ids;
+      const f1 = await db.collection('flights').findOne({ _id: new Types.ObjectId(String(ids.F1)) });
+      expect(f1).toMatchObject({ departureAirport: 'CAI', arrivalAirport: 'FRA' });
+      expect(f1!.cabins.map((c: { price: number }) => c.price)).toEqual([1000, 2000]);
+      expect(await db.collection('hotels').findOne({ _id: new Types.ObjectId(String(ids.H4)) })).toMatchObject({ cityId: 'frankfurt', countryCode: 'DE' });
+      const i1 = await db.collection('itineraries').findOne({ _id: new Types.ObjectId(String(ids.I1)) });
+      expect(i1!.countries).toEqual(['EG', 'DE']);
+      expect(i1!.days.map((x: { cityId: string }) => x.cityId)).toEqual(['cairo', 'cairo', 'frankfurt', 'frankfurt']);
+      const i4 = await db.collection('itineraries').findOne({ _id: new Types.ObjectId(String(ids.I4)) });
+      expect(i4!.transportCosts).toEqual([expect.objectContaining({ fromCityId: 'cairo', toCityId: 'frankfurt', amount: 1000, currency: 'EGP' })]);
+      const u2 = String(ids.U2);
+      expect(await t.app.get(FlightBookingsService).cancelForUser(u2, String(ids.FB3), { confirm: false })).toMatchObject({ refundAmount: 500 });
+      expect(((await t.app.get(PaymentsService).cancelHotel(u2, String(ids.HB4), { confirm: false })) as { cancellation: { refundAmount: number } }).cancellation.refundAmount).toBe(450);
+
+      const kit = (await import('node:fs')).readFileSync(join(kitDir, 'README.md'), 'utf8');
+      expect(kit.split('\n')[2]).toMatch(/SECOND CITY SUBSTITUTED: Frankfurt \(frankfurt, airport FRA/);
     }, 600_000);
   });
 });

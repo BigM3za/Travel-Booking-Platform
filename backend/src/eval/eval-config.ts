@@ -20,9 +20,11 @@ export interface EvalArgs {
   items: string[];
   stripe: boolean;
   all: boolean;
+  /** --second-city=<official city id>: replaces Luxor (A-72). */
+  secondCity?: string;
 }
 
-/** --date=YYYY-MM-DD, --confirm=<db>, --item=A,B (repeatable), --stripe, --all. */
+/** --date=YYYY-MM-DD, --confirm=<db>, --item=A,B (repeatable), --second-city=<city id>, --stripe, --all. */
 export function parseArgs(argv: string[]): EvalArgs {
   const args: EvalArgs = { items: [], stripe: false, all: false };
   for (let i = 0; i < argv.length; i++) {
@@ -31,6 +33,7 @@ export function parseArgs(argv: string[]): EvalArgs {
     if (flag === '--date') args.date = value();
     else if (flag === '--confirm') args.confirm = value();
     else if (flag === '--item') args.items.push(...value().split(',').map((s) => s.trim().toUpperCase()).filter(Boolean));
+    else if (flag === '--second-city') args.secondCity = value().trim().toLowerCase();
     else if (flag === '--stripe') args.stripe = true;
     else if (flag === '--all') args.all = true;
     else throw new EvalRefusedError(`Unknown option "${argv[i]}".`);

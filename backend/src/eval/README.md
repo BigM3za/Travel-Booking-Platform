@@ -5,6 +5,7 @@
 | File | What it does |
 |---|---|
 | `seed-list.ts` | The course's Seed List as data: accounts, airlines, flights, hotels, rooms, dates relative to D, prices in EGP. `SECOND_CITY` (Luxor / LXR) is set here and nowhere else. |
+| `eval-plan.ts` | The run's plan: the Seed List with the second city of this run. Default Luxor; `--second-city=<official city id>` substitutes another official city and moves colliding rows (A-72). |
 | `eval-config.ts` | Guards (database name, `--confirm`, test-mode Stripe key, password, D not in the past), argument parsing and the D+n calendar. |
 | `eval-seed.ts` | `runEvalSeed()`: every Seed List row through the real services, with real Stripe test payments (A-68, A-70). |
 | `eval-reapply.ts` | HOLD-F5, U4, S1, FX1, FX-STALE. |

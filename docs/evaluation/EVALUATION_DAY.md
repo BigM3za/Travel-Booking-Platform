@@ -25,13 +25,44 @@ The Seed List needs a second Egyptian city and airport (Luxor / LXR) for F1, F2,
 - When the course sends the updated datasets, put them in `docs/requirements/`, run `python -I docs/requirements/scripts/parse_excel.py` and commit the result.
 - If the course names another official city, change `SECOND_CITY` in `backend/src/eval/seed-list.ts`. It is the only place that names it.
 
+### If Luxor doesn't arrive in time: `--second-city=frankfurt` (A-72)
+Add `--second-city=frankfurt` to `seed:eval`, `reset:eval` and `check:eval`. It uses the official city Frankfurt (airport FRA, Germany, Europe/Berlin) wherever the pack says Luxor. Nothing is invented, and every amount stays the same.
+
+Why Frankfurt:
+- FRA carries none of the Seed List's future flights;
+- it is one hour from Cairo in December, so dates and local times stay simple;
+- it has an official attraction (Römerberg).
+
+The alternatives don't work:
+- Riyadh, London and Paris are on F3, F4 and F5's routes (refused);
+- Dubai carries F8 to F11 and the ITN-S02 searches;
+- New York and Tokyo are 7 hours or more away.
+
+The substitution is printed at the top of `eval-kit/README.md`, in the seed's output, and as the first row of the check (`SECOND-CITY`). **What the evaluator sees differently:**
+
+| Seed ID | With Frankfurt |
+|---|---|
+| F1 | NW101 CAI -> **FRA**, D+5, 08:00 Cairo, arrives 11:30 Frankfurt local (4 h 30). Same cabins and prices (Economy 1,000, Business 2,000). |
+| F2 | NW102 **FRA** -> CAI, D+9, 18:00 Frankfurt, arrives 23:30 Cairo. Same cabins and prices. |
+| FLT-S03 to S05 searches | CAI -> FRA on D+5 and FRA -> CAI on D+9 (instead of LXR). |
+| F6 | The departed history flight is CAI -> **DXB** (instead of CAI -> FRA), so F1/F2 are the only flights on the Frankfurt route. |
+| H4 | "Frankfurt Riverside Hotel", Frankfurt, Germany (time zone Europe/Berlin). Rooms free D+7 to D+9, as in the pack. |
+| I1 | "Cairo and Frankfurt highlights": countries **Egypt + Germany**, days Cairo, Cairo, Frankfurt, Frankfurt. Day 3 is "Visit Römerberg", day 4 "Frankfurt walking tour". ITN-S02: flights to Cairo are unchanged (F10/F11); the hotel search for the Frankfurt days finds H4. |
+| I2 | "Nile journey: Cairo to Frankfurt": Egypt + Germany, days 4-5 in Frankfurt, transport "Flight" Cairo -> Frankfurt 600 EGP. It still contains "Nile". |
+| I4 | Day 2 in Frankfurt, Egypt + Germany, transport "Flight" Cairo -> Frankfurt **1,000 EGP**. The total is still **4,500 EGP**. |
+
+Everything else is exactly as in the pack:
+- F3, F4, F5, F7, F8 to F11, EMPTY (CAI -> HND);
+- FB3 (refund 500) and HB4 (refund 450);
+- P4-P14, which still mention Luxor in their text (they are blog text, not reference data).
+
 ## 2. Commands, in order (PowerShell, from `backend/` unless noted)
 
 Replace `2026-12-14` with the evaluation date D and `travel_booking_eval` with your `EVAL_MONGODB_DB_NAME`.
 
 | When | Command | What it does |
 |---|---|---|
-| Days before (or the morning of) D | `npm run seed:eval -- --date=2026-12-14 --confirm=travel_booking_eval` | Loads the official reference data and every Seed List row through the real services, with real Stripe test payments and refunds. It also creates HOLD-F5 and the U4 lock, writes `eval-kit/` (git-ignored) and prints the check table. It refuses a database that already has data: use reset instead. |
+| Days before (or the morning of) D | `npm run seed:eval -- --date=2026-12-14 --confirm=travel_booking_eval` (add `--second-city=frankfurt` until the official Luxor rows exist; then add it to check and reset too) | Loads the official reference data and every Seed List row through the real services, with real Stripe test payments and refunds. It also creates HOLD-F5 and the U4 lock, writes `eval-kit/` (git-ignored) and prints the check table. It refuses a database that already has data: use reset instead. |
 | Any time | `npm run check:eval -- --confirm=travel_booking_eval` | Prints `Seed ID \| OK/MISSING/MANUAL \| details` for every row (the pack's "Ready?" column). Add `--stripe` to read every PaymentIntent back from Stripe. |
 | The evaluation itself | `npm run start:eval` | Starts the backend on the evaluation database, without editing `.env`. |
 | | `stripe listen --events "payment_intent.succeeded,payment_intent.payment_failed,refund.updated" --forward-to localhost:3000/api/payments/webhook` (any folder) | Forwards Stripe's signed webhooks. Keep it running during the whole slot. |

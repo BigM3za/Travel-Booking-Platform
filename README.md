@@ -198,6 +198,8 @@ npm run reapply:eval -- --confirm=travel_booking_eval --item=all          # or H
 npm run reset:eval   -- --date=2026-12-14 --confirm=travel_booking_eval   # after the evaluation: wipe (reference data kept) and seed again
 ```
 
+While the official datasets lack Luxor, add `--second-city=frankfurt` to `seed:eval`, `reset:eval` and `check:eval`. It uses the official city Frankfurt for the Luxor rows (A-72; what changes is listed in EVALUATION_DAY.md).
+
 During the slot, also keep `stripe listen --events "payment_intent.succeeded,payment_intent.payment_failed,refund.updated" --forward-to localhost:3000/api/payments/webhook` running.
 
 In `frontend/`, `npm run build:record` saves the full `next build` output to `docs/evaluation/next-build-output.txt` (Seed List row BUILD). Run it on the version being evaluated.

@@ -1388,3 +1388,24 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - The evaluator kit (`eval-kit/`) and the evaluation upload folder are git-ignored. The demo password comes from `EVAL_PASSWORD` and is never hard-coded or printed.
 - **Owner:** Member 1 (Team Leader)
 - **Status:** confirmed (Team Leader, 2026-12-11)
+
+### A-72: Another official city in place of Luxor while the datasets lack it
+- **Sources:** the final evaluation pack (Seed List rows F1, F2, H4, I1, I2, I4; "No invented cities/airports"); A-70, A-71
+- **Ambiguity:** the Seed List needs a second Egyptian city (Luxor), but the official datasets don't have it, and the course may not update them before the evaluation.
+- **Interpretation:**
+  - `--second-city=<official city id>` (seed, reset and check; default `luxor`) replaces Luxor at run time with an official city and its official airport. Nothing is invented. Without the option nothing changes, and the seed still refuses to run without the official Luxor rows.
+  - Every amount stays as in the pack: F1/F2 cabins and prices, I4's 4,500 EGP, FB3's 500 refund and HB4's 450 refund (FB3 and HB4 don't use the second city).
+  - F3, F4 and F5 never move: a city whose airport they use (RUH, LHR, CDG) is refused. Rows that would share the new route or airport move to another official airport: F6 (history), F7, F10/F11 and EMPTY. With Frankfurt, only F6 moves (CAI -> FRA becomes CAI -> DXB; it is a past, departed flight that search never shows).
+  - The official data has no other Egyptian city, so the substitute is in another country. I1, I2 and I4 then list its country next to Egypt, because the itinerary pages name each city by its country. The intercity transport mode becomes "Flight" instead of "Train"; amounts stay. H4 gets a neutral name in that city, and I1's activities there use the city's official attraction.
+  - **Recommended: `frankfurt`** (FRA, Germany, Europe/Berlin):
+    - its airport carries no future flight of the Seed List;
+    - it is one hour from Cairo in December, so every D+n date and local time stays easy to follow;
+    - it has an official attraction for I1.
+
+    The others were rejected:
+    - Riyadh, London and Paris are on F3, F4 and F5's routes;
+    - Dubai carries F8 to F11 and the ITN-S02 searches;
+    - New York and Tokyo are 7 hours or more from Cairo, and New York would move F7, Tokyo would move EMPTY.
+  - The substitution is stored with the seed. It is printed at the top of the kit, in the seed's output, and as the first row of the check. A check run with a different `--second-city` reports a mismatch.
+- **Owner:** Member 1 (Team Leader)
+- **Status:** confirmed (Team Leader, 2026-12-11)

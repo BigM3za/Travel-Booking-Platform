@@ -49,3 +49,6 @@ The seed also refuses a database that already has data, and reset re-checks the 
 
 **Q7. "How do you know every row is right?"**
 `npm run check:eval` checks each Seed List row against the database. Examples: U1 owns exactly 5 itineraries, 2 posts, 3 flight and 3 hotel bookings; F3 has exactly 1 free seat; I4's entries add up to 4,500 EGP. The e2e test `eval-seed.e2e-spec.ts` runs the seed on the in-memory replica set and expects no MISSING row. It then cancels FB3 and HB4 (500 and 450), re-applies the hold, lock and session, resets, and checks again.
+
+**Q8. "Luxor isn't in the official data. What did you do?"**
+We never invent reference data. The seed refuses to run without the official Luxor rows. Until they arrive, `--second-city=frankfurt` uses the official city Frankfurt for every Luxor row (A-72). We chose it because its airport carries none of the pack's future flights, it is one hour from Cairo, and it has an official attraction. Every amount stays the same (I4 4,500 EGP, refunds 500 and 450). The only other row that moves is F6, a departed flight, from CAI -> FRA to CAI -> DXB. The kit and the check both print the substitution.

@@ -13,7 +13,8 @@ import { NotificationType } from '../notifications/schemas/notification.schema';
 import { EvalCalendar } from './eval-config';
 import { readEvalMeta } from './eval-reapply';
 import { evalServices } from './eval-seed';
-import { ACCOUNTS, AIRLINES, EMPTY_SEARCH, FLIGHTS, HOTELS, LIVE_ACCOUNTS, LIVE_PROVIDERS, MAIN_CITY, R5_BLOCK, ROOM_AVAILABILITY, SECOND_CITY } from './seed-list';
+import { describeSubstitution } from './eval-plan';
+import { ACCOUNTS, AIRLINES, HOTELS, LIVE_ACCOUNTS, LIVE_PROVIDERS, MAIN_CITY, R5_BLOCK, ROOM_AVAILABILITY, SECOND_CITY } from './seed-list';
 
 export type CheckStatus = 'OK' | 'MISSING' | 'MANUAL';
 export interface CheckRow {
@@ -30,6 +31,8 @@ export interface CheckOptions {
   kitDir?: string;
   /** Repository root, for BUILD. */
   repoRoot?: string;
+  /** --second-city: the city the data is expected to use (default luxor, A-72). */
+  secondCity?: string;
   now?: Date;
 }
 
@@ -47,7 +50,10 @@ export async function runEvalCheck(app: INestApplicationContext, options: CheckO
   } catch (error) {
     return [{ id: 'SEED', status: 'MISSING', details: error instanceof Error ? error.message : String(error) }];
   }
-  const { ids } = meta;
+  const { ids, plan } = meta;
+  const second = plan.secondCity;
+  const FLIGHTS = plan.flights;
+  const EMPTY_SEARCH = plan.empty;
   const cal = new EvalCalendar(meta.d, now);
   const col = (name: string) => db.collection(name);
   const one = (name: string, filter: Doc) => col(name).findOne(filter) as Promise<Doc | null>;
@@ -85,16 +91,25 @@ export async function runEvalCheck(app: INestApplicationContext, options: CheckO
     };
   };
 
+  // ------------------------------------------------------------------------------- the second city (A-72)
+  await check('SECOND-CITY', async () => {
+    const expected = (options.secondCity ?? SECOND_CITY.cityId).toLowerCase();
+    return {
+      problems: second.cityId === expected ? [] : [`the data was seeded with --second-city=${second.cityId}; run the check with --second-city=${second.cityId} (or reset with --second-city=${expected})`],
+      details: describeSubstitution(plan),
+    };
+  });
+
   // ----------------------------------------------------------------------------------------- reference
   await check('REF', async () => {
     const p: string[] = [];
     for (const [name, min] of [['countries', 8], ['cities', 8], ['airports', 8], ['attractions', 8], ['currencies', 7]] as const) {
       need(p, (await count(name, {})) >= min, `${name}: fewer than ${min} official rows`);
     }
-    need(p, await one('cities', { _id: SECOND_CITY.cityId }), `official city "${SECOND_CITY.cityId}" missing`);
-    const lxr = await one('airports', { _id: SECOND_CITY.airport });
-    need(p, lxr?.timezone, `official airport "${SECOND_CITY.airport}" (with its time zone) missing`);
-    return { problems: p, details: `official ids; ${SECOND_CITY.airport} in ${lxr?.timezone}` };
+    need(p, await one('cities', { _id: second.cityId }), `official city "${second.cityId}" missing`);
+    const airport = await one('airports', { _id: second.airport });
+    need(p, airport?.timezone && airport.cityId === second.cityId, `official airport "${second.airport}" (with its time zone) missing`);
+    return { problems: p, details: `official ids; second city ${second.cityId} (${second.airport}, ${airport?.timezone})` };
   });
   await check('CFG', async () => {
     const p: string[] = [];
@@ -379,9 +394,9 @@ export async function runEvalCheck(app: INestApplicationContext, options: CheckO
   await check('H4', async () => {
     const p: string[] = [];
     const h = await byId('hotels', 'H4');
-    need(p, h?.cityId === SECOND_CITY.cityId, `not in ${SECOND_CITY.label}`);
+    need(p, h?.cityId === second.cityId, `not in ${second.label}`);
     for (const key of ['H4-301', 'H4-302']) need(p, (await takenNights(key, 7, 9)) === 0, `${key} not free D+7 to D+9`);
-    return { problems: p, details: `${h?.name} (${SECOND_CITY.label}), rooms free D+7 to D+9` };
+    return { problems: p, details: `${h?.name} (${second.label}), rooms free D+7 to D+9` };
   });
   const roomCheck = async (key: string, expect: { price?: number; free?: [number, number] }) => {
     const p: string[] = [];
@@ -507,9 +522,9 @@ export async function runEvalCheck(app: INestApplicationContext, options: CheckO
   await check('I1', async () => {
     const p: string[] = [];
     const i = await itinerary('I1');
-    need(p, String(i?.ownerId) === String(ids.U1) && i?.visibility === Visibility.PRIVATE && i?.countries?.includes('EG'), 'not U1, private, Egypt');
+    need(p, String(i?.ownerId) === String(ids.U1) && i?.visibility === Visibility.PRIVATE && plan.itineraryCountries.every((c) => i?.countries?.includes(c)), `not U1, private, countries ${plan.itineraryCountries.join(' + ')}`);
     need(p, new Date(i?.startDate).getTime() === dateOnlyToUtc(cal.day(5)).getTime(), 'does not start on D+5');
-    need(p, (i?.days ?? []).map((d: Doc) => d.cityId).join(',') === [MAIN_CITY.cityId, MAIN_CITY.cityId, SECOND_CITY.cityId, SECOND_CITY.cityId].join(','), 'days are not Cairo, Cairo, Luxor, Luxor');
+    need(p, (i?.days ?? []).map((d: Doc) => d.cityId).join(',') === [MAIN_CITY.cityId, MAIN_CITY.cityId, second.cityId, second.cityId].join(','), `days are not Cairo, Cairo, ${second.label}, ${second.label}`);
     need(p, (i?.days ?? []).every((d: Doc) => d.notes && d.activities.length >= 1), 'a day without notes or an activity');
     return { problems: p, details: `"${i?.title}": 4 days from ${cal.day(5)}` };
   });

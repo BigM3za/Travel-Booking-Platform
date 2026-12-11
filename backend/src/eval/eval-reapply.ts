@@ -10,6 +10,7 @@ import { INestApplicationContext } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { BookingStatus, CabinClass, PassengerType, TripType } from '../common/enums';
 import { LIMITS } from '../common/constants';
+import type { EvalPlan } from './eval-plan';
 import { evalServices } from './eval-seed';
 import { ACCOUNTS, META_COLLECTION } from './seed-list';
 
@@ -24,10 +25,18 @@ export interface ReapplyResult {
   details: string;
 }
 
-export async function readEvalMeta(app: INestApplicationContext): Promise<{ d: string; ids: Record<string, string | string[]>; newModeratorPassword: string; kit?: unknown }> {
+export interface EvalMeta {
+  d: string;
+  ids: Record<string, string | string[]>;
+  newModeratorPassword: string;
+  /** The run's plan, with the second city (A-72). */
+  plan: EvalPlan;
+}
+
+export async function readEvalMeta(app: INestApplicationContext): Promise<EvalMeta> {
   const meta = await evalServices(app).connection.collection(META_COLLECTION).findOne({ _id: 'seed' as unknown as Types.ObjectId });
   if (!meta) throw new Error('The evaluation database has not been seeded yet: run the seed script first.');
-  return meta as unknown as { d: string; ids: Record<string, string | string[]>; newModeratorPassword: string };
+  return meta as unknown as EvalMeta;
 }
 
 const email = (key: string) => ACCOUNTS.find((a) => a.key === key)!.email;

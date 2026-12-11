@@ -92,7 +92,7 @@ export function ItineraryEditor({ initial, initialSummary, initialCityNames }: {
 
   async function refreshPublicPages(id: string, ownerId: string, outcome: 'saved' | 'deleted') {
     const refreshed = await revalidateItineraryPages(id, ownerId).catch(() => false);
-    if (!refreshed) toast.info(`Itinerary ${outcome}, but the public author page could not be refreshed.`);
+    if (!refreshed) toast.info(`Itinerary ${outcome}, but its public pages could not be refreshed. They update within a minute.`);
   }
 
   async function removeItinerary() {

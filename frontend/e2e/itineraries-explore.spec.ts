@@ -39,8 +39,8 @@ test('a traveller discovers, reports and clones a public itinerary', async ({ pa
   await expect(page.getByText(/Cloned from/)).toContainText('Explore Cairo e2e');
 });
 
-test('privacy and deletion succeed even if refreshing the author page fails', async ({ page, browser }) => {
-  test.setTimeout(90_000);
+test('privacy and deletion succeed even if refreshing the public pages fails', async ({ page, browser }) => {
+  test.setTimeout(180_000);
   const login = await page.request.post('/api/auth/login', { data: { email: 'user1@travel.test', password } });
   expect(login.ok()).toBeTruthy();
   const created = await page.request.post('/api/itineraries', { data: { title: 'Cache refresh e2e', countries: ['EG'], startDate: '2030-07-10' } });
@@ -72,17 +72,21 @@ test('privacy and deletion succeed even if refreshing the author page fails', as
   expect(updateResponse.ok()).toBeTruthy();
   expect(updateResponse.request().postDataJSON()).toMatchObject({ visibility: 'PRIVATE' });
   await expect(sharing).toHaveValue('PRIVATE');
-  await expect(page.getByRole('status').filter({ hasText: 'Itinerary saved, but the public author page could not be refreshed.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Itinerary saved, but its public pages could not be refreshed. They update within a minute.' })).toBeVisible();
   const guestApi = await guest.request.get(`/api/itineraries/public/${itinerary._id}`);
   expect(guestApi.status()).toBe(404);
 
-  await guest.reload();
-  await expect(guest.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  // /explore/[id] is ISR (A-701): without the on-demand refresh, the cached copy can stay up to 60 seconds, then the
+  // page disappears on its own.
+  await expect(async () => {
+    await guest.reload();
+    await expect(guest.getByRole('heading', { name: 'Page not found' })).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 90_000, intervals: [5_000] });
   await guestContext.close();
 
   await page.getByRole('button', { name: 'Delete itinerary', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete itinerary', exact: true }).click();
   await expect(page).toHaveURL(/\/itineraries$/);
-  await expect(page.getByRole('status').filter({ hasText: 'Itinerary deleted, but the public author page could not be refreshed.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Itinerary deleted, but its public pages could not be refreshed. They update within a minute.' })).toBeVisible();
   expect((await page.request.get(itineraryApiPath)).status()).toBe(404);
 });

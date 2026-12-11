@@ -1,8 +1,16 @@
-// Owner: Member 7. ITN-21: read-only public itinerary, author credit and clone (request-time SSR).
+// Owner: Member 7. ITN-21: read-only public itinerary, author credit and clone.
+//
+// ISR (work plan; changed from uncached SSR by the Team Leader, A-701): a public itinerary is the same for every
+// visitor, so it is rendered on its first visit, cached and refreshed at most every 60 seconds. It is read with
+// publicFetch (no cookies), so the cached page never holds anyone's private view. Changes that must show at once
+// drop the cached copy with revalidatePath: the owner making it private, editing or deleting it
+// (revalidateItineraryPages), an admin hiding, unhiding or deleting it (revalidateBlogPages), and the owner
+// deactivating their account (revalidatePagesThatAreGone). Private, hidden and deleted itineraries are 404 here.
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { PageContainer } from '@/components/layout/page';
 import { Badge } from '@/components/ui/badge';
 import { ButtonLink } from '@/components/ui/button';
@@ -19,10 +27,19 @@ function isObjectId(value: string): boolean {
   return /^[a-f\d]{24}$/i.test(value);
 }
 
-async function getPublicItinerary(id: string): Promise<PublicItinerary> {
-  if (!isObjectId(id)) notFound();
-  return publicFetch<PublicItinerary>(`/itineraries/public/${id}`, { notFoundOn404: true });
+// Must be a literal for Next.js.
+export const revalidate = 60;
+
+/** No itinerary is rendered at build time; each is rendered on its first visit, then cached (ISR). */
+export async function generateStaticParams(): Promise<{ id: string }[]> {
+  return [];
 }
+
+/** One backend request per render, shared by the metadata and the page. */
+const getPublicItinerary = cache(async (id: string): Promise<PublicItinerary> => {
+  if (!isObjectId(id)) notFound();
+  return publicFetch<PublicItinerary>(`/itineraries/public/${id}`, { revalidate, notFoundOn404: true });
+});
 
 export async function generateMetadata({ params }: PageProps<'/explore/[id]'>): Promise<Metadata> {
   const itinerary = await getPublicItinerary((await params).id);

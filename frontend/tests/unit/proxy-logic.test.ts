@@ -9,6 +9,12 @@ test('a guest on a private page is sent to login; on a public page nothing happe
   expect(decideProxyAction({ ...base, pathname: '/flights' })).toEqual({ kind: 'next' });
 });
 
+test('a server function call without login cookies is not redirected (A-69)', () => {
+  expect(decideProxyAction({ ...base, pathname: '/account', isServerAction: true })).toEqual({ kind: 'next' });
+  expect(decideProxyAction({ ...base, pathname: '/account', isServerAction: false })).toEqual({ kind: 'login' });
+  expect(decideProxyAction({ ...base, pathname: '/account', hasRefreshCookie: true, isServerAction: true })).toEqual({ kind: 'refresh' });
+});
+
 test('a valid access cookie always continues', () => {
   expect(decideProxyAction({ ...base, pathname: '/admin', hasAccessCookie: true, hasRefreshCookie: true })).toEqual({ kind: 'next' });
 });

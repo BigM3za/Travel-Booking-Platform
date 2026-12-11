@@ -17,9 +17,16 @@ export function decideProxyAction(input: {
   hasRefreshCookie: boolean;
   /** Link prefetches never refresh: the real navigation will, so two rotations never race. */
   isPrefetch: boolean;
+  /**
+   * A server function call (a POST with a Next-Action header) is not a page view: redirecting it to /login is
+   * useless, and each server function checks the user itself. A-69: the account page clears cached public pages
+   * right after deactivation, when the login cookies are already gone.
+   */
+  isServerAction?: boolean;
 }): ProxyAction {
   if (input.hasAccessCookie) return { kind: 'next' };
   if (input.hasRefreshCookie) return input.isPrefetch ? { kind: 'next' } : { kind: 'refresh' };
+  if (input.isServerAction) return { kind: 'next' };
   return isProtectedPath(input.pathname) ? { kind: 'login' } : { kind: 'next' };
 }
 

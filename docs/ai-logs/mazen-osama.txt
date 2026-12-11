@@ -622,3 +622,25 @@ Prompt:
 How the output was used:
 Claude Code moved the webhook's success handling in Member 6's PaymentsService into one method, applySucceededIntent, and added syncPaymentFromStripe(paymentId), a service method with no endpoint. It reads the PaymentIntent back from Stripe and goes through the same checks (amount in minor units, currency against the stored payment, booking type and id) and the same transaction. Marking a payment paid now happens only once, so a webhook after a sync keeps the original paid time. 4 new tests: sync confirms once and a later webhook changes nothing; webhook first, then the sync does nothing without calling Stripe; mismatched amount, currency or booking and an unpaid PaymentIntent change nothing; an expired hold is refunded in full. Recorded as A-68, PAY-01 in traceability, and Member 6's explanation and README. Checked: backend 643 of 643 tests (run alone) and typecheck.
 ================================================
+================================================
+Date: 2026-12-11
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: ITN-20, ITN-21, ACC-12, GEN-10 (evaluation preparation, PR 3 of 3)
+Prompt:
+"PR 3 'feat(ITN-21): ISR for /explore/[id]': option (b), ISR 60 s with on-demand revalidation when visibility changes and when an admin hides or unhides it, same pattern as A-808. Update rendering.md and record it in Member 7's assumption block, noting that the leader made the change."
+How the output was used:
+Claude Code made Member 7's /explore/[id] ISR (revalidate 60, generateStaticParams [], cached publicFetch), like /blog/[id]. Owner edits, privacy and deletion already refreshed it through Member 7's revalidateItineraryPages, and admin hide, unhide and delete through Member 8's revalidateBlogPages. It found one gap: after self-deactivation (ACC-12, Seed List ACC-S07) the cached itinerary, post and author pages would stay up to 60 s, because every session is revoked and the refresh functions need one. It added a server function in lib/ that refreshes a page only if the backend now answers 404 for it, called by Member 2's account page with ids read just before deactivating. The Playwright test then showed proxy.ts redirected that call to /login (the account page is private and the cookies were gone), so the proxy now lets server function calls through. A first version of the test raced Member 8's toast, which shows before the refresh call returns; the test now waits for that call. New e2e/public-pages-cache.spec.ts (cached page, privacy, admin hide and unhide, deactivation; 9 of 9 over 3 repeats), Member 7's failed-refresh test now waits out the 60 s window, and the editor's message says the pages update within a minute. Recorded as A-701 (Member 7's block, by the Team Leader) and A-69; A-700 superseded; rendering.md, traceability, Member 7's explanation and Q10, and the frontend-foundation proxy notes updated.
+================================================
+================================================
+Date: 2026-12-11
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: PAY-01, ACC-10, ACC-12, ITN-21 (evaluation preparation, PR updates)
+Prompt:
+"Don't rebase or force-push; our rule is merge commits only. Update #123 by merging develop into its branch, resolve the conflicts, run the backend tests, push ... #124's proxy change: let a request skip the login redirect only if it is a POST carrying the Next-Action header. A GET to a protected page with that header must still redirect to /login. Add a test for exactly that. Then list every 'use server' function in the frontend and say how each one checks the user ... Fix any that rely only on the proxy."
+How the output was used:
+1. #123: Claude Code merged develop (with #122) into the branch with a merge commit. Conflicts: the webhook currency check (kept in the shared method, which already compares with the stored payment's currency), and the appended A-67/A-68 and AI log entries (both kept, #122's first). The new sync tests now send 'egp'. Backend 643 of 643 pass, run alone.
+2. #124: the skip rule moved into the tested logic (isServerFunctionCall: POST and Next-Action, nothing else). A unit test covers POST with the header (passes through), GET and HEAD with the header and POST without it (sent to /login), and a Playwright test sends a real GET with the header to /account and gets a 307 to /login.
+3. Audit: there are three server functions. revalidateBlogPages and revalidateItineraryPages ask the backend who is signed in (getCurrentUser, GET /api/auth/me) and refuse guests; revalidatePagesThatAreGone needs no session but only acts on pages the backend answers 404 for. None relies on the proxy, and none changes data, so nothing needed fixing. Recorded in A-69. Checked: lint, typecheck, 259 unit tests, npm run e2e 38 of 38.
+================================================

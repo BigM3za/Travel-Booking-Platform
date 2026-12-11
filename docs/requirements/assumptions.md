@@ -1312,7 +1312,7 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
 - **Ambiguity:** The work plan assigns ISR to `/explore/[id]`, but ITN-20 says going private removes an itinerary immediately. A cached page can outlive a visibility change made outside the editor.
 - **Interpretation:** `/explore/[id]` uses uncached SSR so every request checks current backend visibility, including after a change made through Swagger or a deletion. The separate author listing still uses ISR; its refresh is best-effort after a successful editor write and does not determine whether the write succeeded.
 - **Owner:** Member 7 (Eyad Nada)
-- **Status:** implemented; uncached SSR approved in PR #102.
+- **Status:** superseded by A-701 (2026-12-11): `/explore/[id]` is ISR again, with on-demand refresh. Kept as a record.
 
 ### A-67: The platform currency is EGP (replaces A-06)
 - **Sources:** PAY-04, ITN-18; the course's final evaluation pack (`docs/evaluation/SP1_Final_Evaluation_Student_Pack.xlsx`: "Platform currency: EGP" in the Preparation Guide, row CFG of the Seed List)
@@ -1337,3 +1337,24 @@ Exact changes for the Team Leader to make to the work plan so it matches the Exc
   - It is a service method, not an endpoint, so no client can trigger it. The live payment flow is unchanged: the checkout still waits for the signed webhook.
 - **Owner:** Member 1 (Team Leader), in Member 6's payments module
 - **Status:** confirmed (Team Leader, 2026-12-11)
+
+### A-69: Refreshing cached public pages after an account is deactivated
+- **Sources:** ACC-12, ITN-20, BLG-02, GEN-10; A-701, A-808
+- **Ambiguity:** ACC-12 says a deactivated user's posts and public itineraries are hidden. Their pages (`/blog/[id]`, `/explore/[id]`, `/authors/[id]`) are ISR, so a cached copy could stay up to 60 seconds. The existing refresh functions require a signed-in account, but deactivation revokes every session first.
+- **Interpretation:**
+  - Just before deactivating, the account page reads the ids of the traveller's public itineraries and published posts. After the backend accepts the deactivation, it calls the server function `revalidatePagesThatAreGone` (`frontend/lib/cache/revalidate-gone.ts`) with those ids and the author's id.
+  - That function needs no session but can't be misused: it clears a page only if the backend's public endpoint now answers 404 for it (an uncached request), so a page that is still public is never refreshed. It accepts only well-formed ids, at most 100 per call, and never changes data.
+  - `proxy.ts` no longer redirects a server function call (a POST with a `Next-Action` header) to `/login` when the login cookies are missing. Redirecting such a call is useless, and each server function checks the user itself. Without this, the call from the account page was redirected because the account page is private. Only a POST carrying the header skips the redirect (`isServerFunctionCall` in `lib/auth/proxy-logic.ts`); any other request to a private page, including a GET with that header, is still sent to `/login` (unit and Playwright tests). The three server functions in the frontend were checked on 2026-12-11, and none relies on the proxy: `revalidateBlogPages` and `revalidateItineraryPages` ask the backend who is signed in (`getCurrentUser`, `GET /api/auth/me`) and refuse guests, and `revalidatePagesThatAreGone` acts only on pages the backend answers 404 for. None of them changes data.
+  - It is best effort: if reading the ids fails, deactivation still goes ahead and the pages disappear at their next 60-second refresh.
+- **Owner:** Member 1 (Team Leader); one call added to Member 2's account page
+- **Status:** implemented (2026-12-11)
+
+### A-701: `/explore/[id]` is ISR with on-demand refresh (replaces A-700)
+- **Sources:** ITN-20, ITN-21, GEN-10, ACC-12; Milestone 2 work plan (Member 7: ISR); the final evaluation pack (Seed List REN1: "public itinerary (static/ISR)")
+- **Ambiguity:** A-700 made the public itinerary page uncached SSR so that a private, hidden or deleted itinerary disappears at once. The work plan and the evaluation pack expect ISR.
+- **Interpretation:**
+  - `/explore/[id]` is ISR: `revalidate = 60`, no pages built ahead (`generateStaticParams` returns `[]`), read with `publicFetch` without cookies, the same pattern as `/blog/[id]` (A-808).
+  - Every change made in the frontend that must show at once drops the cached copy with `revalidatePath`. The owner making it private, editing or deleting it calls `revalidateItineraryPages`. An admin hiding, unhiding or deleting it from the report screen calls `revalidateBlogPages`. The owner deactivating their account calls `revalidatePagesThatAreGone` (A-69).
+  - A change made outside the frontend (for example straight through Swagger) can show the old page for up to 60 seconds. If a refresh fails, the editor now says the public pages update within a minute.
+- **Owner:** Member 7 (Eyad Nada); the change was made by the Team Leader (Member 1) for the final evaluation
+- **Status:** implemented (2026-12-11)

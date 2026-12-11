@@ -17,10 +17,25 @@ export function decideProxyAction(input: {
   hasRefreshCookie: boolean;
   /** Link prefetches never refresh: the real navigation will, so two rotations never race. */
   isPrefetch: boolean;
+  /** The HTTP method of the request (GET for page views). */
+  method?: string;
+  /** Whether the request carries the Next-Action header of a server function call. */
+  hasNextActionHeader?: boolean;
 }): ProxyAction {
   if (input.hasAccessCookie) return { kind: 'next' };
   if (input.hasRefreshCookie) return input.isPrefetch ? { kind: 'next' } : { kind: 'refresh' };
+  if (isServerFunctionCall(input)) return { kind: 'next' };
   return isProtectedPath(input.pathname) ? { kind: 'login' } : { kind: 'next' };
+}
+
+/**
+ * A server function call is a POST with a Next-Action header. It is not a page view: redirecting it to /login is
+ * useless, and each server function checks the user itself (or only calls a guarded backend endpoint). A-69: the
+ * account page clears cached public pages right after deactivation, when the login cookies are already gone.
+ * Anything else, including a GET to a private page that carries the header, is still sent to /login.
+ */
+export function isServerFunctionCall(input: { method?: string; hasNextActionHeader?: boolean }): boolean {
+  return input.method?.toUpperCase() === 'POST' && input.hasNextActionHeader === true;
 }
 
 /** name and value of a Set-Cookie header (everything before the first ';'). */

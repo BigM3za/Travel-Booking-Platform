@@ -95,6 +95,7 @@ The access cookie lives 15 minutes, and refresh rotates the refresh cookie.
 
 Server components can't set cookies, so the proxy does the server-side refresh before the page renders. On every page request it:
 - sends a guest who opens a private page to `/login?returnTo=<page>` (ACC-10). The list of private pages, from the work plan, is in `lib/auth/routes.ts`;
+  - except a server function call (a POST with a `Next-Action` header; a GET with that header is still redirected), which is let through: a redirect is useless to it, and each server function checks the user itself. The account page needs this to refresh cached public pages right after deactivation, when the cookies are gone (A-69);
 - when only the refresh cookie is left, refreshes server to server, forwards the new cookies to the page being rendered, and sends them to the browser with the response. Link prefetches never refresh, so two rotations can't race;
 - adds `x-current-path` so server code knows the page for `returnTo` links.
 

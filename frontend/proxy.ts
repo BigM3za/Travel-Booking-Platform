@@ -20,6 +20,8 @@ export async function proxy(request: NextRequest) {
     hasAccessCookie: request.cookies.has(ACCESS_TOKEN_COOKIE),
     hasRefreshCookie: request.cookies.has(REFRESH_TOKEN_COOKIE),
     isPrefetch: request.headers.get('next-router-prefetch') === '1' || request.headers.get('purpose') === 'prefetch',
+    method: request.method,
+    hasNextActionHeader: request.headers.has('next-action'),
   });
 
   if (action.kind === 'login') {

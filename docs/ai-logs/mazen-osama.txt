@@ -589,3 +589,15 @@ Prompt:
 How the output was used:
 Claude Code wrote frontend/e2e/release-walkthrough.spec.ts: as guest, traveller, admin, airline moderator and hotel moderator it opens every work-plan page at 375 px. It checks for no HTTP error, no error state, no not-found heading, no sideways scrolling, and a title and description on public pages, and that other roles are refused. Its first version had wrong assumptions (it treated /login itself as a redirect, read refusals before the client-side redirect finished, and used a rooms endpoint that doesn't exist); these were fixed. A throwaway copy then showed the checks fail for a missing flight and an overflowing page. A first missed not-found page (a member's own "Flight not found" page answered 200) led to a stronger heading check. Final run: 5 of 5 pass, so no page is broken. It moved the shared header row in rendering.md to my section, marked GEN-14, GEN-15 and GEN-17 done in traceability with the walkthrough as evidence, noted the one open GEN-16 item (Member 8's error pages use reset, not retry), and added Phase 7 to docs/explanations/frontend-foundation.md.
 ================================================
+================================================
+Date: 2026-12-11
+Student: Mazen Osama
+Tool: Claude Code
+Related Requirement: GEN-03, GEN-04, GEN-16, ACC-10 (release)
+Prompt:
+"Tell me after a full review on everything we've done till now what is missing from the members to do so that we can finish and maybe start with bonus or submit." Then: "Can you finish my part please ?"
+How the output was used:
+1. Release review: Claude Code checked develop (9e6d7b3) against the Milestone 2 work plan, the Milestone 1 audit and traceability. All 54 work-plan routes exist, each with a rendering.md row. Every carry-over item and shared piece is merged, and every member has at least 4 merged Milestone 2 PRs. Checks: backend 639 of 639 tests (run alone), frontend lint, typecheck and 258 unit tests, and npm run e2e 34 of 34 (with the production build and the release walkthrough). It recommended submitting over starting bonuses on deadline day, and I agreed.
+2. My part: it marked GEN-03, GEN-04 and ACC-10 (frontend) done in traceability with the evidence. GEN-03: every component that deletes, cancels, deactivates, suspends, hides or resets asks for confirmation. GEN-04: EmptyState is used in 38 places and there are 39 loading.tsx files. ACC-10: the returnTo login spec. It marked GEN-16 done with one known defect, which it re-checked against the Next.js 16 docs: Member 8's 8 error pages pass reset instead of retry, so "Try again" does not re-fetch. That is Member 8's file to fix, so it was recorded rather than changed. It also added a Milestone 2 release line to traceability, updated the README release steps for Milestone 2, and regenerated AI_PROMPTS.txt from the current logs.
+3. Left for others and for me: Member 8 to put their full name in their AI log and fix the retry defect, Member 7 to use one Student name, then I regenerate AI_PROMPTS.txt, merge develop into main and tag milestone-2.
+================================================

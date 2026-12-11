@@ -175,8 +175,9 @@ The frontend (`frontend/`) follows the same split: Member 1 owns the layout, pro
 - Line endings are LF for everyone (`.gitattributes`).
 
 ## 11. Release (Team Leader)
-1. Every mandatory row in [traceability.md](docs/requirements/traceability.md) is Done (or Milestone 2 for UI-only IDs).
-2. `cd backend && npm ci && npm run typecheck && npm run build && npm test`: all green.
-3. `python scripts/combine_ai_logs.py --check` reports nothing, then `python scripts/combine_ai_logs.py` writes `AI_PROMPTS.txt`.
-4. Reseed Atlas (section 6) and walk through [docs/api/evaluation-demo.md](docs/api/evaluation-demo.md) in Swagger.
-5. Merge `develop` into `main` and tag `milestone-1`.
+1. Every mandatory row in [traceability.md](docs/requirements/traceability.md) is Done, including the UI-only IDs (GEN-03, GEN-04, GEN-14 to GEN-17).
+2. `cd backend && npm ci && npm run typecheck && npm run build && npm test`: all green. Run it on its own, not next to a frontend build.
+3. `cd frontend && npm run lint && npm run typecheck && npm test && npm run e2e`: all green. `npm run e2e` includes the production build and the release walkthrough (`e2e/release-walkthrough.spec.ts`).
+4. `python scripts/combine_ai_logs.py --check` reports nothing, then `python scripts/combine_ai_logs.py` writes `AI_PROMPTS.txt`. Run it again after any member's last AI log change.
+5. Reseed Atlas (section 6) and walk through [docs/api/evaluation-demo.md](docs/api/evaluation-demo.md) in Swagger and every role's workflow in the frontend.
+6. Merge `develop` into `main` and tag the milestone: `milestone-1` (20 Nov 2026, `e4fde73`), then `milestone-2` (Milestone 2).
